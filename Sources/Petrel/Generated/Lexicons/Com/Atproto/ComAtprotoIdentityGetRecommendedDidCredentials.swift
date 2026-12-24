@@ -27,6 +27,7 @@ public struct ComAtprotoIdentityGetRecommendedDidCredentials {
             self.services = services
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -44,58 +45,37 @@ public struct ComAtprotoIdentityGetRecommendedDidCredentials {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            do {
-                rotationKeys = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "rotationKeys", rejectingNull: strict)?.values
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("rotationKeys", error)
-                rotationKeys = nil
-            }
-            do {
-                alsoKnownAs = try container.decodeIfPresent(_LexiconStringArray.self, forKey: "alsoKnownAs", rejectingNull: strict)?.values
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("alsoKnownAs", error)
-                alsoKnownAs = nil
-            }
-            do {
-                verificationMethods = try container.decodeIfPresent(ATProtocolUnknown.self, forKey: "verificationMethods", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("verificationMethods", error)
-                verificationMethods = nil
-            }
-            do {
-                services = try container.decodeIfPresent(ATProtocolUnknown.self, forKey: "services", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("services", error)
-                services = nil
-            }
+            rotationKeys = try container.decodeOptionalStringArrayLenient(forKey: "rotationKeys", strict: strict, rejectingNull: true)
+            alsoKnownAs = try container.decodeOptionalStringArrayLenient(forKey: "alsoKnownAs", strict: strict, rejectingNull: true)
+            verificationMethods = try container.decodeOptionalLenient(ATProtocolUnknown.self, forKey: "verificationMethods", strict: strict, rejectingNull: true)
+            services = try container.decodeOptionalLenient(ATProtocolUnknown.self, forKey: "services", strict: strict, rejectingNull: true)
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
+            var container = encoder.container(keyedBy: LexiconCodingKey.self)
             if let value = rotationKeys {
-                try container.encode(value, forKey: .rotationKeys)
+                try container.encode(value, forKey: "rotationKeys")
             }
             if let value = alsoKnownAs {
-                try container.encode(value, forKey: .alsoKnownAs)
+                try container.encode(value, forKey: "alsoKnownAs")
             }
             if let value = verificationMethods {
-                try container.encode(value, forKey: .verificationMethods)
+                try container.encode(value, forKey: "verificationMethods")
             }
             if let value = services {
-                try container.encode(value, forKey: .services)
+                try container.encode(value, forKey: "services")
             }
         }
 
@@ -159,60 +139,10 @@ public struct ComAtprotoIdentityGetRecommendedDidCredentials {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_rotationKeys: [String]?
-                var _nc_alsoKnownAs: [String]?
-                var _nc_verificationMethods: ATProtocolUnknown?
-                var _nc_services: ATProtocolUnknown?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .rotationKeys:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_rotationKeys = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([String].self, name: "rotationKeys", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .alsoKnownAs:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_alsoKnownAs = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([String].self, name: "alsoKnownAs", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .verificationMethods:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_verificationMethods = try _LexiconNewCodableHelpers.decodeOptionalNullAwareNoExtra(ATProtocolUnknown.self, name: "verificationMethods", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .services:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_services = try _LexiconNewCodableHelpers.decodeOptionalNullAwareNoExtra(ATProtocolUnknown.self, name: "services", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                return Self(
-                    rotationKeys: _nc_rotationKeys,
-                    alsoKnownAs: _nc_alsoKnownAs,
-                    verificationMethods: _nc_verificationMethods,
-                    services: _nc_services
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
-            hidingTypeTag: Bool
+            hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
@@ -268,6 +198,7 @@ public struct ComAtprotoIdentityGetRecommendedDidCredentials {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -290,179 +221,6 @@ public struct ComAtprotoIdentityGetRecommendedDidCredentials {
                     try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
                 }
             }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_rotationKeys: [String]?
-                var _nc_alsoKnownAs: [String]?
-                var _nc_verificationMethods: ATProtocolUnknown?
-                var _nc_services: ATProtocolUnknown?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .rotationKeys:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_rotationKeys = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra([String].self, name: "rotationKeys", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .alsoKnownAs:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_alsoKnownAs = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra([String].self, name: "alsoKnownAs", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .verificationMethods:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_verificationMethods = try _LexiconCBORHelpers.decodeOptionalNullAwareNoExtra(ATProtocolUnknown.self, name: "verificationMethods", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .services:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_services = try _LexiconCBORHelpers.decodeOptionalNullAwareNoExtra(ATProtocolUnknown.self, name: "services", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                return Self(
-                    rotationKeys: _nc_rotationKeys,
-                    alsoKnownAs: _nc_alsoKnownAs,
-                    verificationMethods: _nc_verificationMethods,
-                    services: _nc_services
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
-                var _nc_rotationKeys: [String]?
-                var _nc_alsoKnownAs: [String]?
-                var _nc_verificationMethods: ATProtocolUnknown?
-                var _nc_services: ATProtocolUnknown?
-                var _ncSeen: UInt32 = 0
-                while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
-                    case .rotationKeys:
-                        if (_ncSeen & (1 << 0)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 0
-                            _nc_rotationKeys = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast([String].self, name: "rotationKeys", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
-                        }
-                    case .alsoKnownAs:
-                        if (_ncSeen & (1 << 1)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 1
-                            _nc_alsoKnownAs = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast([String].self, name: "alsoKnownAs", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
-                        }
-                    case .verificationMethods:
-                        if (_ncSeen & (1 << 2)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 2
-                            _nc_verificationMethods = try _LexiconCBORHelpers.decodeOptionalNullAwareNoExtraFast(ATProtocolUnknown.self, name: "verificationMethods", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
-                        }
-                    case .services:
-                        if (_ncSeen & (1 << 3)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 3
-                            _nc_services = try _LexiconCBORHelpers.decodeOptionalNullAwareNoExtraFast(ATProtocolUnknown.self, name: "services", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
-                        }
-                    case ._petrelDollarType:
-                        try _d._skipUnknownValue(&_c)
-                    case ._petrelUnknown:
-                        try _d._skipUnknownValue(&_c)
-                    }
-                    _c.hasMore = try _d._advanceObjectField(&_c)
-                }
-                return Self(
-                    rotationKeys: _nc_rotationKeys,
-                    alsoKnownAs: _nc_alsoKnownAs,
-                    verificationMethods: _nc_verificationMethods,
-                    services: _nc_services
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            var _mapCount = 0
-            _mapCount &+= (typeTag != nil ? 1 : 0)
-            _mapCount &+= (rotationKeys != nil ? 1 : 0)
-            _mapCount &+= (alsoKnownAs != nil ? 1 : 0)
-            _mapCount &+= (verificationMethods != nil ? 1 : 0)
-            _mapCount &+= (services != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 102)
-            if let typeTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(typeTag)
-            }
-            if let value = services {
-                encoder._appendPreformattedCBOR("\u{68}services")
-                try encoder.encode(value)
-            }
-            if let value = alsoKnownAs {
-                encoder._appendPreformattedCBOR("\u{6b}alsoKnownAs")
-                try encoder.encode(value)
-            }
-            if let value = rotationKeys {
-                encoder._appendPreformattedCBOR("\u{6c}rotationKeys")
-                try encoder.encode(value)
-            }
-            if let value = verificationMethods {
-                encoder._appendPreformattedCBOR("\u{73}verificationMethods")
-                try encoder.encode(value)
-            }
-            encoder._endCanonicalMap()
-        }
-
-        public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 4)
-            if let value = rotationKeys {
-                let rotationKeysValue = try value.toCBORValue()
-                map.append(key: "rotationKeys", value: rotationKeysValue)
-            }
-            if let value = alsoKnownAs {
-                let alsoKnownAsValue = try value.toCBORValue()
-                map.append(key: "alsoKnownAs", value: alsoKnownAsValue)
-            }
-            if let value = verificationMethods {
-                let verificationMethodsValue = try value.toCBORValue()
-                map.append(key: "verificationMethods", value: verificationMethodsValue)
-            }
-            if let value = services {
-                let servicesValue = try value.toCBORValue()
-                map.append(key: "services", value: servicesValue)
-            }
-            return map
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case rotationKeys
-            case alsoKnownAs
-            case verificationMethods
-            case services
         }
     }
 }
@@ -522,35 +280,21 @@ public extension ATProtoClient.Com.Atproto.Identity {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ComAtprotoIdentityGetRecommendedDidCredentials.Output: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension ComAtprotoIdentityGetRecommendedDidCredentials.Output: _LexiconObjectNewCodable {}
 
 extension ComAtprotoIdentityGetRecommendedDidCredentials.Output: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ComAtprotoIdentityGetRecommendedDidCredentials.Output: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }

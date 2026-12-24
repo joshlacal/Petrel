@@ -380,30 +380,34 @@ public struct ATProtoUnionMacro: MemberMacro, ExtensionMacro {
 
         let fastCodableExt: DeclSyntax = """
         extension \(type.trimmed)\(raw: inheritanceClause) {
+            @_optimize(size)
             \(raw: access)static func _petrelFastDecodeJSON(from data: _PetrelMacroData) throws -> Self? {
                 if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                    return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+                    return try PetrelJSON._fastDecodeHook(Self.self, from: data)
                 }
                 return nil
             }
 
+            @_optimize(size)
             \(raw: access)func _petrelFastEncodeJSON() throws -> _PetrelMacroData? {
                 if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                    return try PetrelJSON.encodeNewCodable(self)
+                    return try PetrelJSON._fastEncodeHook(self)
                 }
                 return nil
             }
 
+            @_optimize(size)
             \(raw: access)static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
                 if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                    return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+                    return try PetrelDAGCBOR._fastDecodeHook(Self.self, from: bytes)
                 }
                 return nil
             }
 
+            @_optimize(size)
             \(raw: access)func _petrelFastEncodeDAGCBOR() throws -> _PetrelMacroData? {
                 if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                    return try PetrelDAGCBOR.encodeNewCodable(self)
+                    return try PetrelDAGCBOR._fastEncodeHook(self)
                 }
                 return nil
             }
@@ -561,68 +565,19 @@ public struct ATProtoUnionMacro: MemberMacro, ExtensionMacro {
     }
 
     private static func buildNewCodableDecode(
-        parsed: ParsedUnion,
-        enumName: String,
+        parsed _: ParsedUnion,
+        enumName _: String,
         access: String
     ) -> DeclSyntax {
-        var knownCases: [String] = []
-        for variant in parsed.variants {
-            knownCases.append(
-                """
-                case .\(variant.tagCaseName):
-                    return .\(variant.caseIdent)(
-                        try _LexiconUnionNewCoding.decodeMember(\(variant.payloadType).self, from: &d)
-                    )
-                """
-            )
-        }
-        knownCases.append(
-            """
-            case ._petrelUnknown:
-                throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "\(escapeSwiftString(enumName)): unexpected unknown tag")
-            """
-        )
-
-        let unknownGuard: String
-        if parsed.closed {
-            unknownGuard = """
-            if case let ._petrelUnknown(typeValue) = tag {
-                throw CodingError.dataCorrupted(
-                    at: structDecoder.codingPath,
-                    debugDescription: "'\\(typeValue)' is not a member of this closed union"
-                )
-            }
-            """
-        } else {
-            unknownGuard = """
-            if case ._petrelUnknown = tag {
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                    .unexpected(try ATProtocolUnknown.decode(from: &d))
-                }
-            }
-            """
-        }
-
-        return DeclSyntax(
+        DeclSyntax(
             """
             @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            @inline(never)
             @_optimize(size)
             \(raw: access)static func decode(
                 from decoder: inout some JSONDecoderProtocol & ~Escapable
             ) throws(CodingError.Decoding) -> Self {
-                try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                    guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                        try d.decodeString(_NewCodableTypeTagVisitor())
-                    }) else {
-                        throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "\(raw: escapeSwiftString(enumName)): missing '$type'")
-                    }
-                    \(raw: unknownGuard)
-                    return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                        switch tag {
-                        \(raw: knownCases.joined(separator: "\n            "))
-                        }
-                    }
-                }
+                try _LexiconUnionNewCoding.decodeFromGeneric(Self.self, from: &decoder)
             }
             """
         )
@@ -728,68 +683,19 @@ public struct ATProtoUnionMacro: MemberMacro, ExtensionMacro {
     }
 
     private static func buildCBORDecode(
-        parsed: ParsedUnion,
-        enumName: String,
+        parsed _: ParsedUnion,
+        enumName _: String,
         access: String
     ) -> DeclSyntax {
-        var knownCases: [String] = []
-        for variant in parsed.variants {
-            knownCases.append(
-                """
-                case .\(variant.tagCaseName):
-                    return .\(variant.caseIdent)(
-                        try _LexiconUnionCBORCoding.decodeMember(\(variant.payloadType).self, from: &d)
-                    )
-                """
-            )
-        }
-        knownCases.append(
-            """
-            case ._petrelUnknown:
-                throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "\(escapeSwiftString(enumName)): unexpected unknown tag")
-            """
-        )
-
-        let unknownGuard: String
-        if parsed.closed {
-            unknownGuard = """
-            if case let ._petrelUnknown(typeValue) = tag {
-                throw CodingError.dataCorrupted(
-                    at: structDecoder.codingPath,
-                    debugDescription: "'\\(typeValue)' is not a member of this closed union"
-                )
-            }
-            """
-        } else {
-            unknownGuard = """
-            if case ._petrelUnknown = tag {
-                return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                    .unexpected(try ATProtocolUnknown.decode(from: &d))
-                }
-            }
-            """
-        }
-
-        return DeclSyntax(
+        DeclSyntax(
             """
             @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+            @inline(never)
             @_optimize(size)
             \(raw: access)static func decode(
                 from decoder: inout some CBORDecoderProtocol & ~Escapable
             ) throws(CodingError.Decoding) -> Self {
-                try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                    guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                        try d.decodeString(_NewCodableTypeTagVisitor())
-                    }) else {
-                        throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "\(raw: escapeSwiftString(enumName)): missing '$type'")
-                    }
-                    \(raw: unknownGuard)
-                    return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                        switch tag {
-                        \(raw: knownCases.joined(separator: "\n            "))
-                        }
-                    }
-                }
+                try _LexiconUnionCBORCoding.decodeFromGeneric(Self.self, from: &decoder)
             }
             """
         )
@@ -991,6 +897,7 @@ public struct ATProtoUnionMacro: MemberMacro, ExtensionMacro {
 
         return DeclSyntax(
             """
+            @_optimize(size)
             \(raw: access)func toCBORValue() throws -> Any {
                 switch self {
                 \(raw: cases.joined(separator: "\n    "))

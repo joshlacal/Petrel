@@ -72,6 +72,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             wireTypeTag = _wireTypeTag
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -89,6 +90,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
             strict: Bool,
@@ -101,40 +103,35 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             reason = try container.decode(String.self, forKey: "reason")
             category = try container.decode(String.self, forKey: "category")
             target = try container.decode(ItemTargetUnion.self, forKey: "target")
-            do {
-                suspensionDurationHours = try container.decodeIfPresent(Int.self, forKey: "suspensionDurationHours", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("suspensionDurationHours", error)
-                suspensionDurationHours = nil
-                malformedFields.insert("suspensionDurationHours")
-            }
+            suspensionDurationHours = try container.decodeOptionalLenient(Int.self, forKey: "suspensionDurationHours", strict: strict, rejectingNull: true, malformedFields: &malformedFields)
             createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
             extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(id, forKey: .id)
-            try container.encode(leaseToken, forKey: .leaseToken)
-            try container.encode(recipientDid, forKey: .recipientDid)
-            try container.encode(reason, forKey: .reason)
-            try container.encode(category, forKey: .category)
-            try container.encode(target, forKey: .target)
+            var container = encoder.container(keyedBy: LexiconCodingKey.self)
+            try container.encode(id, forKey: "id")
+            try container.encode(leaseToken, forKey: "leaseToken")
+            try container.encode(recipientDid, forKey: "recipientDid")
+            try container.encode(reason, forKey: "reason")
+            try container.encode(category, forKey: "category")
+            try container.encode(target, forKey: "target")
             if let value = suspensionDurationHours {
-                try container.encode(value, forKey: .suspensionDurationHours)
+                try container.encode(value, forKey: "suspensionDurationHours")
             }
-            try container.encode(createdAt, forKey: .createdAt)
+            try container.encode(createdAt, forKey: "createdAt")
             if !extraFields.isEmpty {
                 try ATProtoData.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
             }
             if let tag = typeTag ?? wireTypeTag {
-                try container.encode(tag, forKey: .typeIdentifier)
+                try container.encode(tag, forKey: "$type")
             }
         }
 
@@ -223,266 +220,9 @@ public struct ToolsOzoneInboxClaimPushNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
         @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_id: Int?
-                var _nc_leaseToken: String?
-                var _nc_recipientDid: DID?
-                var _nc_reason: String?
-                var _nc_category: String?
-                var _nc_target: ItemTargetUnion?
-                var _nc_suspensionDurationHours: Int?
-                var _nc_createdAt: ATProtocolDate?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                var _ncUnknownKey: String?
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                    if _field == ._petrelUnknown {
-                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
-                    }
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .id:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_id = try valueDecoder.decode(Int.self)
-                    case .leaseToken:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_leaseToken = try valueDecoder.decode(String.self)
-                    case .recipientDid:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_recipientDid = try valueDecoder.decode(DID.self)
-                    case .reason:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_reason = try valueDecoder.decode(String.self)
-                    case .category:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_category = try valueDecoder.decode(String.self)
-                    case .target:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_target = try valueDecoder.decode(ItemTargetUnion.self)
-                    case .suspensionDurationHours:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_suspensionDurationHours = try _LexiconNewCodableHelpers.decodeOptionalLenient(Int.self, name: "suspensionDurationHours", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .createdAt:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 8)) != 0 { return }
-                            _ncSeen |= 1 << 8
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData._decodeExtraFieldValue(from: &valueDecoder)
-                        } else {
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-                guard let _nc_id else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("id", at: structDecoder.codingPath)
-                }
-                guard let _nc_leaseToken else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("leaseToken", at: structDecoder.codingPath)
-                }
-                guard let _nc_recipientDid else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("recipientDid", at: structDecoder.codingPath)
-                }
-                guard let _nc_reason else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("reason", at: structDecoder.codingPath)
-                }
-                guard let _nc_category else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("category", at: structDecoder.codingPath)
-                }
-                guard let _nc_target else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("target", at: structDecoder.codingPath)
-                }
-                guard let _nc_createdAt else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("createdAt", at: structDecoder.codingPath)
-                }
-                return Self(
-                    id: _nc_id,
-                    leaseToken: _nc_leaseToken,
-                    recipientDid: _nc_recipientDid,
-                    reason: _nc_reason,
-                    category: _nc_category,
-                    target: _nc_target,
-                    suspensionDurationHours: _nc_suspensionDurationHours,
-                    createdAt: _nc_createdAt,
-                    extraFields: _ncExtraFields,
-                    _wireTypeTag: _ncWireTypeTag
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public func _encodeNewCodable(
-            to encoder: inout JSONDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(248)
-                try d._encodePreformatted("\"id\":", value: self.id)
-                try d._encodePreformatted(",\"leaseToken\":", value: self.leaseToken)
-                try d._encodePreformatted(",\"recipientDid\":", value: self.recipientDid)
-                try d._encodePreformatted(",\"reason\":", value: self.reason)
-                try d._encodePreformatted(",\"category\":", value: self.category)
-                try d.encode(field: _NewCodableFields.target, value: self.target)
-                if let value = self.suspensionDurationHours {
-                    try d._encodePreformatted(",\"suspensionDurationHours\":", value: value)
-                }
-                try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
-                if !extraFields.isEmpty {
-                    for (key, value) in extraFields {
-                        if hasValue(forField: key) { continue }
-                        try d.encode(key: key, value: value)
-                    }
-                }
-                if let tag = typeTag ?? wireTypeTag {
-                    try d._encodePreformatted(",\"$type\":", value: tag)
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_id: Int?
-                var _nc_leaseToken: String?
-                var _nc_recipientDid: DID?
-                var _nc_reason: String?
-                var _nc_category: String?
-                var _nc_target: ItemTargetUnion?
-                var _nc_suspensionDurationHours: Int?
-                var _nc_createdAt: ATProtocolDate?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                var _ncUnknownKey: String?
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                    if _field == ._petrelUnknown {
-                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
-                    }
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .id:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_id = try valueDecoder.decode(Int.self)
-                    case .leaseToken:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_leaseToken = try valueDecoder.decode(String.self)
-                    case .recipientDid:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_recipientDid = try valueDecoder.decode(DID.self)
-                    case .reason:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_reason = try valueDecoder.decode(String.self)
-                    case .category:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_category = try valueDecoder.decode(String.self)
-                    case .target:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_target = try valueDecoder.decode(ItemTargetUnion.self)
-                    case .suspensionDurationHours:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_suspensionDurationHours = try _LexiconCBORHelpers.decodeOptionalLenient(Int.self, name: "suspensionDurationHours", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .createdAt:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 8)) != 0 { return }
-                            _ncSeen |= 1 << 8
-                            _ncWireTypeTag = _LexiconCBORHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData._decodeExtraFieldValue(from: &valueDecoder)
-                        } else {
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-                guard let _nc_id else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("id", at: structDecoder.codingPath)
-                }
-                guard let _nc_leaseToken else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("leaseToken", at: structDecoder.codingPath)
-                }
-                guard let _nc_recipientDid else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("recipientDid", at: structDecoder.codingPath)
-                }
-                guard let _nc_reason else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("reason", at: structDecoder.codingPath)
-                }
-                guard let _nc_category else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("category", at: structDecoder.codingPath)
-                }
-                guard let _nc_target else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("target", at: structDecoder.codingPath)
-                }
-                guard let _nc_createdAt else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("createdAt", at: structDecoder.codingPath)
-                }
-                return Self(
-                    id: _nc_id,
-                    leaseToken: _nc_leaseToken,
-                    recipientDid: _nc_recipientDid,
-                    reason: _nc_reason,
-                    category: _nc_category,
-                    target: _nc_target,
-                    suspensionDurationHours: _nc_suspensionDurationHours,
-                    createdAt: _nc_createdAt,
-                    extraFields: _ncExtraFields,
-                    _wireTypeTag: _ncWireTypeTag
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
@@ -499,7 +239,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
                 while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .id:
                         if (_ncSeen & (1 << 0)) != 0 {
                             try _d._skipUnknownValue(&_c)
@@ -547,7 +287,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 6
-                            _nc_suspensionDurationHours = try _LexiconCBORHelpers.decodeOptionalLenientFast(Int.self, name: "suspensionDurationHours", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_suspensionDurationHours = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(Int.self, name: "suspensionDurationHours", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
                     case .createdAt:
                         if (_ncSeen & (1 << 7)) != 0 {
@@ -559,45 +299,31 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                     case ._petrelDollarType:
                         if !hidingTypeTag && (_ncSeen & (1 << 8)) == 0 {
                             _ncSeen |= 1 << 8
-                            _ncWireTypeTag = try _LexiconCBORHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
+                            _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
                         } else {
                             try _d._skipUnknownValue(&_c)
                         }
                     case ._petrelUnknown:
-                        try _LexiconCBORHelpers.decodeUnknownExtraFieldFast(from: &_d, cursor: &_c, extraFields: &_ncExtraFields)
+                        try _LexiconNewCodableHelpers.decodeUnknownExtraFieldFast(from: &_d, cursor: &_c, extraFields: &_ncExtraFields)
                     }
                     _c.hasMore = try _d._advanceObjectField(&_c)
                 }
-                guard let _nc_id else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("id", at: _d.codingPath)
-                }
-                guard let _nc_leaseToken else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("leaseToken", at: _d.codingPath)
-                }
-                guard let _nc_recipientDid else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("recipientDid", at: _d.codingPath)
-                }
-                guard let _nc_reason else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("reason", at: _d.codingPath)
-                }
-                guard let _nc_category else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("category", at: _d.codingPath)
-                }
-                guard let _nc_target else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("target", at: _d.codingPath)
-                }
-                guard let _nc_createdAt else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("createdAt", at: _d.codingPath)
+                if _slowPath((_ncSeen & 0xBF) != 0xBF) {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField(
+                        missingBit: (0xBF & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "id\0leaseToken\0recipientDid\0reason\0category\0target\0\0createdAt",
+                        at: _d.codingPath
+                    )
                 }
                 return Self(
-                    id: _nc_id,
-                    leaseToken: _nc_leaseToken,
-                    recipientDid: _nc_recipientDid,
-                    reason: _nc_reason,
-                    category: _nc_category,
-                    target: _nc_target,
+                    id: _nc_id.unsafelyUnwrapped,
+                    leaseToken: _nc_leaseToken.unsafelyUnwrapped,
+                    recipientDid: _nc_recipientDid.unsafelyUnwrapped,
+                    reason: _nc_reason.unsafelyUnwrapped,
+                    category: _nc_category.unsafelyUnwrapped,
+                    target: _nc_target.unsafelyUnwrapped,
                     suspensionDurationHours: _nc_suspensionDurationHours,
-                    createdAt: _nc_createdAt,
+                    createdAt: _nc_createdAt.unsafelyUnwrapped,
                     extraFields: _ncExtraFields,
                     _wireTypeTag: _ncWireTypeTag
                 )
@@ -605,71 +331,33 @@ public struct ToolsOzoneInboxClaimPushNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
         @_optimize(size)
-        func _encodeDAGCBORWithExtraFields(
-            to encoder: inout CBORDirectEncoder,
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
-            try encoder.encodeStructFields(count: nil) { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.id, value: self.id)
-                if let tag = typeTag ?? wireTypeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
-                }
-                try d.encode(field: _NewCodableFields.reason, value: self.reason)
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                d._reserveCompactCapacity(248)
+                try d._encodePreformatted("\"id\":", value: self.id)
+                try d._encodePreformatted(",\"leaseToken\":", value: self.leaseToken)
+                try d._encodePreformatted(",\"recipientDid\":", value: self.recipientDid)
+                try d._encodePreformatted(",\"reason\":", value: self.reason)
+                try d._encodePreformatted(",\"category\":", value: self.category)
                 try d.encode(field: _NewCodableFields.target, value: self.target)
-                try d.encode(field: _NewCodableFields.category, value: self.category)
-                try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
-                try d.encode(field: _NewCodableFields.leaseToken, value: self.leaseToken)
-                try d.encode(field: _NewCodableFields.recipientDid, value: self.recipientDid)
                 if let value = self.suspensionDurationHours {
-                    try d.encode(field: _NewCodableFields.suspensionDurationHours, value: value)
+                    try d._encodePreformatted(",\"suspensionDurationHours\":", value: value)
                 }
-                for (key, value) in extraFields {
-                    if hasValue(forField: key) { continue }
-                    try d.encode(key: key, value: value)
+                try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
+                if !extraFields.isEmpty {
+                    for (key, value) in extraFields {
+                        if hasValue(forField: key) { continue }
+                        try d.encode(key: key, value: value)
+                    }
+                }
+                if let tag = typeTag ?? wireTypeTag {
+                    try d._encodePreformatted(",\"$type\":", value: tag)
                 }
             }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            if _slowPath(!extraFields.isEmpty) {
-                try _encodeDAGCBORWithExtraFields(to: &encoder, withTypeTag: typeTag)
-                return
-            }
-            let _cborTag = typeTag ?? wireTypeTag
-            var _mapCount = 7
-            _mapCount &+= (_cborTag != nil ? 1 : 0)
-            _mapCount &+= (suspensionDurationHours != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 212)
-            encoder._appendPreformattedCBOR("\u{62}id")
-            try encoder.encode(id)
-            if let _cborTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(_cborTag)
-            }
-            encoder._appendPreformattedCBOR("\u{66}reason")
-            try encoder.encode(reason)
-            encoder._appendPreformattedCBOR("\u{66}target")
-            try encoder.encode(target)
-            encoder._appendPreformattedCBOR("\u{68}category")
-            try encoder.encode(category)
-            encoder._appendPreformattedCBOR("\u{69}createdAt")
-            try encoder.encode(createdAt)
-            encoder._appendPreformattedCBOR("\u{6a}leaseToken")
-            try encoder.encode(leaseToken)
-            encoder._appendPreformattedCBOR("\u{6c}recipientDid")
-            try encoder.encode(recipientDid)
-            if let value = suspensionDurationHours {
-                encoder._appendPreformattedCBOR("\u{77}suspensionDurationHours")
-                try encoder.encode(value)
-            }
-            encoder._endCanonicalMap()
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -721,36 +409,11 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             return lhs.extraFields == rhs.extraFields
         }
 
-        public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 8)
-            let idValue = try id.toCBORValue()
-            map.append(key: "id", value: idValue)
-            let leaseTokenValue = try leaseToken.toCBORValue()
-            map.append(key: "leaseToken", value: leaseTokenValue)
-            let recipientDidValue = try recipientDid.toCBORValue()
-            map.append(key: "recipientDid", value: recipientDidValue)
-            let reasonValue = try reason.toCBORValue()
-            map.append(key: "reason", value: reasonValue)
-            let categoryValue = try category.toCBORValue()
-            map.append(key: "category", value: categoryValue)
-            let targetValue = try target.toCBORValue()
-            map.append(key: "target", value: targetValue)
-            if let value = suspensionDurationHours {
-                let suspensionDurationHoursValue = try value.toCBORValue()
-                map.append(key: "suspensionDurationHours", value: suspensionDurationHoursValue)
-            }
-            let createdAtValue = try createdAt.toCBORValue()
-            map.append(key: "createdAt", value: createdAtValue)
-            if extraFields.isEmpty, wireTypeTag == nil {
-                return map
-            }
-            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
-        }
-
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "id", "leaseToken", "recipientDid", "reason", "category", "target", "suspensionDurationHours", "createdAt"]
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
+        @_optimize(size)
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "id": return true
@@ -764,18 +427,6 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             default: return false
             }
         }
-
-        private enum CodingKeys: String, CodingKey {
-            case typeIdentifier = "$type"
-            case id
-            case leaseToken
-            case recipientDid
-            case reason
-            case category
-            case target
-            case suspensionDurationHours
-            case createdAt
-        }
     }
 
     public struct Input: ATProtocolCodable, _LexiconObjectCodable {
@@ -787,6 +438,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             self.limit = limit
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -804,6 +456,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
             strict: Bool,
@@ -812,14 +465,16 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             limit = try container.decodeIfPresent(Int.self, forKey: "limit", rejectingNull: strict)
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
+            var container = encoder.container(keyedBy: LexiconCodingKey.self)
             if let value = limit {
-                try container.encode(value, forKey: .limit)
+                try container.encode(value, forKey: "limit")
             }
         }
 
@@ -866,88 +521,9 @@ public struct ToolsOzoneInboxClaimPushNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
         @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_limit: Int?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .limit:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_limit = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "limit", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                return Self(
-                    limit: _nc_limit
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public func _encodeNewCodable(
-            to encoder: inout JSONDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                if let value = self.limit {
-                    try d.encode(field: _NewCodableFields.limit, value: value)
-                }
-                if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_limit: Int?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .limit:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_limit = try _LexiconCBORHelpers.decodeOptionalNonNullable(Int.self, name: "limit", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                return Self(
-                    limit: _nc_limit
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
@@ -955,13 +531,13 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                 var _nc_limit: Int?
                 var _ncSeen: UInt32 = 0
                 while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .limit:
                         if (_ncSeen & (1 << 0)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 0
-                            _nc_limit = try _LexiconCBORHelpers.decodeOptionalNonNullable(Int.self, name: "limit", from: &_d, strict: strict)
+                            _nc_limit = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "limit", from: &_d, strict: strict)
                         }
                     case ._petrelDollarType:
                         try _d._skipUnknownValue(&_c)
@@ -978,36 +554,18 @@ public struct ToolsOzoneInboxClaimPushNotifications {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
-            var _mapCount = 0
-            _mapCount &+= (typeTag != nil ? 1 : 0)
-            _mapCount &+= (limit != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 21)
-            if let typeTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(typeTag)
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                if let value = self.limit {
+                    try d.encode(field: _NewCodableFields.limit, value: value)
+                }
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
             }
-            if let value = limit {
-                encoder._appendPreformattedCBOR("\u{65}limit")
-                try encoder.encode(value)
-            }
-            encoder._endCanonicalMap()
-        }
-
-        public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 1)
-            if let value = limit {
-                let limitValue = try value.toCBORValue()
-                map.append(key: "limit", value: limitValue)
-            }
-            return map
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case limit
         }
     }
 
@@ -1029,6 +587,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             self.notifications = notifications
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -1046,6 +605,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
             strict _: Bool,
@@ -1057,16 +617,18 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             notifications = try container.decode([Item].self, forKey: "notifications")
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(processed, forKey: .processed)
-            try container.encode(expired, forKey: .expired)
-            try container.encode(suppressed, forKey: .suppressed)
-            try container.encode(notifications, forKey: .notifications)
+            var container = encoder.container(keyedBy: LexiconCodingKey.self)
+            try container.encode(processed, forKey: "processed")
+            try container.encode(expired, forKey: "expired")
+            try container.encode(suppressed, forKey: "suppressed")
+            try container.encode(notifications, forKey: "notifications")
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -1129,148 +691,9 @@ public struct ToolsOzoneInboxClaimPushNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
         @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_processed: Int?
-                var _nc_expired: Int?
-                var _nc_suppressed: Int?
-                var _nc_notifications: [Item]?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .processed:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_processed = try valueDecoder.decode(Int.self)
-                    case .expired:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_expired = try valueDecoder.decode(Int.self)
-                    case .suppressed:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_suppressed = try valueDecoder.decode(Int.self)
-                    case .notifications:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_notifications = try valueDecoder.decode([Item].self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_processed else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("processed", at: structDecoder.codingPath)
-                }
-                guard let _nc_expired else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("expired", at: structDecoder.codingPath)
-                }
-                guard let _nc_suppressed else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("suppressed", at: structDecoder.codingPath)
-                }
-                guard let _nc_notifications else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("notifications", at: structDecoder.codingPath)
-                }
-                return Self(
-                    processed: _nc_processed,
-                    expired: _nc_expired,
-                    suppressed: _nc_suppressed,
-                    notifications: _nc_notifications
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public func _encodeNewCodable(
-            to encoder: inout JSONDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(107)
-                try d._encodePreformatted("\"processed\":", value: self.processed)
-                try d._encodePreformatted(",\"expired\":", value: self.expired)
-                try d._encodePreformatted(",\"suppressed\":", value: self.suppressed)
-                try d.encode(field: _NewCodableFields.notifications, value: self.notifications)
-                if let typeTag {
-                    try d._encodePreformatted(",\"$type\":", value: typeTag)
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_processed: Int?
-                var _nc_expired: Int?
-                var _nc_suppressed: Int?
-                var _nc_notifications: [Item]?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .processed:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_processed = try valueDecoder.decode(Int.self)
-                    case .expired:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_expired = try valueDecoder.decode(Int.self)
-                    case .suppressed:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_suppressed = try valueDecoder.decode(Int.self)
-                    case .notifications:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_notifications = try valueDecoder.decode([Item].self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_processed else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("processed", at: structDecoder.codingPath)
-                }
-                guard let _nc_expired else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("expired", at: structDecoder.codingPath)
-                }
-                guard let _nc_suppressed else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("suppressed", at: structDecoder.codingPath)
-                }
-                guard let _nc_notifications else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("notifications", at: structDecoder.codingPath)
-                }
-                return Self(
-                    processed: _nc_processed,
-                    expired: _nc_expired,
-                    suppressed: _nc_suppressed,
-                    notifications: _nc_notifications
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
@@ -1280,7 +703,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                 var _nc_notifications: [Item]?
                 var _ncSeen: UInt32 = 0
                 while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .processed:
                         if (_ncSeen & (1 << 0)) != 0 {
                             try _d._skipUnknownValue(&_c)
@@ -1316,69 +739,38 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                     }
                     _c.hasMore = try _d._advanceObjectField(&_c)
                 }
-                guard let _nc_processed else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("processed", at: _d.codingPath)
-                }
-                guard let _nc_expired else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("expired", at: _d.codingPath)
-                }
-                guard let _nc_suppressed else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("suppressed", at: _d.codingPath)
-                }
-                guard let _nc_notifications else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("notifications", at: _d.codingPath)
+                if _slowPath((_ncSeen & 0xF) != 0xF) {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField(
+                        missingBit: (0xF & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "processed\0expired\0suppressed\0notifications",
+                        at: _d.codingPath
+                    )
                 }
                 return Self(
-                    processed: _nc_processed,
-                    expired: _nc_expired,
-                    suppressed: _nc_suppressed,
-                    notifications: _nc_notifications
+                    processed: _nc_processed.unsafelyUnwrapped,
+                    expired: _nc_expired.unsafelyUnwrapped,
+                    suppressed: _nc_suppressed.unsafelyUnwrapped,
+                    notifications: _nc_notifications.unsafelyUnwrapped
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
-            var _mapCount = 4
-            _mapCount &+= (typeTag != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 91)
-            if let typeTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(typeTag)
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                d._reserveCompactCapacity(107)
+                try d._encodePreformatted("\"processed\":", value: self.processed)
+                try d._encodePreformatted(",\"expired\":", value: self.expired)
+                try d._encodePreformatted(",\"suppressed\":", value: self.suppressed)
+                try d.encode(field: _NewCodableFields.notifications, value: self.notifications)
+                if let typeTag {
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
+                }
             }
-            encoder._appendPreformattedCBOR("\u{67}expired")
-            try encoder.encode(expired)
-            encoder._appendPreformattedCBOR("\u{69}processed")
-            try encoder.encode(processed)
-            encoder._appendPreformattedCBOR("\u{6a}suppressed")
-            try encoder.encode(suppressed)
-            encoder._appendPreformattedCBOR("\u{6d}notifications")
-            try encoder.encode(notifications)
-            encoder._endCanonicalMap()
-        }
-
-        public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 4)
-            let processedValue = try processed.toCBORValue()
-            map.append(key: "processed", value: processedValue)
-            let expiredValue = try expired.toCBORValue()
-            map.append(key: "expired", value: expiredValue)
-            let suppressedValue = try suppressed.toCBORValue()
-            map.append(key: "suppressed", value: suppressedValue)
-            let notificationsValue = try notifications.toCBORValue()
-            map.append(key: "notifications", value: notificationsValue)
-            return map
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case processed
-            case expired
-            case suppressed
-            case notifications
         }
     }
 
@@ -1401,6 +793,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             self = .toolsOzoneInboxDefsStandingRef(value)
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: LexiconCodingKey.self)
             let typeValue = try container.decode(String.self, forKey: "$type")
@@ -1421,6 +814,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
             }
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             switch self {
             case let .toolsOzoneInboxDefsReportRef(value):
@@ -1482,6 +876,12 @@ public struct ToolsOzoneInboxClaimPushNotifications {
         @inline(never)
         @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ItemTargetUnion {
+            try _LexiconUnionNewCoding.decodeFromGeneric(Self.self, from: &decoder)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> ItemTargetUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
                     try d.decodeString(_NewCodableTypeTagVisitor())
@@ -1490,7 +890,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                 }
                 if case ._petrelUnknown = tag {
                     return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(ATProtocolUnknown.decode(from: &d))
+                        try .unexpected(d.decode(ATProtocolUnknown.self))
                     }
                 }
                 return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
@@ -1515,6 +915,7 @@ public struct ToolsOzoneInboxClaimPushNotifications {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .toolsOzoneInboxDefsReportRef(value):
@@ -1523,92 +924,6 @@ public struct ToolsOzoneInboxClaimPushNotifications {
                 try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.inbox.defs#subjectRef", to: &encoder)
             case let .toolsOzoneInboxDefsStandingRef(value):
                 try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.inbox.defs#standingRef", to: &encoder)
-            case let .unexpected(container):
-                try container.encode(to: &encoder)
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ItemTargetUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "ItemTargetUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(ATProtocolUnknown.decode(from: &d))
-                    }
-                }
-                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case .toolsOzoneInboxDefsReportRef:
-                        return try .toolsOzoneInboxDefsReportRef(
-                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneInboxDefs.ReportRef.self, from: &d)
-                        )
-                    case .toolsOzoneInboxDefsSubjectRef:
-                        return try .toolsOzoneInboxDefsSubjectRef(
-                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneInboxDefs.SubjectRef.self, from: &d)
-                        )
-                    case .toolsOzoneInboxDefsStandingRef:
-                        return try .toolsOzoneInboxDefsStandingRef(
-                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneInboxDefs.StandingRef.self, from: &d)
-                        )
-                    case ._petrelUnknown:
-                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "ItemTargetUnion: unexpected unknown tag")
-                    }
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> ItemTargetUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "ItemTargetUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(d.decode(ATProtocolUnknown.self))
-                    }
-                }
-                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case .toolsOzoneInboxDefsReportRef:
-                        return try .toolsOzoneInboxDefsReportRef(
-                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneInboxDefs.ReportRef.self, from: &d)
-                        )
-                    case .toolsOzoneInboxDefsSubjectRef:
-                        return try .toolsOzoneInboxDefsSubjectRef(
-                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneInboxDefs.SubjectRef.self, from: &d)
-                        )
-                    case .toolsOzoneInboxDefsStandingRef:
-                        return try .toolsOzoneInboxDefsStandingRef(
-                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneInboxDefs.StandingRef.self, from: &d)
-                        )
-                    case ._petrelUnknown:
-                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "ItemTargetUnion: unexpected unknown tag")
-                    }
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
-            switch self {
-            case let .toolsOzoneInboxDefsReportRef(value):
-                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "tools.ozone.inbox.defs#reportRef", to: &encoder)
-            case let .toolsOzoneInboxDefsSubjectRef(value):
-                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "tools.ozone.inbox.defs#subjectRef", to: &encoder)
-            case let .toolsOzoneInboxDefsStandingRef(value):
-                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "tools.ozone.inbox.defs#standingRef", to: &encoder)
             case let .unexpected(container):
                 try container.encode(to: &encoder)
             }
@@ -1658,30 +973,6 @@ public struct ToolsOzoneInboxClaimPushNotifications {
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? ItemTargetUnion else { return false }
             return self == other
-        }
-
-        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
-        /// own entries in order (see OrderedCBORMap.unionVariant).
-        public func toCBORValue() throws -> Any {
-            switch self {
-            case let .toolsOzoneInboxDefsReportRef(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.inbox.defs#reportRef",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneInboxDefsSubjectRef(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.inbox.defs#subjectRef",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneInboxDefsStandingRef(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.inbox.defs#standingRef",
-                    payload: value.toCBORValue()
-                )
-            case let .unexpected(container):
-                return try container.toCBORValue()
-            }
         }
     }
 }
@@ -1762,140 +1053,84 @@ public extension ATProtoClient.Tools.Ozone.Inbox {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ToolsOzoneInboxClaimPushNotifications.Input: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension ToolsOzoneInboxClaimPushNotifications.Input: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneInboxClaimPushNotifications.Input: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ToolsOzoneInboxClaimPushNotifications.Input: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ToolsOzoneInboxClaimPushNotifications.Output: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension ToolsOzoneInboxClaimPushNotifications.Output: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneInboxClaimPushNotifications.Output: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ToolsOzoneInboxClaimPushNotifications.Output: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ToolsOzoneInboxClaimPushNotifications.ItemTargetUnion: PetrelJSONCodable, PetrelCBORCodable {}
+extension ToolsOzoneInboxClaimPushNotifications.ItemTargetUnion: PetrelJSONCodable {}
 
 extension ToolsOzoneInboxClaimPushNotifications.ItemTargetUnion: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ToolsOzoneInboxClaimPushNotifications.ItemTargetUnion: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ToolsOzoneInboxClaimPushNotifications.Item: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension ToolsOzoneInboxClaimPushNotifications.Item: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneInboxClaimPushNotifications.Item: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ToolsOzoneInboxClaimPushNotifications.Item: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }

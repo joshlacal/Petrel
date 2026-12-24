@@ -39,9 +39,10 @@ public struct PetrelFastJSONMacro: ExtensionMacro {
             let conformance = existing.contains("_PetrelFastJSONDecodable") ? "" : ": _PetrelFastJSONDecodable"
             let ext: DeclSyntax = """
             extension \(type.trimmed)\(raw: conformance) {
+                @_optimize(size)
                 \(raw: access)static func _petrelFastDecodeJSON(from data: _PetrelMacroData) throws -> Self? {
                     if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                        return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+                        return try PetrelJSON._fastDecodeHook(Self.self, from: data)
                     }
                     return nil
                 }
@@ -53,16 +54,18 @@ public struct PetrelFastJSONMacro: ExtensionMacro {
         let conformance = existing.contains("_PetrelFastJSONCodable") ? "" : ": _PetrelFastJSONCodable"
         let ext: DeclSyntax = """
         extension \(type.trimmed)\(raw: conformance) {
+            @_optimize(size)
             \(raw: access)static func _petrelFastDecodeJSON(from data: _PetrelMacroData) throws -> Self? {
                 if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                    return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+                    return try PetrelJSON._fastDecodeHook(Self.self, from: data)
                 }
                 return nil
             }
 
+            @_optimize(size)
             \(raw: access)func _petrelFastEncodeJSON() throws -> _PetrelMacroData? {
                 if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                    return try PetrelJSON.encodeNewCodable(self)
+                    return try PetrelJSON._fastEncodeHook(self)
                 }
                 return nil
             }
@@ -357,48 +360,7 @@ public struct PetrelWireCodableMacro: MemberMacro, ExtensionMacro {
             )
         )
 
-        // 2a. Cold generic decode(from:) using _decodeEachFieldCompact + @_optimize(size)
-        var decodeCases: [String] = []
-        for (idx, prop) in properties.enumerated() {
-            let sVar = totalBits > 64 ? "_ncSeen\(idx / 64)" : "_ncSeen"
-            let sBit = idx % 64
-            let decodeType = prop.typeInfo.isOptional
-                ? "\(prop.typeInfo.unwrappedType)?"
-                : prop.typeInfo.unwrappedType
-            decodeCases.append(
-                """
-                case .\(prop.caseName):
-                    if (\(sVar) & (1 << \(sBit))) != 0 { return }
-                    \(sVar) |= 1 << \(sBit)
-                    _nc_\(prop.identBare) = try _PetrelWireValueCoding.decode(\(decodeType).self, from: &valueDecoder)
-                """
-            )
-        }
-        decodeCases.append(
-            """
-            case ._petrelUnknown:
-                break
-            """
-        )
-
-        var requiredGuards: [String] = []
-        for prop in properties where !prop.typeInfo.isOptional {
-            let escapedWire = escapeSwiftString(prop.wireName)
-            requiredGuards.append(
-                """
-                guard let _nc_\(prop.identBare) else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("\(escapedWire)", at: structDecoder.codingPath)
-                }
-                """
-            )
-        }
-
-        let coldInitArgs = properties.map { prop in
-            "\(prop.identBare): _nc_\(prop.identBare)"
-        }.joined(separator: ", ")
-        let constructExpr = properties.isEmpty ? "Self()" : "Self(\(coldInitArgs))"
-        let valParam = properties.isEmpty ? "_" : "valueDecoder"
-
+        // 2a. Cold generic decode(from:) delegating to concrete JSONParserDecoder via _LexiconUnionNewCoding
         decls.append(
             DeclSyntax(
                 """
@@ -408,19 +370,7 @@ public struct PetrelWireCodableMacro: MemberMacro, ExtensionMacro {
                 \(raw: access)static func decode(
                     from decoder: inout some JSONDecoderProtocol & ~Escapable
                 ) throws(CodingError.Decoding) -> Self {
-                    try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                        \(raw: setupLines.joined(separator: "\n        "))
-                        var _field: _NewCodableFields = ._petrelUnknown
-                        try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                            _field = try fieldDecoder.decode(_NewCodableFields.self)
-                        } andValue: { \(raw: valParam) throws(CodingError.Decoding) in
-                            switch _field {
-                            \(raw: decodeCases.joined(separator: "\n            "))
-                            }
-                        }
-                        \(raw: requiredGuards.joined(separator: "\n        "))
-                        return \(raw: constructExpr)
-                    }
+                    try _LexiconUnionNewCoding.decodeFromGeneric(Self.self, from: &decoder)
                 }
                 """
             )
@@ -716,9 +666,10 @@ public struct PetrelWireCodableMacro: MemberMacro, ExtensionMacro {
             let fastConformance = existing.contains("_PetrelFastJSONDecodable") ? "" : ": _PetrelFastJSONDecodable"
             let fastExt: DeclSyntax = """
             extension \(type.trimmed)\(raw: fastConformance) {
+                @_optimize(size)
                 \(raw: access)static func _petrelFastDecodeJSON(from data: _PetrelMacroData) throws -> Self? {
                     if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                        return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+                        return try PetrelJSON._fastDecodeHook(Self.self, from: data)
                     }
                     return nil
                 }
@@ -740,16 +691,18 @@ public struct PetrelWireCodableMacro: MemberMacro, ExtensionMacro {
             let fastConformance = existing.contains("_PetrelFastJSONCodable") ? "" : ": _PetrelFastJSONCodable"
             let fastExt: DeclSyntax = """
             extension \(type.trimmed)\(raw: fastConformance) {
+                @_optimize(size)
                 \(raw: access)static func _petrelFastDecodeJSON(from data: _PetrelMacroData) throws -> Self? {
                     if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                        return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+                        return try PetrelJSON._fastDecodeHook(Self.self, from: data)
                     }
                     return nil
                 }
 
+                @_optimize(size)
                 \(raw: access)func _petrelFastEncodeJSON() throws -> _PetrelMacroData? {
                     if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                        return try PetrelJSON.encodeNewCodable(self)
+                        return try PetrelJSON._fastEncodeHook(self)
                     }
                     return nil
                 }

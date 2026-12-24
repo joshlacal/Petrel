@@ -269,6 +269,13 @@ public enum _PetrelNewCodableStrictScope: Sendable {
         armed.store(true, ordering: .relaxed)
         return try $active.withValue(true, operation: body)
     }
+
+    package static func withoutStrict<R>(_ body: () throws -> R) rethrows -> R {
+        if !isStrict {
+            return try body()
+        }
+        return try $active.withValue(false, operation: body)
+    }
 }
 
 /// Controls whether Petrel's availability-gated JSON paths use `swift-serialization` (`NewCodable`)
@@ -401,30 +408,48 @@ public enum PetrelJSON: Sendable {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
-    static func _openAndDecode<T: PetrelJSONDecodable, R>(
-        _ type: T.Type,
-        from data: Data,
-        as _: R.Type
-    ) throws -> R {
+    @inline(never)
+    @_optimize(size)
+    public static func _fastDecodeHook<T: JSONDecodable>(_ type: T.Type, from data: Data) throws -> T {
         do {
-            return try _petrelNewJSONDecoder().decode(type, fromData: data) as! R
+            return try _petrelNewJSONDecoder().decode(type, fromData: data)
         } catch {
             throw _petrelBridgeDecodingError(error)
         }
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
+    @inline(never)
+    @_optimize(size)
+    public static func _fastEncodeHook<T: JSONEncodable>(_ value: T) throws -> Data {
+        do {
+            return try NewJSONEncoder().encodeToData(value)
+        } catch {
+            throw _petrelBridgeEncodingError(error)
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    @inline(never)
+    @_optimize(size)
+    static func _openAndDecode<T: PetrelJSONDecodable, R>(
+        _ type: T.Type,
+        from data: Data,
+        as _: R.Type
+    ) throws -> R {
+        try _fastDecodeHook(type, from: data) as! R
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    @inline(never)
+    @_optimize(size)
     static func _openAndEncode<T: PetrelJSONEncodable, V>(
         _: T.Type,
         value: V
     ) throws -> Data {
-        do {
-            return try NewJSONEncoder().encodeToData(value as! T)
-        } catch {
-            throw _petrelBridgeEncodingError(error)
-        }
+        try _fastEncodeHook(value as! T)
     }
 
     @inline(never)
@@ -692,28 +717,59 @@ public enum PetrelDAGCBOR: Sendable {
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
+    @inline(never)
+    @_optimize(size)
+    public static func _fastDecodeHook<T: CBORDecodable>(_ type: T.Type, from bytes: RawSpan) throws -> T {
+        guard !bytes.isEmpty else {
+            throw DAGCBORError.decodingFailed("Cannot decode empty data")
+        }
+        do {
+            return try NewCBORDecoder(options: .dagCBOR).decode(type, from: bytes)
+        } catch {
+            throw _petrelBridgeCBORDecodingError(error)
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @inline(never)
+    @_optimize(size)
+    public static func _fastEncodeHook<T: CBOREncodable>(_ value: T) throws -> Data {
+        do {
+            return try NewCBOREncoder(options: .dagCBORRepositoryBlock).encodeToData(value)
+        } catch {
+            throw _petrelBridgeCBOREncodingError(error)
+        }
+    }
+
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @usableFromInline
+    @inline(never)
+    @_optimize(size)
     static func _openAndDecode<T: PetrelCBORDecodable, R>(
         _ type: T.Type,
         from data: Data,
         as _: R.Type
     ) throws -> R {
-        try decodeNewCodable(type, from: data) as! R
+        try _fastDecodeHook(type, from: data.bytes) as! R
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
+    @usableFromInline
+    @inline(never)
+    @_optimize(size)
     static func _openAndEncode<T: PetrelCBOREncodable, V>(
         _: T.Type,
         value: V
     ) throws -> Data {
-        try encodeNewCodable(value as! T)
+        try _fastEncodeHook(value as! T)
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inlinable
+    @usableFromInline
+    @inline(never)
+    @_optimize(size)
     static func _openEncode<T: PetrelCBOREncodable>(_ value: T) throws -> Data {
-        try encodeNewCodable(value)
+        try _fastEncodeHook(value)
     }
 
     /// Static fast-path decode for callers already inside `if #available(macOS 26, ...)`.

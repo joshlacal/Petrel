@@ -478,16 +478,18 @@ final class MacroExpansionAndDiagnosticTests: XCTestCase {
             }
 
             extension CustomWireModel: _PetrelFastJSONCodable {
+                @_optimize(size)
                 public static func _petrelFastDecodeJSON(from data: _PetrelMacroData) throws -> Self? {
                     if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                        return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+                        return try PetrelJSON._fastDecodeHook(Self.self, from: data)
                     }
                     return nil
                 }
 
+                @_optimize(size)
                 public func _petrelFastEncodeJSON() throws -> _PetrelMacroData? {
                     if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                        return try PetrelJSON.encodeNewCodable(self)
+                        return try PetrelJSON._fastEncodeHook(self)
                     }
                     return nil
                 }
@@ -512,9 +514,10 @@ final class MacroExpansionAndDiagnosticTests: XCTestCase {
             }
 
             extension ResponseBody: _PetrelFastJSONDecodable {
+                @_optimize(size)
                 static func _petrelFastDecodeJSON(from data: _PetrelMacroData) throws -> Self? {
                     if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                        return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+                        return try PetrelJSON._fastDecodeHook(Self.self, from: data)
                     }
                     return nil
                 }
@@ -568,7 +571,13 @@ final class MacroExpansionAndDiagnosticTests: XCTestCase {
         XCTAssertTrue(expanded.contains("public static func _decodeDAGCBOR"))
         XCTAssertTrue(expanded.contains("public func _encodeDAGCBOR"))
         XCTAssertTrue(expanded.contains("_beginCanonicalMap"))
+        XCTAssertTrue(expanded.contains("_beginDynamicCanonicalMap"))
+        XCTAssertTrue(expanded.contains("_encodeDynamicMapEntry"))
         XCTAssertTrue(expanded.contains("_appendPreformattedCBOR"))
+        XCTAssertFalse(expanded.contains("_encodeDAGCBORWithExtraFields"))
+        XCTAssertFalse(expanded.contains("_decodeNewCodable<D"))
+        XCTAssertFalse(expanded.contains("_decodeDAGCBOR<D"))
+        XCTAssertTrue(expanded.contains("_fastDecodeHook"))
         XCTAssertTrue(expanded.contains("OrderedCBORMap(minimumCapacity: 4)"))
         XCTAssertTrue(expanded.contains("extension NoteRecord: _LexiconObjectNewCodable"))
         XCTAssertTrue(expanded.contains("extension NoteRecord: _LexiconObjectCBORCodable"))
@@ -656,8 +665,9 @@ final class MacroExpansionAndDiagnosticTests: XCTestCase {
         XCTAssertTrue(expanded.contains("_encodePreformatted"))
         XCTAssertTrue(expanded.contains("case 10:"))
         XCTAssertTrue(expanded.contains("case 11:"))
-        XCTAssertTrue(expanded.contains("_PetrelWireValueCoding.decode(String.self, from: &valueDecoder)"))
-        XCTAssertTrue(expanded.contains("_PetrelWireValueCoding.decode(Int?.self, from: &valueDecoder)"))
+        XCTAssertTrue(expanded.contains("_LexiconUnionNewCoding.decodeFromGeneric(Self.self, from: &decoder)"))
+        XCTAssertTrue(expanded.contains("_d._trySpecField"))
+        XCTAssertTrue(expanded.contains("_PetrelWireValueCoding.decode(Int?.self, from: &_d)"))
         XCTAssertTrue(expanded.contains("_PetrelWireValueCoding.encodableValue"))
         XCTAssertTrue(expanded.contains("extension WireSample: PetrelJSONCodable"))
         XCTAssertTrue(expanded.contains("extension WireSample: _PetrelFastJSONCodable"))

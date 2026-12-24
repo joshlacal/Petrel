@@ -23,7 +23,10 @@ let package = Package(
         .package(name: "Petrel", path: "../.."),
         // Same fork and version bound as the root Package.swift: a package graph can hold only one
         // package that provides the SIMDSerialization module.
-        .package(url: "https://github.com/joshlacal/swift-serialization-simd.git", .upToNextMinor(from: "0.3.0")),
+        .package(
+            url: "https://github.com/joshlacal/swift-serialization-simd.git",
+            .upToNextMinor(from: "0.3.1")
+        ),
     ],
     targets: [
         .target(

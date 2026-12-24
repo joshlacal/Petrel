@@ -28,6 +28,7 @@ public struct ComAtprotoServerCreateSession {
             self.allowTakendown = allowTakendown
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -45,6 +46,7 @@ public struct ComAtprotoServerCreateSession {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
             strict: Bool,
@@ -56,19 +58,21 @@ public struct ComAtprotoServerCreateSession {
             allowTakendown = try container.decodeIfPresent(Bool.self, forKey: "allowTakendown", rejectingNull: strict)
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(identifier, forKey: .identifier)
-            try container.encode(password, forKey: .password)
+            var container = encoder.container(keyedBy: LexiconCodingKey.self)
+            try container.encode(identifier, forKey: "identifier")
+            try container.encode(password, forKey: "password")
             if let value = authFactorToken {
-                try container.encode(value, forKey: .authFactorToken)
+                try container.encode(value, forKey: "authFactorToken")
             }
             if let value = allowTakendown {
-                try container.encode(value, forKey: .allowTakendown)
+                try container.encode(value, forKey: "allowTakendown")
             }
         }
 
@@ -132,66 +136,10 @@ public struct ComAtprotoServerCreateSession {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_identifier: String?
-                var _nc_password: String?
-                var _nc_authFactorToken: String?
-                var _nc_allowTakendown: Bool?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .identifier:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_identifier = try valueDecoder.decode(String.self)
-                    case .password:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_password = try valueDecoder.decode(String.self)
-                    case .authFactorToken:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_authFactorToken = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "authFactorToken", from: &valueDecoder, strict: strict)
-                    case .allowTakendown:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_allowTakendown = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Bool.self, name: "allowTakendown", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_identifier else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("identifier", at: structDecoder.codingPath)
-                }
-                guard let _nc_password else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("password", at: structDecoder.codingPath)
-                }
-                return Self(
-                    identifier: _nc_identifier,
-                    password: _nc_password,
-                    authFactorToken: _nc_authFactorToken,
-                    allowTakendown: _nc_allowTakendown
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
-            hidingTypeTag: Bool
+            hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
@@ -254,6 +202,7 @@ public struct ComAtprotoServerCreateSession {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -272,182 +221,6 @@ public struct ComAtprotoServerCreateSession {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_identifier: String?
-                var _nc_password: String?
-                var _nc_authFactorToken: String?
-                var _nc_allowTakendown: Bool?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .identifier:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_identifier = try valueDecoder.decode(String.self)
-                    case .password:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_password = try valueDecoder.decode(String.self)
-                    case .authFactorToken:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_authFactorToken = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "authFactorToken", from: &valueDecoder, strict: strict)
-                    case .allowTakendown:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_allowTakendown = try _LexiconCBORHelpers.decodeOptionalNonNullable(Bool.self, name: "allowTakendown", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_identifier else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("identifier", at: structDecoder.codingPath)
-                }
-                guard let _nc_password else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("password", at: structDecoder.codingPath)
-                }
-                return Self(
-                    identifier: _nc_identifier,
-                    password: _nc_password,
-                    authFactorToken: _nc_authFactorToken,
-                    allowTakendown: _nc_allowTakendown
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
-                var _nc_identifier: String?
-                var _nc_password: String?
-                var _nc_authFactorToken: String?
-                var _nc_allowTakendown: Bool?
-                var _ncSeen: UInt32 = 0
-                while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
-                    case .identifier:
-                        if (_ncSeen & (1 << 0)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 0
-                            try _d._decodeField(into: &_nc_identifier)
-                        }
-                    case .password:
-                        if (_ncSeen & (1 << 1)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 1
-                            try _d._decodeField(into: &_nc_password)
-                        }
-                    case .authFactorToken:
-                        if (_ncSeen & (1 << 2)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 2
-                            _nc_authFactorToken = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "authFactorToken", from: &_d, strict: strict)
-                        }
-                    case .allowTakendown:
-                        if (_ncSeen & (1 << 3)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 3
-                            _nc_allowTakendown = try _LexiconCBORHelpers.decodeOptionalNonNullable(Bool.self, name: "allowTakendown", from: &_d, strict: strict)
-                        }
-                    case ._petrelDollarType:
-                        try _d._skipUnknownValue(&_c)
-                    case ._petrelUnknown:
-                        try _d._skipUnknownValue(&_c)
-                    }
-                    _c.hasMore = try _d._advanceObjectField(&_c)
-                }
-                if _slowPath((_ncSeen & 0x3) != 0x3) {
-                    try _LexiconCBORHelpers.throwMissingRequiredField(
-                        missingBit: (0x3 & ~_ncSeen).trailingZeroBitCount,
-                        nulSeparatedNames: "identifier\0password",
-                        at: _d.codingPath
-                    )
-                }
-                return Self(
-                    identifier: _nc_identifier.unsafelyUnwrapped,
-                    password: _nc_password.unsafelyUnwrapped,
-                    authFactorToken: _nc_authFactorToken,
-                    allowTakendown: _nc_allowTakendown
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            var _mapCount = 2
-            _mapCount &+= (typeTag != nil ? 1 : 0)
-            _mapCount &+= (authFactorToken != nil ? 1 : 0)
-            _mapCount &+= (allowTakendown != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 99)
-            if let typeTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(typeTag)
-            }
-            encoder._appendPreformattedCBOR("\u{68}password")
-            try encoder.encode(password)
-            encoder._appendPreformattedCBOR("\u{6a}identifier")
-            try encoder.encode(identifier)
-            if let value = allowTakendown {
-                encoder._appendPreformattedCBOR("\u{6e}allowTakendown")
-                try encoder.encode(value)
-            }
-            if let value = authFactorToken {
-                encoder._appendPreformattedCBOR("\u{6f}authFactorToken")
-                try encoder.encode(value)
-            }
-            encoder._endCanonicalMap()
-        }
-
-        public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 4)
-            let identifierValue = try identifier.toCBORValue()
-            map.append(key: "identifier", value: identifierValue)
-            let passwordValue = try password.toCBORValue()
-            map.append(key: "password", value: passwordValue)
-            if let value = authFactorToken {
-                let authFactorTokenValue = try value.toCBORValue()
-                map.append(key: "authFactorToken", value: authFactorTokenValue)
-            }
-            if let value = allowTakendown {
-                let allowTakendownValue = try value.toCBORValue()
-                map.append(key: "allowTakendown", value: allowTakendownValue)
-            }
-            return map
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case identifier
-            case password
-            case authFactorToken
-            case allowTakendown
         }
     }
 
@@ -488,6 +261,7 @@ public struct ComAtprotoServerCreateSession {
             self.status = status
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -505,6 +279,7 @@ public struct ComAtprotoServerCreateSession {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
             strict: Bool,
@@ -514,77 +289,43 @@ public struct ComAtprotoServerCreateSession {
             refreshJwt = try container.decode(String.self, forKey: "refreshJwt")
             handle = try container.decode(Handle.self, forKey: "handle")
             did = try container.decode(DID.self, forKey: "did")
-            do {
-                didDoc = try container.decodeIfPresent(DIDDocument.self, forKey: "didDoc", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("didDoc", error)
-                didDoc = nil
-            }
-            do {
-                email = try container.decodeIfPresent(String.self, forKey: "email", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("email", error)
-                email = nil
-            }
-            do {
-                emailConfirmed = try container.decodeIfPresent(Bool.self, forKey: "emailConfirmed", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("emailConfirmed", error)
-                emailConfirmed = nil
-            }
-            do {
-                emailAuthFactor = try container.decodeIfPresent(Bool.self, forKey: "emailAuthFactor", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("emailAuthFactor", error)
-                emailAuthFactor = nil
-            }
-            do {
-                active = try container.decodeIfPresent(Bool.self, forKey: "active", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("active", error)
-                active = nil
-            }
-            do {
-                status = try container.decodeIfPresent(String.self, forKey: "status", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("status", error)
-                status = nil
-            }
+            didDoc = try container.decodeOptionalLenient(DIDDocument.self, forKey: "didDoc", strict: strict, rejectingNull: true)
+            email = try container.decodeOptionalLenient(String.self, forKey: "email", strict: strict, rejectingNull: true)
+            emailConfirmed = try container.decodeOptionalLenient(Bool.self, forKey: "emailConfirmed", strict: strict, rejectingNull: true)
+            emailAuthFactor = try container.decodeOptionalLenient(Bool.self, forKey: "emailAuthFactor", strict: strict, rejectingNull: true)
+            active = try container.decodeOptionalLenient(Bool.self, forKey: "active", strict: strict, rejectingNull: true)
+            status = try container.decodeOptionalLenient(String.self, forKey: "status", strict: strict, rejectingNull: true)
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(accessJwt, forKey: .accessJwt)
-            try container.encode(refreshJwt, forKey: .refreshJwt)
-            try container.encode(handle, forKey: .handle)
-            try container.encode(did, forKey: .did)
+            var container = encoder.container(keyedBy: LexiconCodingKey.self)
+            try container.encode(accessJwt, forKey: "accessJwt")
+            try container.encode(refreshJwt, forKey: "refreshJwt")
+            try container.encode(handle, forKey: "handle")
+            try container.encode(did, forKey: "did")
             if let value = didDoc {
-                try container.encode(value, forKey: .didDoc)
+                try container.encode(value, forKey: "didDoc")
             }
             if let value = email {
-                try container.encode(value, forKey: .email)
+                try container.encode(value, forKey: "email")
             }
             if let value = emailConfirmed {
-                try container.encode(value, forKey: .emailConfirmed)
+                try container.encode(value, forKey: "emailConfirmed")
             }
             if let value = emailAuthFactor {
-                try container.encode(value, forKey: .emailAuthFactor)
+                try container.encode(value, forKey: "emailAuthFactor")
             }
             if let value = active {
-                try container.encode(value, forKey: .active)
+                try container.encode(value, forKey: "active")
             }
             if let value = status {
-                try container.encode(value, forKey: .status)
+                try container.encode(value, forKey: "status")
             }
         }
 
@@ -682,108 +423,10 @@ public struct ComAtprotoServerCreateSession {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_accessJwt: String?
-                var _nc_refreshJwt: String?
-                var _nc_handle: Handle?
-                var _nc_did: DID?
-                var _nc_didDoc: DIDDocument?
-                var _nc_email: String?
-                var _nc_emailConfirmed: Bool?
-                var _nc_emailAuthFactor: Bool?
-                var _nc_active: Bool?
-                var _nc_status: String?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .accessJwt:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_accessJwt = try valueDecoder.decode(String.self)
-                    case .refreshJwt:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_refreshJwt = try valueDecoder.decode(String.self)
-                    case .handle:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_handle = try valueDecoder.decode(Handle.self)
-                    case .did:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_did = try valueDecoder.decode(DID.self)
-                    case .didDoc:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_didDoc = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(DIDDocument.self, name: "didDoc", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .email:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_email = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "email", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .emailConfirmed:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_emailConfirmed = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "emailConfirmed", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .emailAuthFactor:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_emailAuthFactor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "emailAuthFactor", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .active:
-                        if (_ncSeen & (1 << 8)) != 0 { return }
-                        _ncSeen |= 1 << 8
-                        _nc_active = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "active", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .status:
-                        if (_ncSeen & (1 << 9)) != 0 { return }
-                        _ncSeen |= 1 << 9
-                        _nc_status = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "status", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_accessJwt else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("accessJwt", at: structDecoder.codingPath)
-                }
-                guard let _nc_refreshJwt else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("refreshJwt", at: structDecoder.codingPath)
-                }
-                guard let _nc_handle else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("handle", at: structDecoder.codingPath)
-                }
-                guard let _nc_did else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("did", at: structDecoder.codingPath)
-                }
-                return Self(
-                    accessJwt: _nc_accessJwt,
-                    refreshJwt: _nc_refreshJwt,
-                    handle: _nc_handle,
-                    did: _nc_did,
-                    didDoc: _nc_didDoc,
-                    email: _nc_email,
-                    emailConfirmed: _nc_emailConfirmed,
-                    emailAuthFactor: _nc_emailAuthFactor,
-                    active: _nc_active,
-                    status: _nc_status
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
-            hidingTypeTag: Bool
+            hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
@@ -900,6 +543,7 @@ public struct ComAtprotoServerCreateSession {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -932,328 +576,6 @@ public struct ComAtprotoServerCreateSession {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_accessJwt: String?
-                var _nc_refreshJwt: String?
-                var _nc_handle: Handle?
-                var _nc_did: DID?
-                var _nc_didDoc: DIDDocument?
-                var _nc_email: String?
-                var _nc_emailConfirmed: Bool?
-                var _nc_emailAuthFactor: Bool?
-                var _nc_active: Bool?
-                var _nc_status: String?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .accessJwt:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_accessJwt = try valueDecoder.decode(String.self)
-                    case .refreshJwt:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_refreshJwt = try valueDecoder.decode(String.self)
-                    case .handle:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_handle = try valueDecoder.decode(Handle.self)
-                    case .did:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_did = try valueDecoder.decode(DID.self)
-                    case .didDoc:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_didDoc = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(DIDDocument.self, name: "didDoc", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .email:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_email = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(String.self, name: "email", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .emailConfirmed:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_emailConfirmed = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "emailConfirmed", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .emailAuthFactor:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_emailAuthFactor = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "emailAuthFactor", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .active:
-                        if (_ncSeen & (1 << 8)) != 0 { return }
-                        _ncSeen |= 1 << 8
-                        _nc_active = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(Bool.self, name: "active", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .status:
-                        if (_ncSeen & (1 << 9)) != 0 { return }
-                        _ncSeen |= 1 << 9
-                        _nc_status = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(String.self, name: "status", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_accessJwt else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("accessJwt", at: structDecoder.codingPath)
-                }
-                guard let _nc_refreshJwt else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("refreshJwt", at: structDecoder.codingPath)
-                }
-                guard let _nc_handle else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("handle", at: structDecoder.codingPath)
-                }
-                guard let _nc_did else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("did", at: structDecoder.codingPath)
-                }
-                return Self(
-                    accessJwt: _nc_accessJwt,
-                    refreshJwt: _nc_refreshJwt,
-                    handle: _nc_handle,
-                    did: _nc_did,
-                    didDoc: _nc_didDoc,
-                    email: _nc_email,
-                    emailConfirmed: _nc_emailConfirmed,
-                    emailAuthFactor: _nc_emailAuthFactor,
-                    active: _nc_active,
-                    status: _nc_status
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
-                var _nc_accessJwt: String?
-                var _nc_refreshJwt: String?
-                var _nc_handle: Handle?
-                var _nc_did: DID?
-                var _nc_didDoc: DIDDocument?
-                var _nc_email: String?
-                var _nc_emailConfirmed: Bool?
-                var _nc_emailAuthFactor: Bool?
-                var _nc_active: Bool?
-                var _nc_status: String?
-                var _ncSeen: UInt32 = 0
-                while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
-                    case .accessJwt:
-                        if (_ncSeen & (1 << 0)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 0
-                            try _d._decodeField(into: &_nc_accessJwt)
-                        }
-                    case .refreshJwt:
-                        if (_ncSeen & (1 << 1)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 1
-                            try _d._decodeField(into: &_nc_refreshJwt)
-                        }
-                    case .handle:
-                        if (_ncSeen & (1 << 2)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 2
-                            _nc_handle = try _d.decode(Handle.self)
-                        }
-                    case .did:
-                        if (_ncSeen & (1 << 3)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 3
-                            _nc_did = try _d.decode(DID.self)
-                        }
-                    case .didDoc:
-                        if (_ncSeen & (1 << 4)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 4
-                            _nc_didDoc = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(DIDDocument.self, name: "didDoc", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
-                        }
-                    case .email:
-                        if (_ncSeen & (1 << 5)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 5
-                            _nc_email = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(String.self, name: "email", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
-                        }
-                    case .emailConfirmed:
-                        if (_ncSeen & (1 << 6)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 6
-                            _nc_emailConfirmed = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(Bool.self, name: "emailConfirmed", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
-                        }
-                    case .emailAuthFactor:
-                        if (_ncSeen & (1 << 7)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 7
-                            _nc_emailAuthFactor = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(Bool.self, name: "emailAuthFactor", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
-                        }
-                    case .active:
-                        if (_ncSeen & (1 << 8)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 8
-                            _nc_active = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(Bool.self, name: "active", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
-                        }
-                    case .status:
-                        if (_ncSeen & (1 << 9)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 9
-                            _nc_status = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(String.self, name: "status", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
-                        }
-                    case ._petrelDollarType:
-                        try _d._skipUnknownValue(&_c)
-                    case ._petrelUnknown:
-                        try _d._skipUnknownValue(&_c)
-                    }
-                    _c.hasMore = try _d._advanceObjectField(&_c)
-                }
-                if _slowPath((_ncSeen & 0xF) != 0xF) {
-                    try _LexiconCBORHelpers.throwMissingRequiredField(
-                        missingBit: (0xF & ~_ncSeen).trailingZeroBitCount,
-                        nulSeparatedNames: "accessJwt\0refreshJwt\0handle\0did",
-                        at: _d.codingPath
-                    )
-                }
-                return Self(
-                    accessJwt: _nc_accessJwt.unsafelyUnwrapped,
-                    refreshJwt: _nc_refreshJwt.unsafelyUnwrapped,
-                    handle: _nc_handle.unsafelyUnwrapped,
-                    did: _nc_did.unsafelyUnwrapped,
-                    didDoc: _nc_didDoc,
-                    email: _nc_email,
-                    emailConfirmed: _nc_emailConfirmed,
-                    emailAuthFactor: _nc_emailAuthFactor,
-                    active: _nc_active,
-                    status: _nc_status
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            var _mapCount = 4
-            _mapCount &+= (typeTag != nil ? 1 : 0)
-            _mapCount &+= (didDoc != nil ? 1 : 0)
-            _mapCount &+= (email != nil ? 1 : 0)
-            _mapCount &+= (emailConfirmed != nil ? 1 : 0)
-            _mapCount &+= (emailAuthFactor != nil ? 1 : 0)
-            _mapCount &+= (active != nil ? 1 : 0)
-            _mapCount &+= (status != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 204)
-            encoder._appendPreformattedCBOR("\u{63}did")
-            try encoder.encode(did)
-            if let typeTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(typeTag)
-            }
-            if let value = email {
-                encoder._appendPreformattedCBOR("\u{65}email")
-                try encoder.encode(value)
-            }
-            if let value = active {
-                encoder._appendPreformattedCBOR("\u{66}active")
-                try encoder.encode(value)
-            }
-            if let value = didDoc {
-                encoder._appendPreformattedCBOR("\u{66}didDoc")
-                try encoder.encode(value)
-            }
-            encoder._appendPreformattedCBOR("\u{66}handle")
-            try encoder.encode(handle)
-            if let value = status {
-                encoder._appendPreformattedCBOR("\u{66}status")
-                try encoder.encode(value)
-            }
-            encoder._appendPreformattedCBOR("\u{69}accessJwt")
-            try encoder.encode(accessJwt)
-            encoder._appendPreformattedCBOR("\u{6a}refreshJwt")
-            try encoder.encode(refreshJwt)
-            if let value = emailConfirmed {
-                encoder._appendPreformattedCBOR("\u{6e}emailConfirmed")
-                try encoder.encode(value)
-            }
-            if let value = emailAuthFactor {
-                encoder._appendPreformattedCBOR("\u{6f}emailAuthFactor")
-                try encoder.encode(value)
-            }
-            encoder._endCanonicalMap()
-        }
-
-        public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 10)
-            let accessJwtValue = try accessJwt.toCBORValue()
-            map.append(key: "accessJwt", value: accessJwtValue)
-            let refreshJwtValue = try refreshJwt.toCBORValue()
-            map.append(key: "refreshJwt", value: refreshJwtValue)
-            let handleValue = try handle.toCBORValue()
-            map.append(key: "handle", value: handleValue)
-            let didValue = try did.toCBORValue()
-            map.append(key: "did", value: didValue)
-            if let value = didDoc {
-                let didDocValue = try value.toCBORValue()
-                map.append(key: "didDoc", value: didDocValue)
-            }
-            if let value = email {
-                let emailValue = try value.toCBORValue()
-                map.append(key: "email", value: emailValue)
-            }
-            if let value = emailConfirmed {
-                let emailConfirmedValue = try value.toCBORValue()
-                map.append(key: "emailConfirmed", value: emailConfirmedValue)
-            }
-            if let value = emailAuthFactor {
-                let emailAuthFactorValue = try value.toCBORValue()
-                map.append(key: "emailAuthFactor", value: emailAuthFactorValue)
-            }
-            if let value = active {
-                let activeValue = try value.toCBORValue()
-                map.append(key: "active", value: activeValue)
-            }
-            if let value = status {
-                let statusValue = try value.toCBORValue()
-                map.append(key: "status", value: statusValue)
-            }
-            return map
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case accessJwt
-            case refreshJwt
-            case handle
-            case did
-            case didDoc
-            case email
-            case emailConfirmed
-            case emailAuthFactor
-            case active
-            case status
         }
     }
 
@@ -1346,70 +668,42 @@ public extension ATProtoClient.Com.Atproto.Server {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ComAtprotoServerCreateSession.Input: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension ComAtprotoServerCreateSession.Input: _LexiconObjectNewCodable {}
 
 extension ComAtprotoServerCreateSession.Input: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ComAtprotoServerCreateSession.Input: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ComAtprotoServerCreateSession.Output: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension ComAtprotoServerCreateSession.Output: _LexiconObjectNewCodable {}
 
 extension ComAtprotoServerCreateSession.Output: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ComAtprotoServerCreateSession.Output: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }

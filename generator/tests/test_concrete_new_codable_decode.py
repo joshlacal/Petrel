@@ -115,18 +115,20 @@ class ConcreteNewCodableDecodeTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             SwiftCodeGenerator(lex, concrete_new_codable_decode="true")  # type: ignore[arg-type]
 
-    def test_default_off_emits_zero_concrete_overloads(self):
+    def test_default_on_emits_concrete_only_decoders(self):
         for lex in (
             _rich_lexicon("com.example.concrete.rich"),
             _binary_output_lexicon("com.example.concrete.bin"),
             _subscription_lexicon("com.example.concrete.sub"),
         ):
             default_code = SwiftCodeGenerator(lex, inlinable_new_codable=False).convert()
-            off_code = SwiftCodeGenerator(
-                lex, inlinable_new_codable=False, concrete_new_codable_decode=False
+            on_code = SwiftCodeGenerator(
+                lex, inlinable_new_codable=False, concrete_new_codable_decode=True
             ).convert()
-            self.assertEqual(default_code, off_code)
-            self.assertNotIn("inout JSONParserDecoder", default_code)
+            self.assertEqual(default_code, on_code)
+            self.assertIn("inout JSONParserDecoder", default_code)
+            self.assertNotIn("_decodeNewCodable<D", default_code)
+            self.assertNotIn("_decodeDAGCBOR<D", default_code)
 
     def test_flag_on_emits_concrete_entries_across_all_shapes_without_inlinable(self):
         rich = _rich_lexicon("com.example.concrete.rich")
@@ -137,15 +139,18 @@ class ConcreteNewCodableDecodeTests(unittest.TestCase):
         self.assertNotIn("@usableFromInline", code)
         # Objects (record main + childA + childB) emit concrete _decodeNewCodable
         self.assertEqual(
-            code.count("from decoder: inout JSONParserDecoder,\n            hidingTypeTag: Bool"),
+            code.count("public static func _decodeNewCodable(\n            from decoder: inout JSONParserDecoder,"),
             3,
         )
+        self.assertNotIn("_decodeNewCodable<D", code)
+        self.assertNotIn("_decodeDAGCBOR<D", code)
         # Closed enum + knownValues + union enum + union array wrapper + union array enum = 5
         self.assertEqual(
             code.count("public static func decode(from decoder: inout JSONParserDecoder)"),
             5,
         )
         self.assertIn("d.decode(ATProtocolUnknown.self)", code)
+        self.assertIn("_LexiconUnionNewCoding.decodeFromGeneric(Self.self, from: &decoder)", code)
 
         bin_code = SwiftCodeGenerator(
             _binary_output_lexicon("com.example.concrete.bin"),
@@ -211,20 +216,21 @@ class ConcreteNewCodableDecodeTests(unittest.TestCase):
             self.assertNotIn("@inlinable", generated_rich)
             self.assertNotIn("@inlinable", generated_reg)
 
-            # Flag omitted (default OFF)
-            out_off = root / "out_off"
-            manifest_off = root / "manifest_off.json"
-            manifest_off.write_text(json.dumps({
+            # Flag omitted (default ON)
+            out_default = root / "out_default"
+            manifest_default = root / "manifest_default.json"
+            manifest_default.write_text(json.dumps({
                 "package": {"name": "TestPkg", "kind": "core"},
                 "lexicons": {"emit": [str(lex_dir)], "reference": [], "exclude_namespaces": []},
                 "swift": {
-                    "output": str(out_off),
+                    "output": str(out_default),
                     "inlinable_new_codable": "none",
                 },
             }))
-            asyncio.run(run_manifest(str(manifest_off), language="swift"))
-            generated_off = (out_off / "Lexicons/Com/Example/ComExampleConcreteRich.swift").read_text()
-            self.assertNotIn("inout JSONParserDecoder", generated_off)
+            asyncio.run(run_manifest(str(manifest_default), language="swift"))
+            generated_default = (out_default / "Lexicons/Com/Example/ComExampleConcreteRich.swift").read_text()
+            self.assertIn("inout JSONParserDecoder", generated_default)
+            self.assertNotIn("_decodeNewCodable<D", generated_default)
 
             # Invalid explicit null rejected
             manifest_bad = root / "manifest_bad.json"

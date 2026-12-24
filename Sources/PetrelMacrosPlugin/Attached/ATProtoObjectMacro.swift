@@ -614,6 +614,7 @@ private enum LexiconObjectGenerator {
         decls.append(
             DeclSyntax(
                 """
+                @_optimize(size)
                 \(raw: access)func encode(to encoder: Encoder) throws {
                     try _encode(to: encoder, withTypeTag: nil)
                 }
@@ -622,16 +623,8 @@ private enum LexiconObjectGenerator {
         )
         decls.append(buildFoundationEncode(properties: properties, config: config, access: access))
 
-        // 6. OS 26+ NewCodable (_NewCodableFields, _decodeNewCodable generic + concrete, _encodeNewCodable)
+        // 6. OS 26+ NewCodable (_NewCodableFields, concrete _decodeNewCodable, _encodeNewCodable)
         decls.append(buildNewCodableFieldsEnum(properties: properties, config: config))
-        decls.append(
-            buildDecodeNewCodable(
-                properties: properties,
-                config: config,
-                access: access,
-                usesStrictFlag: usesStrictFlag
-            )
-        )
         decls.append(
             buildDecodeNewCodableConcrete(
                 properties: properties,
@@ -642,15 +635,7 @@ private enum LexiconObjectGenerator {
         )
         decls.append(buildEncodeNewCodable(properties: properties, config: config, access: access))
 
-        // 6b. OS 26+ DAG-CBOR (_decodeDAGCBOR generic + concrete, _encodeDAGCBOR)
-        decls.append(
-            buildDecodeDAGCBOR(
-                properties: properties,
-                config: config,
-                access: access,
-                usesStrictFlag: usesStrictFlag
-            )
-        )
+        // 6b. OS 26+ DAG-CBOR (concrete _decodeDAGCBOR, _encodeDAGCBOR)
         decls.append(
             buildDecodeDAGCBORConcrete(
                 properties: properties,
@@ -659,14 +644,6 @@ private enum LexiconObjectGenerator {
                 usesStrictFlag: usesStrictFlag
             )
         )
-        if config.preserveExtraFields {
-            decls.append(
-                buildEncodeDAGCBORWithExtraFields(
-                    properties: properties,
-                    config: config
-                )
-            )
-        }
         decls.append(buildEncodeDAGCBOR(properties: properties, config: config, access: access))
 
         // 7. Hashable, Equatable, ATProtocolValue.isEqual(to:)
@@ -717,30 +694,34 @@ private enum LexiconObjectGenerator {
 
         let fastCodableExt: DeclSyntax = """
         extension \(type.trimmed)\(raw: inheritanceClause) {
+            @_optimize(size)
             \(raw: access)static func _petrelFastDecodeJSON(from data: _PetrelMacroData) throws -> Self? {
                 if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                    return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+                    return try PetrelJSON._fastDecodeHook(Self.self, from: data)
                 }
                 return nil
             }
 
+            @_optimize(size)
             \(raw: access)func _petrelFastEncodeJSON() throws -> _PetrelMacroData? {
                 if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                    return try PetrelJSON.encodeNewCodable(self)
+                    return try PetrelJSON._fastEncodeHook(self)
                 }
                 return nil
             }
 
+            @_optimize(size)
             \(raw: access)static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
                 if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                    return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+                    return try PetrelDAGCBOR._fastDecodeHook(Self.self, from: bytes)
                 }
                 return nil
             }
 
+            @_optimize(size)
             \(raw: access)func _petrelFastEncodeDAGCBOR() throws -> _PetrelMacroData? {
                 if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                    return try PetrelDAGCBOR.encodeNewCodable(self)
+                    return try PetrelDAGCBOR._fastEncodeHook(self)
                 }
                 return nil
             }
@@ -911,55 +892,24 @@ private enum LexiconObjectGenerator {
         for prop in properties {
             let escapedWire = escapeSwiftString(prop.wireName)
             if prop.typeInfo.isOptional {
-                let decodeStmt: String
-                if prop.typeInfo.isTriState, let wrapped = prop.typeInfo.triStateWrappedType {
-                    decodeStmt = """
-                    if container.contains("\(escapedWire)") {
-                        if try container.decodeNil(forKey: "\(escapedWire)") {
-                            \(prop.assignExpr("\(prop.typeInfo.unwrappedType).null"))
-                        } else {
-                            \(prop.assignExpr("\(prop.typeInfo.unwrappedType).value(try container.decode(\(wrapped).self, forKey: \"\(escapedWire)\"))"))
-                        }
-                    } else {
-                        \(prop.assignNilExpr)
-                    }
-                    """
+                let malformedArg = keepsMalformed ? ", malformedFields: &malformedFields" : ""
+                let expr: String
+                if prop.typeInfo.isTriState {
+                    expr = "try container.decodeOptionalTriStateLenient(\(prop.typeInfo.unwrappedType).self, forKey: \"\(escapedWire)\", strict: strict\(malformedArg))"
+                } else if prop.typeInfo.isStringArray {
+                    expr = "try container.decodeOptionalStringArrayLenient(forKey: \"\(escapedWire)\", strict: strict, rejectingNull: true\(malformedArg))"
+                } else if prop.typeInfo.isIntArray {
+                    expr = "try container.decodeOptionalIntArrayLenient(forKey: \"\(escapedWire)\", strict: strict, rejectingNull: true\(malformedArg))"
                 } else {
-                    let expr: String
-                    if prop.typeInfo.isStringArray {
-                        expr = "try container.decodeIfPresent(_LexiconStringArray.self, forKey: \"\(escapedWire)\", rejectingNull: strict)?.values"
-                    } else if prop.typeInfo.isIntArray {
-                        expr = "try container.decodeIfPresent(_LexiconIntArray.self, forKey: \"\(escapedWire)\", rejectingNull: strict)?.values"
-                    } else {
-                        expr = "try container.decodeIfPresent(\(prop.typeInfo.unwrappedType).self, forKey: \"\(escapedWire)\", rejectingNull: strict)"
-                    }
-                    decodeStmt = prop.assignExpr(expr, optionalValue: true)
+                    expr = "try container.decodeOptionalLenient(\(prop.typeInfo.unwrappedType).self, forKey: \"\(escapedWire)\", strict: strict, rejectingNull: true\(malformedArg))"
                 }
-
-                var catchLines = [
-                    "guard !strict else { throw error }",
-                    "_LexiconDecodeDiagnostics.optionalPropertyDegraded(\"\(escapedWire)\", error)",
-                    prop.assignNilExpr,
-                ]
-                if keepsMalformed {
-                    catchLines.append("malformedFields.insert(\"\(escapedWire)\")")
-                }
-
-                bodyLines.append(
-                    """
-                    do {
-                        \(decodeStmt)
-                    } catch {
-                        \(catchLines.joined(separator: "\n    "))
-                    }
-                    """
-                )
+                bodyLines.append(prop.assignExpr(expr, optionalValue: true))
             } else {
                 let expr: String
                 if prop.typeInfo.isStringArray {
-                    expr = "try container.decode(_LexiconStringArray.self, forKey: \"\(escapedWire)\").values"
+                    expr = "try container.decodeStringArray(forKey: \"\(escapedWire)\")"
                 } else if prop.typeInfo.isIntArray {
-                    expr = "try container.decode(_LexiconIntArray.self, forKey: \"\(escapedWire)\").values"
+                    expr = "try container.decodeIntArray(forKey: \"\(escapedWire)\")"
                 } else {
                     expr = "try container.decode(\(prop.typeInfo.unwrappedType).self, forKey: \"\(escapedWire)\")"
                 }
@@ -1112,264 +1062,6 @@ private enum LexiconObjectGenerator {
 
     private static func seenVarName(bitIndex: Int, totalBits: Int) -> String {
         totalBits > 64 ? "_ncSeen\(bitIndex / 64)" : "_ncSeen"
-    }
-
-    private static func buildDecodeNewCodable(
-        properties: [LexiconProperty],
-        config: LexiconObjectConfig,
-        access: String,
-        usesStrictFlag: Bool
-    ) -> DeclSyntax {
-        let keepsTag = config.keepsTag
-        let hasBoxed = properties.contains { $0.isBoxed }
-        let hidingParam = keepsTag ? "hidingTypeTag: Bool" : "hidingTypeTag _: Bool"
-        let totalSeenBits = properties.count + (keepsTag ? 1 : 0)
-
-        var setupLines: [String] = []
-        for prop in properties {
-            if prop.isBoxed {
-                setupLines.append("var _nc_\(prop.identBare): IndirectBox<\(prop.typeInfo.unwrappedType)>?")
-            } else {
-                setupLines.append("var _nc_\(prop.identBare): \(prop.typeInfo.unwrappedType)?")
-            }
-        }
-        if config.preserveExtraFields {
-            setupLines.append("var _ncExtraFields: [String: ATProtoData] = [:]")
-        }
-        if keepsTag {
-            setupLines.append("var _ncWireTypeTag: String?")
-        }
-        if totalSeenBits > 64 {
-            let wordCount = (totalSeenBits + 63) / 64
-            for w in 0 ..< wordCount {
-                setupLines.append("var _ncSeen\(w): UInt64 = 0")
-            }
-        } else if totalSeenBits > 32 {
-            setupLines.append("var _ncSeen: UInt64 = 0")
-        } else if totalSeenBits > 0 {
-            setupLines.append("var _ncSeen: UInt32 = 0")
-        }
-        setupLines.append("var _field: _NewCodableFields = ._petrelUnknown")
-        if config.preserveExtraFields {
-            setupLines.append("var _ncUnknownKey: String?")
-        }
-
-        var fieldDecodeLines = ["_field = try fieldDecoder.decode(_NewCodableFields.self)"]
-        if config.preserveExtraFields {
-            fieldDecodeLines.append(
-                """
-                if _field == ._petrelUnknown {
-                    _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
-                }
-                """
-            )
-        }
-
-        var switchCases: [String] = []
-        for (idx, prop) in properties.enumerated() {
-            let sVar = seenVarName(bitIndex: idx, totalBits: totalSeenBits)
-            let sBit = idx % 64
-            let escapedWire = escapeSwiftString(prop.wireName)
-            let boxMap = prop.isBoxed ? ".map(IndirectBox.init)" : ""
-            let decodeBody: String
-
-            if prop.typeInfo.isData {
-                if prop.typeInfo.isOptional {
-                    let degradeExtra = config.preserveExtraFields
-                        ? "extraFields: &_ncExtraFields"
-                        : ""
-                    if config.preserveExtraFields {
-                        decodeBody = """
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Property '\(escapedWire)' must not be null")
-                            }
-                            _nc_\(prop.identBare) = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) -> _PetrelMacroData in
-                                let b64 = try d.decode(String.self)
-                                guard let rawData = _PetrelMacroData(base64Encoded: b64) else {
-                                    throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "Invalid base64 data for '\(escapedWire)'")
-                                }
-                                return rawData
-                            }) {
-                            case let .success(rawData):
-                                if !_ncExtraFields.isEmpty { _ncExtraFields.removeValue(forKey: "\(escapedWire)") }
-                                _nc_\(prop.identBare) = \(prop.isBoxed ? "IndirectBox(rawData)" : "rawData")
-                            case let .failure(err):
-                                if strict { throw err }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("\(escapedWire)", err)
-                                if case let .success(raw) = valueDecoder.tryDecode({ d throws(CodingError.Decoding) in
-                                    try ATProtoData.decode(from: &d)
-                                }) {
-                                    _ncExtraFields["\(escapedWire)"] = raw
-                                }
-                                _nc_\(prop.identBare) = nil
-                            }
-                        }
-                        """
-                    } else {
-                        _ = degradeExtra
-                        decodeBody = """
-                        if try valueDecoder.decodeNil() {
-                            if strict {
-                                throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Property '\(escapedWire)' must not be null")
-                            }
-                            _nc_\(prop.identBare) = nil
-                        } else {
-                            switch valueDecoder.tryDecode({ d throws(CodingError.Decoding) -> _PetrelMacroData in
-                                let b64 = try d.decode(String.self)
-                                guard let rawData = _PetrelMacroData(base64Encoded: b64) else {
-                                    throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "Invalid base64 data for '\(escapedWire)'")
-                                }
-                                return rawData
-                            }) {
-                            case let .success(rawData):
-                                _nc_\(prop.identBare) = \(prop.isBoxed ? "IndirectBox(rawData)" : "rawData")
-                            case let .failure(err):
-                                if strict { throw err }
-                                _LexiconDecodeDiagnostics.optionalPropertyDegraded("\(escapedWire)", err)
-                                _nc_\(prop.identBare) = nil
-                            }
-                        }
-                        """
-                    }
-                } else {
-                    decodeBody = """
-                    let b64 = try valueDecoder.decode(String.self)
-                    guard let rawData = _PetrelMacroData(base64Encoded: b64) else {
-                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Invalid base64 data for '\(escapedWire)'")
-                    }
-                    _nc_\(prop.identBare) = \(prop.isBoxed ? "IndirectBox(rawData)" : "rawData")
-                    """
-                }
-            } else if prop.typeInfo.isTriState {
-                if prop.typeInfo.isOptional {
-                    if config.preserveExtraFields {
-                        decodeBody = "_nc_\(prop.identBare) = try _LexiconNewCodableHelpers.decodeOptionalTriState(\(prop.typeInfo.unwrappedType).self, name: \"\(escapedWire)\", from: &valueDecoder, strict: strict, extraFields: &_ncExtraFields)\(boxMap)"
-                    } else {
-                        decodeBody = "_nc_\(prop.identBare) = try _LexiconNewCodableHelpers.decodeOptionalTriStateNoExtra(\(prop.typeInfo.unwrappedType).self, name: \"\(escapedWire)\", from: &valueDecoder, strict: strict)\(boxMap)"
-                    }
-                } else {
-                    decodeBody = "_nc_\(prop.identBare) = \(prop.isBoxed ? "IndirectBox(" : "")try valueDecoder.decode(\(prop.typeInfo.unwrappedType).self)\(prop.isBoxed ? ")" : "")"
-                }
-            } else if prop.typeInfo.isOptional {
-                if config.preserveExtraFields {
-                    let helper = prop.typeInfo.isNullAware ? "decodeOptionalNullAware" : "decodeOptionalLenient"
-                    decodeBody = "_nc_\(prop.identBare) = try _LexiconNewCodableHelpers.\(helper)(\(prop.typeInfo.unwrappedType).self, name: \"\(escapedWire)\", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)\(boxMap)"
-                } else {
-                    let helper = prop.typeInfo.isNullAware ? "decodeOptionalNullAwareNoExtra" : "decodeOptionalLenientNoExtra"
-                    decodeBody = "_nc_\(prop.identBare) = try _LexiconNewCodableHelpers.\(helper)(\(prop.typeInfo.unwrappedType).self, name: \"\(escapedWire)\", from: &valueDecoder, strict: strict, rejectingNull: true)\(boxMap)"
-                }
-            } else {
-                decodeBody = "_nc_\(prop.identBare) = \(prop.isBoxed ? "IndirectBox(" : "")try valueDecoder.decode(\(prop.typeInfo.unwrappedType).self)\(prop.isBoxed ? ")" : "")"
-            }
-
-            switchCases.append(
-                """
-                case .\(prop.caseName):
-                    if (\(sVar) & (1 << \(sBit))) != 0 { return }
-                    \(sVar) |= 1 << \(sBit)
-                    \(decodeBody)
-                """
-            )
-        }
-
-        if keepsTag {
-            let dtVar = seenVarName(bitIndex: properties.count, totalBits: totalSeenBits)
-            let dtBit = properties.count % 64
-            switchCases.append(
-                """
-                case ._petrelDollarType:
-                    if !hidingTypeTag {
-                        if (\(dtVar) & (1 << \(dtBit))) != 0 { return }
-                        \(dtVar) |= 1 << \(dtBit)
-                        _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                    }
-                """
-            )
-        } else {
-            switchCases.append(
-                """
-                case ._petrelDollarType:
-                    break
-                """
-            )
-        }
-
-        if config.preserveExtraFields {
-            switchCases.append(
-                """
-                case ._petrelUnknown:
-                    guard let _ncKey = _ncUnknownKey else {
-                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                    }
-                    if _ncExtraFields.index(forKey: _ncKey) == nil {
-                        _ncExtraFields[_ncKey] = try ATProtoData._decodeExtraFieldValue(from: &valueDecoder)
-                    } else {
-                        _PetrelPureDecodeScope.markImpure()
-                    }
-                """
-            )
-        } else {
-            switchCases.append(
-                """
-                case ._petrelUnknown:
-                    break
-                """
-            )
-        }
-
-        var requiredChecks: [String] = []
-        for prop in properties where !prop.typeInfo.isOptional {
-            let escapedWire = escapeSwiftString(prop.wireName)
-            requiredChecks.append(
-                """
-                guard let _nc_\(prop.identBare) else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("\(escapedWire)", at: structDecoder.codingPath)
-                }
-                """
-            )
-        }
-
-        var initArgs: [String] = properties.map { "\($0.identBare): _nc_\($0.identBare)" }
-        if config.preserveExtraFields {
-            initArgs.append("extraFields: _ncExtraFields")
-        }
-        if keepsTag {
-            initArgs.append("_wireTypeTag: _ncWireTypeTag")
-        } else if hasBoxed {
-            initArgs.append("_petrelDirectStorage: ()")
-        }
-
-        let strictLine = usesStrictFlag ? "let strict = _PetrelNewCodableStrictScope.isStrict\n    " : ""
-        let constructExpr = initArgs.isEmpty ? "Self()" : "Self(\(initArgs.joined(separator: ", ")))"
-        let valParam = (properties.isEmpty && !keepsTag && !config.preserveExtraFields) ? "_" : "valueDecoder"
-
-        return DeclSyntax(
-            """
-            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-            @inline(never)
-            @_optimize(size)
-            \(raw: access)static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-                from decoder: inout D,
-                \(raw: hidingParam)
-            ) throws(CodingError.Decoding) -> Self {
-                \(raw: strictLine)return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                    \(raw: setupLines.joined(separator: "\n        "))
-                    try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                        \(raw: fieldDecodeLines.joined(separator: "\n            "))
-                    } andValue: { \(raw: valParam) throws(CodingError.Decoding) in
-                        switch _field {
-                        \(raw: switchCases.joined(separator: "\n            "))
-                        }
-                    }
-                    \(raw: requiredChecks.joined(separator: "\n        "))
-                    return \(raw: constructExpr)
-                }
-            }
-            """
-        )
     }
 
     private static func fastDecodeExprForProperty(
@@ -1872,190 +1564,6 @@ private enum LexiconObjectGenerator {
         return entries.sorted { cborCanonicalLessThan($0.wireName, $1.wireName) }
     }
 
-    private static func buildDecodeDAGCBOR(
-        properties: [LexiconProperty],
-        config: LexiconObjectConfig,
-        access: String,
-        usesStrictFlag: Bool
-    ) -> DeclSyntax {
-        let keepsTag = config.keepsTag
-        let hasBoxed = properties.contains { $0.isBoxed }
-        let hidingParam = keepsTag ? "hidingTypeTag: Bool" : "hidingTypeTag _: Bool"
-        let totalSeenBits = properties.count + (keepsTag ? 1 : 0)
-
-        var setupLines: [String] = []
-        for prop in properties {
-            if prop.isBoxed {
-                setupLines.append("var _nc_\(prop.identBare): IndirectBox<\(prop.typeInfo.unwrappedType)>?")
-            } else {
-                setupLines.append("var _nc_\(prop.identBare): \(prop.typeInfo.unwrappedType)?")
-            }
-        }
-        if config.preserveExtraFields {
-            setupLines.append("var _ncExtraFields: [String: ATProtoData] = [:]")
-        }
-        if keepsTag {
-            setupLines.append("var _ncWireTypeTag: String?")
-        }
-        if totalSeenBits > 64 {
-            let wordCount = (totalSeenBits + 63) / 64
-            for w in 0 ..< wordCount {
-                setupLines.append("var _ncSeen\(w): UInt64 = 0")
-            }
-        } else if totalSeenBits > 32 {
-            setupLines.append("var _ncSeen: UInt64 = 0")
-        } else if totalSeenBits > 0 {
-            setupLines.append("var _ncSeen: UInt32 = 0")
-        }
-
-        var switchCases: [String] = []
-        for (idx, prop) in properties.enumerated() {
-            let escapedWire = escapeSwiftString(prop.wireName)
-            let boxMap = prop.isBoxed ? ".map(IndirectBox.init)" : ""
-            let sVar = seenVarName(bitIndex: idx, totalBits: totalSeenBits)
-            let sBit = idx % 64
-            let decodeBody: String
-
-            if prop.typeInfo.isData {
-                if prop.typeInfo.isOptional {
-                    if config.preserveExtraFields {
-                        decodeBody = "_nc_\(prop.identBare) = try _LexiconCBORHelpers.decodeOptionalData(name: \"\(escapedWire)\", from: &valueDecoder, strict: strict, extraFields: &_ncExtraFields)\(boxMap)"
-                    } else {
-                        decodeBody = "_nc_\(prop.identBare) = try _LexiconCBORHelpers.decodeOptionalDataNoExtra(name: \"\(escapedWire)\", from: &valueDecoder, strict: strict)\(boxMap)"
-                    }
-                } else {
-                    decodeBody = "_nc_\(prop.identBare) = \(prop.isBoxed ? "IndirectBox(" : "")try _LexiconCBORHelpers.decodeRequiredData(name: \"\(escapedWire)\", from: &valueDecoder)\(prop.isBoxed ? ")" : "")"
-                }
-            } else if prop.typeInfo.isTriState {
-                if prop.typeInfo.isOptional {
-                    if config.preserveExtraFields {
-                        decodeBody = "_nc_\(prop.identBare) = try _LexiconCBORHelpers.decodeOptionalTriState(\(prop.typeInfo.unwrappedType).self, name: \"\(escapedWire)\", from: &valueDecoder, strict: strict, extraFields: &_ncExtraFields)\(boxMap)"
-                    } else {
-                        decodeBody = "_nc_\(prop.identBare) = try _LexiconCBORHelpers.decodeOptionalTriStateNoExtra(\(prop.typeInfo.unwrappedType).self, name: \"\(escapedWire)\", from: &valueDecoder, strict: strict)\(boxMap)"
-                    }
-                } else {
-                    decodeBody = "_nc_\(prop.identBare) = \(prop.isBoxed ? "IndirectBox(" : "")try valueDecoder.decode(\(prop.typeInfo.unwrappedType).self)\(prop.isBoxed ? ")" : "")"
-                }
-            } else if prop.typeInfo.isOptional {
-                if config.preserveExtraFields {
-                    let helper = prop.typeInfo.isNullAware ? "decodeOptionalNullAware" : "decodeOptionalLenient"
-                    decodeBody = "_nc_\(prop.identBare) = try _LexiconCBORHelpers.\(helper)(\(prop.typeInfo.unwrappedType).self, name: \"\(escapedWire)\", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)\(boxMap)"
-                } else {
-                    let helper = prop.typeInfo.isNullAware ? "decodeOptionalNullAwareNoExtra" : "decodeOptionalLenientNoExtra"
-                    decodeBody = "_nc_\(prop.identBare) = try _LexiconCBORHelpers.\(helper)(\(prop.typeInfo.unwrappedType).self, name: \"\(escapedWire)\", from: &valueDecoder, strict: strict, rejectingNull: true)\(boxMap)"
-                }
-            } else {
-                decodeBody = "_nc_\(prop.identBare) = \(prop.isBoxed ? "IndirectBox(" : "")try valueDecoder.decode(\(prop.typeInfo.unwrappedType).self)\(prop.isBoxed ? ")" : "")"
-            }
-
-            switchCases.append(
-                """
-                case .\(prop.caseName):
-                    if (\(sVar) & (1 << \(sBit))) != 0 { return }
-                    \(sVar) |= 1 << \(sBit)
-                    \(decodeBody)
-                """
-            )
-        }
-
-        if keepsTag {
-            let dtVar = seenVarName(bitIndex: properties.count, totalBits: totalSeenBits)
-            let dtBit = properties.count % 64
-            switchCases.append(
-                """
-                case ._petrelDollarType:
-                    if !hidingTypeTag {
-                        if (\(dtVar) & (1 << \(dtBit))) != 0 { return }
-                        \(dtVar) |= 1 << \(dtBit)
-                        _ncWireTypeTag = _LexiconCBORHelpers.decodeWireTypeTag(from: &valueDecoder)
-                    }
-                """
-            )
-        } else {
-            switchCases.append(
-                """
-                case ._petrelDollarType:
-                    break
-                """
-            )
-        }
-
-        if config.preserveExtraFields {
-            switchCases.append(
-                """
-                case ._petrelUnknown:
-                    guard let _ncKey = _ncUnknownKey else {
-                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                    }
-                    if _ncExtraFields.index(forKey: _ncKey) == nil {
-                        _ncExtraFields[_ncKey] = try ATProtoData._decodeExtraFieldValue(from: &valueDecoder)
-                    }
-                """
-            )
-        } else {
-            switchCases.append(
-                """
-                case ._petrelUnknown:
-                    break
-                """
-            )
-        }
-
-        var requiredChecks: [String] = []
-        for prop in properties where !prop.typeInfo.isOptional {
-            let escapedWire = escapeSwiftString(prop.wireName)
-            requiredChecks.append(
-                """
-                guard let _nc_\(prop.identBare) else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("\(escapedWire)", at: structDecoder.codingPath)
-                }
-                """
-            )
-        }
-
-        var initArgs: [String] = properties.map { "\($0.identBare): _nc_\($0.identBare)" }
-        if config.preserveExtraFields {
-            initArgs.append("extraFields: _ncExtraFields")
-        }
-        if keepsTag {
-            initArgs.append("_wireTypeTag: _ncWireTypeTag")
-        } else if hasBoxed {
-            initArgs.append("_petrelDirectStorage: ()")
-        }
-
-        let strictLine = usesStrictFlag ? "let strict = _PetrelNewCodableStrictScope.isStrict\n    " : ""
-        let constructExpr = initArgs.isEmpty ? "Self()" : "Self(\(initArgs.joined(separator: ", ")))"
-
-        let fieldBindings = """
-        var _field: _NewCodableFields = ._petrelUnknown
-        \(config.preserveExtraFields ? "var _ncUnknownKey: String? = nil\n            " : "")try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-            _field = try fieldDecoder.decode(_NewCodableFields.self)
-            \(config.preserveExtraFields ? "if _field == ._petrelUnknown { _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key }\n            " : "")} andValue: { valueDecoder throws(CodingError.Decoding) in
-            switch _field {
-            \(switchCases.joined(separator: "\n            "))
-            }
-        }
-        """
-
-        return DeclSyntax(
-            """
-            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-            @_optimize(size)
-            \(raw: access)static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-                from decoder: inout D,
-                \(raw: hidingParam)
-            ) throws(CodingError.Decoding) -> Self {
-                \(raw: strictLine)return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                    \(raw: setupLines.joined(separator: "\n        "))
-                    \(raw: fieldBindings)
-                    \(raw: requiredChecks.joined(separator: "\n        "))
-                    return \(raw: constructExpr)
-                }
-            }
-            """
-        )
-    }
-
     private static func fastDecodeCBORExprForProperty(
         _ prop: LexiconProperty,
         preserveExtraFields: Bool
@@ -2370,97 +1878,6 @@ private enum LexiconObjectGenerator {
         )
     }
 
-    private static func buildEncodeDAGCBORWithExtraFields(
-        properties: [LexiconProperty],
-        config: LexiconObjectConfig
-    ) -> DeclSyntax {
-        let typeTagParam = config.isRecord ? "withTypeTag _: String?" : "withTypeTag typeTag: String?"
-        let sortedEntries = sortedCBOREntries(properties: properties)
-        var lines: [String] = []
-
-        for entry in sortedEntries {
-            switch entry {
-            case .dollarType:
-                if config.isRecord {
-                    lines.append("try d.encode(field: _NewCodableFields._petrelDollarType, value: Self.typeIdentifier)")
-                } else if config.keepsTag {
-                    lines.append(
-                        """
-                        if let tag = typeTag ?? self.wireTypeTag {
-                            try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
-                        }
-                        """
-                    )
-                } else {
-                    lines.append(
-                        """
-                        if let typeTag {
-                            try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
-                        }
-                        """
-                    )
-                }
-            case let .property(_, prop):
-                if prop.typeInfo.isData {
-                    if prop.typeInfo.isOptional {
-                        lines.append(
-                            """
-                            if let value = \(prop.readExpr()) {
-                                try d.encode(field: _NewCodableFields.\(prop.caseName)) { valEncoder throws(CodingError.Encoding) in
-                                    try _LexiconCBORHelpers.encodeData(value, to: &valEncoder)
-                                }
-                            }
-                            """
-                        )
-                    } else {
-                        lines.append(
-                            """
-                            try d.encode(field: _NewCodableFields.\(prop.caseName)) { valEncoder throws(CodingError.Encoding) in
-                                try _LexiconCBORHelpers.encodeData(\(prop.readExpr()), to: &valEncoder)
-                            }
-                            """
-                        )
-                    }
-                } else if prop.typeInfo.isOptional {
-                    lines.append(
-                        """
-                        if let value = \(prop.readExpr()) {
-                            try d.encode(field: _NewCodableFields.\(prop.caseName), value: value)
-                        }
-                        """
-                    )
-                } else {
-                    lines.append("try d.encode(field: _NewCodableFields.\(prop.caseName), value: \(prop.readExpr()))")
-                }
-            }
-        }
-
-        lines.append(
-            """
-            for (key, value) in self.extraFields {
-                if hasValue(forField: key) { continue }
-                try d.encode(key: key, value: value)
-            }
-            """
-        )
-
-        return DeclSyntax(
-            """
-            @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-            @inline(never)
-            @_optimize(size)
-            internal func _encodeDAGCBORWithExtraFields(
-                to encoder: inout CBORDirectEncoder,
-                \(raw: typeTagParam)
-            ) throws(CodingError.Encoding) {
-                try encoder.encodeStructFields(count: nil) { d throws(CodingError.Encoding) in
-                    \(raw: lines.joined(separator: "\n        "))
-                }
-            }
-            """
-        )
-    }
-
     private static func buildEncodeDAGCBOR(
         properties: [LexiconProperty],
         config: LexiconObjectConfig,
@@ -2475,59 +1892,29 @@ private enum LexiconObjectGenerator {
             typeIdentifierLength: config.typeIdentifier.utf8.count
         )
 
-        var lines: [String] = []
-        if config.preserveExtraFields {
-            let forwardedTag = config.isRecord ? "nil" : "typeTag"
-            lines.append(
-                """
-                if _slowPath(!self.extraFields.isEmpty) {
-                    try _encodeDAGCBORWithExtraFields(to: &encoder, withTypeTag: \(forwardedTag))
-                    return
-                }
-                """
-            )
-        }
-        if config.keepsTag {
-            lines.append("let _cborTag = typeTag ?? self.wireTypeTag")
-        }
-        let hasOptionalCount = config.keepsTag || !config.isRecord || properties.contains { $0.typeInfo.isOptional }
-        if hasOptionalCount {
-            lines.append("var _mapCount = \(reqCount)")
-            if config.keepsTag {
-                lines.append("_mapCount &+= (_cborTag != nil ? 1 : 0)")
-            } else if !config.isRecord {
-                lines.append("_mapCount &+= (typeTag != nil ? 1 : 0)")
-            }
-            for prop in properties where prop.typeInfo.isOptional {
-                lines.append("_mapCount &+= (\(prop.readExpr()) != nil ? 1 : 0)")
-            }
-            lines.append("try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: \(capHint))")
-        } else {
-            lines.append("try encoder._beginCanonicalMap(count: \(reqCount), estimatedCapacity: \(capHint))")
-        }
-
         let dollarKeyLit = cborPreframedKeyLiteral("$type")
         let staticTypeKVLit = config.isRecord
             ? cborPreframedKeyAndValueLiteral("$type", value: config.typeIdentifier)
             : nil
 
+        var emitFieldLines: [String] = []
         for entry in sortedEntries {
             switch entry {
             case .dollarType:
                 if config.isRecord {
                     if let staticTypeKVLit {
-                        lines.append("encoder._appendPreformattedCBOR(\(staticTypeKVLit))")
+                        emitFieldLines.append("encoder._appendPreformattedCBOR(\(staticTypeKVLit))")
                     } else {
                         if let dollarKeyLit {
-                            lines.append("encoder._appendPreformattedCBOR(\(dollarKeyLit))")
+                            emitFieldLines.append("encoder._appendPreformattedCBOR(\(dollarKeyLit))")
                         } else {
-                            lines.append("try encoder.encodeString(\"$type\")")
+                            emitFieldLines.append("try encoder.encodeString(\"$type\")")
                         }
-                        lines.append("try encoder.encodeString(Self.typeIdentifier)")
+                        emitFieldLines.append("try encoder.encodeString(Self.typeIdentifier)")
                     }
                 } else if config.keepsTag {
                     let keyEmit = dollarKeyLit.map { "encoder._appendPreformattedCBOR(\($0))" } ?? "try encoder.encodeString(\"$type\")"
-                    lines.append(
+                    emitFieldLines.append(
                         """
                         if let _cborTag {
                             \(keyEmit)
@@ -2537,7 +1924,7 @@ private enum LexiconObjectGenerator {
                     )
                 } else {
                     let keyEmit = dollarKeyLit.map { "encoder._appendPreformattedCBOR(\($0))" } ?? "try encoder.encodeString(\"$type\")"
-                    lines.append(
+                    emitFieldLines.append(
                         """
                         if let typeTag {
                             \(keyEmit)
@@ -2552,7 +1939,7 @@ private enum LexiconObjectGenerator {
                     ?? "try encoder.encodeString(\"\(escapeSwiftString(prop.wireName))\")"
                 if prop.typeInfo.isData {
                     if prop.typeInfo.isOptional {
-                        lines.append(
+                        emitFieldLines.append(
                             """
                             if let value = \(prop.readExpr()) {
                                 \(keyEmit)
@@ -2561,11 +1948,11 @@ private enum LexiconObjectGenerator {
                             """
                         )
                     } else {
-                        lines.append(keyEmit)
-                        lines.append("try _LexiconCBORHelpers.encodeData(\(prop.readExpr()), to: &encoder)")
+                        emitFieldLines.append(keyEmit)
+                        emitFieldLines.append("try _LexiconCBORHelpers.encodeData(\(prop.readExpr()), to: &encoder)")
                     }
                 } else if prop.typeInfo.isOptional {
-                    lines.append(
+                    emitFieldLines.append(
                         """
                         if let value = \(prop.readExpr()) {
                             \(keyEmit)
@@ -2574,12 +1961,80 @@ private enum LexiconObjectGenerator {
                         """
                     )
                 } else {
-                    lines.append(keyEmit)
-                    lines.append("try encoder.encode(\(prop.readExpr()))")
+                    emitFieldLines.append(keyEmit)
+                    emitFieldLines.append("try encoder.encode(\(prop.readExpr()))")
                 }
             }
         }
-        lines.append("encoder._endCanonicalMap()")
+
+        let hasOptionalCount = config.keepsTag || !config.isRecord || properties.contains { $0.typeInfo.isOptional }
+        var staticBeginLines: [String] = []
+        if hasOptionalCount {
+            staticBeginLines.append("var _mapCount = \(reqCount)")
+            if config.keepsTag {
+                staticBeginLines.append("_mapCount &+= (_cborTag != nil ? 1 : 0)")
+            } else if !config.isRecord {
+                staticBeginLines.append("_mapCount &+= (typeTag != nil ? 1 : 0)")
+            }
+            for prop in properties where prop.typeInfo.isOptional {
+                staticBeginLines.append("_mapCount &+= (\(prop.readExpr()) != nil ? 1 : 0)")
+            }
+            staticBeginLines.append("try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: \(capHint))")
+        } else {
+            staticBeginLines.append("try encoder._beginCanonicalMap(count: \(reqCount), estimatedCapacity: \(capHint))")
+        }
+
+        var lines: [String] = []
+        if config.keepsTag {
+            lines.append("let _cborTag = typeTag ?? self.wireTypeTag")
+        }
+        if config.preserveExtraFields {
+            lines.append("let _cborDynamic = _slowPath(!self.extraFields.isEmpty)")
+            lines.append("var _cborDynHdr = 0")
+            lines.append(
+                """
+                if _cborDynamic {
+                    _cborDynHdr = try encoder._beginDynamicCanonicalMap(estimatedCapacity: \(capHint))
+                } else {
+                    \(staticBeginLines.joined(separator: "\n    "))
+                }
+                """
+            )
+            var bodyLines = emitFieldLines
+            bodyLines.append(
+                """
+                if _cborDynamic {
+                    for (key, value) in self.extraFields {
+                        if hasValue(forField: key) { continue }
+                        try encoder._encodeDynamicMapEntry(key: key, value: value)
+                    }
+                }
+                """
+            )
+            lines.append(
+                """
+                do throws(CodingError.Encoding) {
+                    \(bodyLines.joined(separator: "\n    "))
+                } catch {
+                    if _cborDynamic {
+                        encoder._abortDynamicCanonicalMap(headerOffset: _cborDynHdr)
+                    } else {
+                        encoder._endCanonicalMap()
+                    }
+                    throw error
+                }
+                if _cborDynamic {
+                    try encoder._endDynamicCanonicalMap(headerOffset: _cborDynHdr)
+                } else {
+                    encoder._endCanonicalMap()
+                }
+                """
+            )
+        } else {
+            lines.append(contentsOf: staticBeginLines)
+            lines.append("defer { encoder._endCanonicalMap() }")
+            lines.append(contentsOf: emitFieldLines)
+        }
 
         return DeclSyntax(
             """

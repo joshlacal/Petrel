@@ -116,9 +116,9 @@ class DuplicateKeyFirstWinsGenerationTests(unittest.TestCase):
             inlinable_new_codable=False,
         ).convert()
         self.assertIn("var _ncSeen: UInt32 = 0", swift)
-        self.assertIn("if (_ncSeen & (1 << 0)) != 0 { return }", swift)
+        self.assertIn("if !hidingTypeTag && (_ncSeen & (1 << 0)) == 0 {", swift)
         self.assertIn("_ncSeen |= 1 << 0", swift)
-        self.assertIn("if _ncExtraFields.index(forKey: _ncKey) == nil {", swift)
+        self.assertIn("_LexiconNewCodableHelpers.decodeUnknownExtraFieldFast(from: &_d, cursor: &_c, extraFields: &_ncExtraFields)", swift)
         self.assertEqual(find_generated_swift_traps(swift), [])
 
     def test_32_bits_uses_uint32_and_33_bits_promotes_to_uint64(self):
@@ -129,7 +129,7 @@ class DuplicateKeyFirstWinsGenerationTests(unittest.TestCase):
         ).convert()
         self.assertIn("var _ncSeen: UInt32 = 0", swift_32)
         self.assertNotIn("var _ncSeen: UInt64", swift_32)
-        self.assertIn("if (_ncSeen & (1 << 31)) != 0 { return }", swift_32)
+        self.assertIn("if (_ncSeen & (1 << 31)) != 0 {", swift_32)
         self.assertIn("_ncSeen |= 1 << 31", swift_32)
 
         # 32 properties + keeps_tag=True => 33 bits => UInt64 (bit 32 is $type).
@@ -139,8 +139,8 @@ class DuplicateKeyFirstWinsGenerationTests(unittest.TestCase):
         ).convert()
         self.assertIn("var _ncSeen: UInt64 = 0", swift_33)
         self.assertNotIn("var _ncSeen: UInt32", swift_33)
-        self.assertIn("if (_ncSeen & (1 << 31)) != 0 { return }", swift_33)
-        self.assertIn("if (_ncSeen & (1 << 32)) != 0 { return }", swift_33)
+        self.assertIn("if (_ncSeen & (1 << 31)) != 0 {", swift_33)
+        self.assertIn("if !hidingTypeTag && (_ncSeen & (1 << 32)) == 0 {", swift_33)
         self.assertIn("_ncSeen |= 1 << 32", swift_33)
 
     def test_64_bits_uses_single_uint64_and_65_bits_splits_into_two_words(self):
@@ -151,7 +151,7 @@ class DuplicateKeyFirstWinsGenerationTests(unittest.TestCase):
         ).convert()
         self.assertIn("var _ncSeen: UInt64 = 0", swift_64)
         self.assertNotIn("_ncSeen0", swift_64)
-        self.assertIn("if (_ncSeen & (1 << 63)) != 0 { return }", swift_64)
+        self.assertIn("if (_ncSeen & (1 << 63)) != 0 {", swift_64)
         self.assertIn("_ncSeen |= 1 << 63", swift_64)
 
         # 64 properties + keeps_tag=True => 65 bits => _ncSeen0 + _ncSeen1 ($type at _ncSeen1 bit 0).
@@ -162,8 +162,8 @@ class DuplicateKeyFirstWinsGenerationTests(unittest.TestCase):
         self.assertIn("var _ncSeen0: UInt64 = 0", swift_65)
         self.assertIn("var _ncSeen1: UInt64 = 0", swift_65)
         self.assertNotIn("_ncSeen2", swift_65)
-        self.assertIn("if (_ncSeen0 & (1 << 63)) != 0 { return }", swift_65)
-        self.assertIn("if (_ncSeen1 & (1 << 0)) != 0 { return }", swift_65)
+        self.assertIn("if (_ncSeen0 & (1 << 63)) != 0 {", swift_65)
+        self.assertIn("if !hidingTypeTag && (_ncSeen1 & (1 << 0)) == 0 {", swift_65)
         self.assertIn("_ncSeen1 |= 1 << 0", swift_65)
 
     def test_130_properties_uses_three_uint64_words(self):
@@ -176,10 +176,10 @@ class DuplicateKeyFirstWinsGenerationTests(unittest.TestCase):
         self.assertIn("var _ncSeen2: UInt64 = 0", swift_130)
         self.assertNotIn("_ncSeen3", swift_130)
         # f000 -> word 0 bit 0, f064 -> word 1 bit 0, f128 -> word 2 bit 0, f129 -> word 2 bit 1.
-        self.assertIn("if (_ncSeen0 & (1 << 0)) != 0 { return }", swift_130)
-        self.assertIn("if (_ncSeen1 & (1 << 0)) != 0 { return }", swift_130)
-        self.assertIn("if (_ncSeen2 & (1 << 0)) != 0 { return }", swift_130)
-        self.assertIn("if (_ncSeen2 & (1 << 1)) != 0 { return }", swift_130)
+        self.assertIn("if (_ncSeen0 & (1 << 0)) != 0 {", swift_130)
+        self.assertIn("if (_ncSeen1 & (1 << 0)) != 0 {", swift_130)
+        self.assertIn("if (_ncSeen2 & (1 << 0)) != 0 {", swift_130)
+        self.assertIn("if (_ncSeen2 & (1 << 1)) != 0 {", swift_130)
         self.assertEqual(find_generated_swift_traps(swift_130), [])
 
     def test_binary_output_emits_first_wins_seen_flag(self):
@@ -188,7 +188,7 @@ class DuplicateKeyFirstWinsGenerationTests(unittest.TestCase):
             inlinable_new_codable=False,
         ).convert()
         self.assertIn("var _ncSeenData = false", swift)
-        self.assertIn("if _ncSeenData { return }", swift)
+        self.assertIn("if _ncSeenData {", swift)
         self.assertIn("_ncSeenData = true", swift)
         self.assertEqual(find_generated_swift_traps(swift), [])
 

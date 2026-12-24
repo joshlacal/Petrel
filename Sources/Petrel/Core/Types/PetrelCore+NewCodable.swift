@@ -9,13 +9,13 @@ import SIMDSerialization
 /// can decode and encode without re-scanning or duplicating `$type`.
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public protocol _LexiconObjectNewCodable: PetrelJSONCodable {
-    static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-        from decoder: inout D,
+    static func _decodeNewCodable(
+        from decoder: inout JSONParserDecoder,
         hidingTypeTag: Bool
     ) throws(CodingError.Decoding) -> Self
 
-    static func _decodeNewCodable(
-        from decoder: inout JSONParserDecoder,
+    static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+        from decoder: inout D,
         hidingTypeTag: Bool
     ) throws(CodingError.Decoding) -> Self
 
@@ -26,9 +26,82 @@ public protocol _LexiconObjectNewCodable: PetrelJSONCodable {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-public extension _LexiconObjectNewCodable {
-    @inlinable
+private struct _LexiconConcreteJSONDispatchAdapter<T: _LexiconObjectNewCodable>: JSONDecodable {
+    let value: T
+
     @inline(__always)
+    init(_ value: T) {
+        self.value = value
+    }
+
+    @inline(__always)
+    static func decode(
+        from decoder: inout JSONParserDecoder
+    ) throws(CodingError.Decoding) -> Self {
+        try Self(T._decodeNewCodable(from: &decoder, hidingTypeTag: false))
+    }
+
+    @inline(never)
+    @_optimize(size)
+    static func decode<D: JSONDecoderProtocol & ~Escapable>(
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> Self {
+        let primitive = try decoder.decodeJSONPrimitive()
+        let bytes: GrowableEncodingBytes
+        do {
+            bytes = try NewJSONEncoder(options: .init(withoutEscapingSlashes: true)).encode(primitive)
+        } catch {
+            throw CodingError.dataCorrupted(
+                at: decoder.codingPath,
+                debugDescription: "Failed to bridge JSONPrimitive to JSONParserDecoder: \(error)"
+            )
+        }
+        return try _petrelNewJSONDecoder().decode(_LexiconConcreteJSONDispatchAdapter<T>.self, from: bytes.bytes)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+private struct _ConcreteJSONValueDispatchAdapter<U: JSONDecodable>: JSONDecodable {
+    let value: U
+
+    @inline(__always)
+    init(_ value: U) {
+        self.value = value
+    }
+
+    @inline(__always)
+    static func decode(
+        from decoder: inout JSONParserDecoder
+    ) throws(CodingError.Decoding) -> Self {
+        try Self(U.decode(from: &decoder))
+    }
+
+    @inline(never)
+    @_optimize(size)
+    static func decode<D: JSONDecoderProtocol & ~Escapable>(
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> Self {
+        let primitive = try decoder.decodeJSONPrimitive()
+        let bytes: GrowableEncodingBytes
+        do {
+            bytes = try NewJSONEncoder(options: .init(withoutEscapingSlashes: true)).encode(primitive)
+        } catch {
+            throw CodingError.dataCorrupted(
+                at: decoder.codingPath,
+                debugDescription: "Failed to bridge JSONPrimitive to JSONParserDecoder: \(error)"
+            )
+        }
+        return try _petrelNewJSONDecoder().decode(_ConcreteJSONValueDispatchAdapter<U>.self, from: bytes.bytes)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public extension _LexiconObjectNewCodable {
+    /// Backwards-compatibility fallback for unregenerated overlay types that still implement
+    /// only generic `_decodeNewCodable<D>(from:hidingTypeTag:)`. Regenerated concrete-only types
+    /// override `_decodeNewCodable(from: inout JSONParserDecoder, hidingTypeTag:)` directly.
+    @inline(never)
+    @_optimize(size)
     static func _decodeNewCodable(
         from decoder: inout JSONParserDecoder,
         hidingTypeTag: Bool
@@ -36,8 +109,8 @@ public extension _LexiconObjectNewCodable {
         try _decodeNewCodableFromGeneric(from: &decoder, hidingTypeTag: hidingTypeTag)
     }
 
-    @inlinable
-    @inline(__always)
+    @inline(never)
+    @_optimize(size)
     internal static func _decodeNewCodableFromGeneric<D: JSONDecoderProtocol & ~Escapable>(
         from decoder: inout D,
         hidingTypeTag: Bool
@@ -45,7 +118,20 @@ public extension _LexiconObjectNewCodable {
         try _decodeNewCodable(from: &decoder, hidingTypeTag: hidingTypeTag)
     }
 
-    @inlinable
+    @inline(never)
+    @_optimize(size)
+    static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+        from decoder: inout D,
+        hidingTypeTag: Bool
+    ) throws(CodingError.Decoding) -> Self {
+        if hidingTypeTag {
+            return try decoder.decode(_LexiconUnionMemberAdapter<Self>.self).value
+        }
+        return try decoder.decode(_LexiconConcreteJSONDispatchAdapter<Self>.self).value
+    }
+
+    @inline(never)
+    @_optimize(size)
     static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> Self {
@@ -69,7 +155,8 @@ public extension _LexiconObjectNewCodable {
 /// Zero-overhead adapter routing generic `D: JSONDecoderProtocol` union-member decodes
 /// through `JSONDecoderProtocol.decode(_:)` so `JSONParserDecoder` dispatches to the
 /// concrete `_LexiconObjectNewCodable._decodeNewCodable(from: inout JSONParserDecoder, ...)`
-/// entry point even across overlay module boundaries.
+/// entry point even across overlay module boundaries, while non-`JSONParserDecoder` inputs
+/// (`JSONPrimitiveDecoder`) bridge through temporary UTF-8 bytes into `JSONParserDecoder`.
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 @usableFromInline
 struct _LexiconUnionMemberAdapter<T: _LexiconObjectNewCodable>: JSONDecodable {
@@ -90,18 +177,40 @@ struct _LexiconUnionMemberAdapter<T: _LexiconObjectNewCodable>: JSONDecodable {
         try Self(T._decodeNewCodable(from: &decoder, hidingTypeTag: true))
     }
 
-    @inlinable
-    @inline(__always)
+    @usableFromInline
+    @inline(never)
+    @_optimize(size)
     static func decode<D: JSONDecoderProtocol & ~Escapable>(
         from decoder: inout D
     ) throws(CodingError.Decoding) -> Self {
-        try Self(T._decodeNewCodable(from: &decoder, hidingTypeTag: true))
+        let primitive = try decoder.decodeJSONPrimitive()
+        let bytes: GrowableEncodingBytes
+        do {
+            bytes = try NewJSONEncoder(options: .init(withoutEscapingSlashes: true)).encode(primitive)
+        } catch {
+            throw CodingError.dataCorrupted(
+                at: decoder.codingPath,
+                debugDescription: "Failed to bridge JSONPrimitive union member to JSONParserDecoder: \(error)"
+            )
+        }
+        return try _petrelNewJSONDecoder().decode(_LexiconUnionMemberAdapter<T>.self, from: bytes.bytes)
     }
 }
 
 /// Static overload-resolved union member helpers for `NewCodable`.
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public enum _LexiconUnionNewCoding {
+    /// Generic `JSONDecoderProtocol` bridge for generated unions, enums, and subscription `Message`s
+    /// that only emit a concrete `decode(from: inout JSONParserDecoder)`.
+    @inline(never)
+    @_optimize(size)
+    public static func decodeFromGeneric<U: JSONDecodable, D: JSONDecoderProtocol & ~Escapable>(
+        _ type: U.Type,
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> U {
+        try decoder.decode(_ConcreteJSONValueDispatchAdapter<U>.self).value
+    }
+
     @inlinable
     @inline(__always)
     public static func decodeMember<T: _LexiconObjectNewCodable>(
@@ -189,7 +298,8 @@ public enum _LexiconUnionNewCoding {
 /// Helper for Lexicon `strict_decode` reference properties under `NewCodable`.
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public enum _LexiconStrictRefNewCoding {
-    @inlinable
+    @inline(never)
+    @_optimize(size)
     public static func decodeStrictReference<T: JSONDecodable, D: JSONDecoderProtocol & ~Escapable>(
         _ type: T.Type,
         from decoder: inout D,
@@ -227,8 +337,16 @@ public enum _LexiconStrictRefNewCoding {
                 )
             }
         }
-        var primDecoder = JSONPrimitiveDecoder(value: primitive, options: _petrelNewJSONDecoderOptions())
-        return try type.decode(from: &primDecoder)
+        let bytes: GrowableEncodingBytes
+        do {
+            bytes = try NewJSONEncoder(options: .init(withoutEscapingSlashes: true)).encode(primitive)
+        } catch {
+            throw CodingError.dataCorrupted(
+                at: decoder.codingPath,
+                debugDescription: "Failed to encode strict reference JSONPrimitive: \(error)"
+            )
+        }
+        return try _petrelNewJSONDecoder().decode(type, from: bytes.bytes)
     }
 }
 
@@ -2078,13 +2196,13 @@ extension TokenResponse: PetrelJSONDecodable {
 /// object, record, input, and output structs.
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public protocol _LexiconObjectCBORCodable: PetrelCBORCodable {
-    static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-        from decoder: inout D,
+    static func _decodeDAGCBOR(
+        from decoder: inout CBORParserDecoder,
         hidingTypeTag: Bool
     ) throws(CodingError.Decoding) -> Self
 
-    static func _decodeDAGCBOR(
-        from decoder: inout CBORParserDecoder,
+    static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+        from decoder: inout D,
         hidingTypeTag: Bool
     ) throws(CodingError.Decoding) -> Self
 
@@ -2095,9 +2213,82 @@ public protocol _LexiconObjectCBORCodable: PetrelCBORCodable {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-public extension _LexiconObjectCBORCodable {
-    @inlinable
+@inline(never)
+@_optimize(size)
+private func _petrelBridgeCBORPrimitiveToConcrete<R: CBORDecodable, D: CBORDecoderProtocol & ~Escapable>(
+    _ adapterType: R.Type,
+    from decoder: inout D
+) throws(CodingError.Decoding) -> R {
+    let primitive = try decoder.decodeCBORPrimitive()
+    let isDAG = decoder.rawCBORBytesAreCanonicalDAGCBOR
+    let encOptions: NewCBOREncoder.Options = isDAG ? .dagCBOR : .rfc8949
+    let decOptions: NewCBORDecoder.Options = isDAG ? .dagCBOR : .rfc8949
+    let bytes: GrowableEncodingBytes
+    do {
+        bytes = try NewCBOREncoder(options: encOptions).encode(primitive)
+    } catch {
+        throw CodingError.dataCorrupted(
+            at: decoder.codingPath,
+            debugDescription: "Failed to bridge CBORPrimitive to CBORParserDecoder: \(error)"
+        )
+    }
+    return try NewCBORDecoder(options: decOptions).decode(adapterType, from: bytes.bytes)
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+private struct _LexiconConcreteCBORDispatchAdapter<T: _LexiconObjectCBORCodable>: CBORDecodable {
+    let value: T
+
     @inline(__always)
+    init(_ value: T) {
+        self.value = value
+    }
+
+    @inline(__always)
+    static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> Self {
+        try Self(T._decodeDAGCBOR(from: &decoder, hidingTypeTag: false))
+    }
+
+    @inline(never)
+    @_optimize(size)
+    static func decode<D: CBORDecoderProtocol & ~Escapable>(
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> Self {
+        try _petrelBridgeCBORPrimitiveToConcrete(Self.self, from: &decoder)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+private struct _ConcreteCBORValueDispatchAdapter<U: CBORDecodable>: CBORDecodable {
+    let value: U
+
+    @inline(__always)
+    init(_ value: U) {
+        self.value = value
+    }
+
+    @inline(__always)
+    static func decode(
+        from decoder: inout CBORParserDecoder
+    ) throws(CodingError.Decoding) -> Self {
+        try Self(U.decode(from: &decoder))
+    }
+
+    @inline(never)
+    @_optimize(size)
+    static func decode<D: CBORDecoderProtocol & ~Escapable>(
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> Self {
+        try _petrelBridgeCBORPrimitiveToConcrete(Self.self, from: &decoder)
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+public extension _LexiconObjectCBORCodable {
+    @inline(never)
+    @_optimize(size)
     static func _decodeDAGCBOR(
         from decoder: inout CBORParserDecoder,
         hidingTypeTag: Bool
@@ -2105,8 +2296,8 @@ public extension _LexiconObjectCBORCodable {
         try _decodeDAGCBORFromGeneric(from: &decoder, hidingTypeTag: hidingTypeTag)
     }
 
-    @inlinable
-    @inline(__always)
+    @inline(never)
+    @_optimize(size)
     internal static func _decodeDAGCBORFromGeneric<D: CBORDecoderProtocol & ~Escapable>(
         from decoder: inout D,
         hidingTypeTag: Bool
@@ -2114,7 +2305,20 @@ public extension _LexiconObjectCBORCodable {
         try _decodeDAGCBOR(from: &decoder, hidingTypeTag: hidingTypeTag)
     }
 
-    @inlinable
+    @inline(never)
+    @_optimize(size)
+    static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+        from decoder: inout D,
+        hidingTypeTag: Bool
+    ) throws(CodingError.Decoding) -> Self {
+        if hidingTypeTag {
+            return try decoder.decode(_LexiconUnionMemberCBORAdapter<Self>.self).value
+        }
+        return try decoder.decode(_LexiconConcreteCBORDispatchAdapter<Self>.self).value
+    }
+
+    @inline(never)
+    @_optimize(size)
     static func decode(
         from decoder: inout some CBORDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> Self {
@@ -2155,18 +2359,30 @@ struct _LexiconUnionMemberCBORAdapter<T: _LexiconObjectCBORCodable>: CBORDecodab
         try Self(T._decodeDAGCBOR(from: &decoder, hidingTypeTag: true))
     }
 
-    @inlinable
-    @inline(__always)
+    @usableFromInline
+    @inline(never)
+    @_optimize(size)
     static func decode<D: CBORDecoderProtocol & ~Escapable>(
         from decoder: inout D
     ) throws(CodingError.Decoding) -> Self {
-        try Self(T._decodeDAGCBOR(from: &decoder, hidingTypeTag: true))
+        try _petrelBridgeCBORPrimitiveToConcrete(Self.self, from: &decoder)
     }
 }
 
 /// Static overload-resolved union member helpers for DAG-CBOR.
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public enum _LexiconUnionCBORCoding {
+    /// Generic `CBORDecoderProtocol` bridge for generated unions, enums, and subscription `Message`s
+    /// that only emit a concrete `decode(from: inout CBORParserDecoder)`.
+    @inline(never)
+    @_optimize(size)
+    public static func decodeFromGeneric<U: CBORDecodable, D: CBORDecoderProtocol & ~Escapable>(
+        _ type: U.Type,
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> U {
+        try decoder.decode(_ConcreteCBORValueDispatchAdapter<U>.self).value
+    }
+
     @inlinable
     @inline(__always)
     public static func decodeMember<T: _LexiconObjectCBORCodable>(
@@ -2246,7 +2462,8 @@ public enum _LexiconUnionCBORCoding {
 /// Helper for Lexicon `strict_decode` reference properties under DAG-CBOR.
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public enum _LexiconStrictRefCBORCoding {
-    @inlinable
+    @inline(never)
+    @_optimize(size)
     public static func decodeStrictReference<T: CBORDecodable, D: CBORDecoderProtocol & ~Escapable>(
         _ type: T.Type,
         from decoder: inout D,
@@ -2291,8 +2508,16 @@ public enum _LexiconStrictRefCBORCoding {
                 )
             }
         }
-        var primDecoder = CBORPrimitiveDecoder(value: primitive)
-        return try type.decode(from: &primDecoder)
+        let bytes: GrowableEncodingBytes
+        do {
+            bytes = try NewCBOREncoder(options: .rfc8949).encode(primitive)
+        } catch {
+            throw CodingError.dataCorrupted(
+                at: decoder.codingPath,
+                debugDescription: "Failed to encode strict reference CBORPrimitive: \(error)"
+            )
+        }
+        return try NewCBORDecoder(options: .rfc8949).decode(type, from: bytes.bytes)
     }
 }
 
