@@ -15,6 +15,16 @@ _LEXICON_DECODING_SOURCE = (
     pathlib.Path(__file__).resolve().parents[2]
     / "Sources/Petrel/Core/Types/LexiconDecoding.swift"
 )
+# `KeyedDecodingContainer<LexiconCodingKey>` helpers and the default `toCBORValue()` that
+# generated Foundation decoding calls; split out of `LexiconDecoding.swift`.
+_LEXICON_FOUNDATION_HELPER_SOURCES = [
+    pathlib.Path(__file__).resolve().parents[2] / "Sources/Petrel/Core/Types" / name
+    for name in (
+        "ATProtocolCodable+DefaultCBORValue.swift",
+        "KeyedDecodingContainer+Lexicon.swift",
+        "KeyedDecodingContainer+LexiconLenient.swift",
+    )
+]
 
 # Requires the prelude to declare `OrderedCBORMap` with `adding(key:value:)`.
 CONTAINER_STUB = """
@@ -1367,7 +1377,7 @@ public enum _LexiconUnionCBORCoding {
 
 _LEXICON_DECODING_FOUNDATION_ONLY = _LEXICON_DECODING_SOURCE.read_text().split(
     "// MARK: - NewCodable Optional & Cold-Path Decoding Helpers"
-)[0]
+)[0] + "\n".join(source.read_text() for source in _LEXICON_FOUNDATION_HELPER_SOURCES)
 
 CONTAINER_STUB += NEW_CODABLE_STUB + """
 public enum ATProtoNullable<Wrapped: Sendable>: Sendable {

@@ -35,43 +35,13 @@ public struct PetrelFastJSONMacro: ExtensionMacro {
         let access = MacroAccessLevel.of(declaration.modifiers).prefix
         let existing = existingConformanceNames(of: declaration)
 
-        if decodableOnly {
-            let conformance = existing.contains("_PetrelFastJSONDecodable") ? "" : ": _PetrelFastJSONDecodable"
-            let ext: DeclSyntax = """
-            extension \(type.trimmed)\(raw: conformance) {
-                @_optimize(size)
-                \(raw: access)static func _petrelFastDecodeJSON(from data: _PetrelMacroData) throws -> Self? {
-                    if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                        return try PetrelJSON._fastDecodeHook(Self.self, from: data)
-                    }
-                    return nil
-                }
-            }
-            """
-            return ext.as(ExtensionDeclSyntax.self).map { [$0] } ?? []
-        }
-
-        let conformance = existing.contains("_PetrelFastJSONCodable") ? "" : ": _PetrelFastJSONCodable"
-        let ext: DeclSyntax = """
-        extension \(type.trimmed)\(raw: conformance) {
-            @_optimize(size)
-            \(raw: access)static func _petrelFastDecodeJSON(from data: _PetrelMacroData) throws -> Self? {
-                if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                    return try PetrelJSON._fastDecodeHook(Self.self, from: data)
-                }
-                return nil
-            }
-
-            @_optimize(size)
-            \(raw: access)func _petrelFastEncodeJSON() throws -> _PetrelMacroData? {
-                if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                    return try PetrelJSON._fastEncodeHook(self)
-                }
-                return nil
-            }
-        }
-        """
-        return ext.as(ExtensionDeclSyntax.self).map { [$0] } ?? []
+        let protocolName = decodableOnly ? "_PetrelFastJSONDecodable" : "_PetrelFastJSONCodable"
+        return buildFastJSONExtension(
+            of: type,
+            conformance: existing.contains(protocolName) ? "" : ": \(protocolName)",
+            access: access,
+            decodableOnly: decodableOnly
+        ).map { [$0] } ?? []
     }
 }
 
@@ -653,64 +623,20 @@ public struct PetrelWireCodableMacro: MemberMacro, ExtensionMacro {
         let existing = existingConformanceNames(of: structDecl)
         var extensions: [ExtensionDeclSyntax] = []
 
-        if config.decodableOnly {
-            if !existing.contains("PetrelJSONDecodable") {
-                let ncExt: DeclSyntax = """
-                @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-                extension \(type.trimmed): PetrelJSONDecodable {}
-                """
-                if let ext = ncExt.as(ExtensionDeclSyntax.self) {
-                    extensions.append(ext)
-                }
-            }
-            let fastConformance = existing.contains("_PetrelFastJSONDecodable") ? "" : ": _PetrelFastJSONDecodable"
-            let fastExt: DeclSyntax = """
-            extension \(type.trimmed)\(raw: fastConformance) {
-                @_optimize(size)
-                \(raw: access)static func _petrelFastDecodeJSON(from data: _PetrelMacroData) throws -> Self? {
-                    if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                        return try PetrelJSON._fastDecodeHook(Self.self, from: data)
-                    }
-                    return nil
-                }
-            }
-            """
-            if let ext = fastExt.as(ExtensionDeclSyntax.self) {
+        let newCodableProtocol = config.decodableOnly ? "PetrelJSONDecodable" : "PetrelJSONCodable"
+        if !existing.contains(newCodableProtocol) {
+            if let ext = buildAvailabilityGatedConformance(of: type, to: newCodableProtocol) {
                 extensions.append(ext)
             }
-        } else {
-            if !existing.contains("PetrelJSONCodable") {
-                let ncExt: DeclSyntax = """
-                @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-                extension \(type.trimmed): PetrelJSONCodable {}
-                """
-                if let ext = ncExt.as(ExtensionDeclSyntax.self) {
-                    extensions.append(ext)
-                }
-            }
-            let fastConformance = existing.contains("_PetrelFastJSONCodable") ? "" : ": _PetrelFastJSONCodable"
-            let fastExt: DeclSyntax = """
-            extension \(type.trimmed)\(raw: fastConformance) {
-                @_optimize(size)
-                \(raw: access)static func _petrelFastDecodeJSON(from data: _PetrelMacroData) throws -> Self? {
-                    if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                        return try PetrelJSON._fastDecodeHook(Self.self, from: data)
-                    }
-                    return nil
-                }
-
-                @_optimize(size)
-                \(raw: access)func _petrelFastEncodeJSON() throws -> _PetrelMacroData? {
-                    if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-                        return try PetrelJSON._fastEncodeHook(self)
-                    }
-                    return nil
-                }
-            }
-            """
-            if let ext = fastExt.as(ExtensionDeclSyntax.self) {
-                extensions.append(ext)
-            }
+        }
+        let fastProtocol = config.decodableOnly ? "_PetrelFastJSONDecodable" : "_PetrelFastJSONCodable"
+        if let ext = buildFastJSONExtension(
+            of: type,
+            conformance: existing.contains(fastProtocol) ? "" : ": \(fastProtocol)",
+            access: access,
+            decodableOnly: config.decodableOnly
+        ) {
+            extensions.append(ext)
         }
 
         return extensions
