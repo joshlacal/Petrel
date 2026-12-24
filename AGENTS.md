@@ -106,7 +106,7 @@ When shipping across Petrel and overlays: (1) tag the new `Petrel` release on `m
 
 ### Serialization & `draft-holmgren-at-repository-04` Conformance
 
-- **`SIMDSerialization` (`joshlacal/swift-serialization-simd` `0.3.0..<0.4.0`)**: Powers Petrel's JSON and direct canonical DAG-CBOR record codecs (`PetrelCore` and `Petrel`). Petrel configures `_petrelNewJSONDecoderOptions()` to keep first-occurrence semantics on duplicate JSON object keys while keeping `0.3` hostile-input hardening. `ATProtoDecoding.withGenericUnknownDecoding(_:)` hydrates unknown slots to validated `ATProtoData` on any active backend.
+- **`SIMDSerialization` (`joshlacal/swift-serialization-simd` `0.3.1..<0.4.0`)**: Powers Petrel's JSON and direct canonical DAG-CBOR record codecs (`PetrelCore` and `Petrel`). Petrel configures `_petrelNewJSONDecoderOptions()` to keep first-occurrence semantics on duplicate JSON object keys while keeping `0.3` hostile-input hardening. `ATProtoDecoding.withGenericUnknownDecoding(_:)` hydrates unknown slots to validated `ATProtoData` on any active backend.
 - **Borrowed `RawSpan` record walks**: `MSTTraverser.walkRecordBlocks(commitCID:_:)` and `CARRepository.decodeRecordCBOR(_:)` (Swift) and `CARRepository::visit_records` (Rust `petrel-repo`) borrow record bytes directly from CAR buffers without per-record heap copies; Rust `to_dag_cbor` streams canonical DAG-CBOR directly from `ToValue::serialize_value`.
 - **`draft-holmgren-at-repository-04` (Swift, Rust, and Kotlin)**:
   - **TIDs**: First character must be in `234567ab` so the 64-bit top bit is always clear (`c`–`j` are rejected).

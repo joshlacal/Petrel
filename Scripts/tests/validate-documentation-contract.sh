@@ -151,6 +151,17 @@ for required_example in \
         exit 1
     }
 done
+# The DocC manifest must ask for the same Petrel version as the README, so the
+# expected version is read from there instead of being repeated here.
+readme_version=$(
+    /usr/bin/sed -nE \
+        's|.*url: "https://github\.com/joshlacal/Petrel\.git", from: "([0-9]+\.[0-9]+\.[0-9]+)".*|\1|p' \
+        "$TMP/examples/readme-package-manifest.swift"
+)
+[[ $readme_version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+    printf 'README package manifest must name exactly one Petrel version; got: %s\n' "$readme_version" >&2
+    exit 1
+}
 while IFS= read -r required_manifest_fragment; do
     /usr/bin/grep -F \
         "$required_manifest_fragment" \
@@ -158,10 +169,10 @@ while IFS= read -r required_manifest_fragment; do
         echo "DocC package manifest is missing: $required_manifest_fragment" >&2
         exit 1
     }
-done <<'MANIFEST'
+done <<MANIFEST
 .macOS(.v15)
 .iOS(.v18)
-from: "3.2.0"
+from: "$readme_version"
 .product(name: "Petrel", package: "Petrel")
 MANIFEST
 
