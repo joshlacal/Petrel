@@ -12,8 +12,24 @@ public struct SwiftGenerator {
 
     var swiftOptions: JSONObject { lexicons.manifest.swift ?? JSONObject() }
 
-    /// `concrete_new_codable_decode` (default false), as `normalize_concrete_new_codable_decode`.
-    var concreteDecode: Bool { swiftOptions["concrete_new_codable_decode"]?.boolValue ?? false }
+    /// `concrete_new_codable_decode` (default true), as `normalize_concrete_new_codable_decode`.
+    var concreteDecode: Bool { swiftOptions["concrete_new_codable_decode"]?.boolValue ?? true }
+
+    private func computeCborReachable() -> Set<String> {
+        let emitJSON = lexicons.emit.map(\.json)
+        let refJSON = lexicons.reference.map(\.json)
+        let allJSON = emitJSON + refJSON
+        var cborReachable = computeCborReachableDefs(allJSON, seeds: RegistryEmitter.hotCoreUnknownTypes)
+        if lexicons.manifest.kind == .overlay && !refJSON.isEmpty {
+            cborReachable = pruneCrossModuleNonCborOverlayDefs(
+                emit: emitJSON,
+                reference: refJSON,
+                cborReachable: cborReachable,
+                seeds: RegistryEmitter.hotCoreUnknownTypes
+            )
+        }
+        return cborReachable
+    }
 
     /// Whether any hot core type falls under `inlinable_new_codable`. Only "none" (the core
     /// manifest's value) and "all" are ported; a namespace list is rejected rather than guessed.
@@ -34,12 +50,13 @@ public struct SwiftGenerator {
     /// instead (`Client/ATProtoClient+<Package>.swift`, `Client/<Package>Lexicons.swift`).
     public func wholeTreeFiles() throws -> [(path: String, content: String)] {
         let registry = lexicons.swiftTypeRegistry
+        let cborReachable = computeCborReachable()
         let files: [(String, String)]
         switch lexicons.manifest.kind {
         case .core:
             files = [
                 ("Core/Types/ATProtocolUnknownRegistry.swift",
-                 RegistryEmitter.render(registry: registry, inlinable: try inlinableRegistry(registry), concrete: concreteDecode)),
+                 RegistryEmitter.render(registry: registry, inlinable: try inlinableRegistry(registry), concrete: concreteDecode, cborReachableDefs: cborReachable)),
                 ("Client/ATProtoClient+Generated.swift", ClientEmitter.renderClient(lexicons.emitNamespaceTree)),
                 ("Compatibility/Petrel020Compatibility.swift", ClientEmitter.renderCompatibility()),
             ]
@@ -95,7 +112,10 @@ public struct SwiftGenerator {
             }
         }
         cycles.detectCycles()
-        let hot = computeDagCborHotDefs((lexicons.emit + lexicons.reference).map(\.json), seeds: RegistryEmitter.hotCoreUnknownTypes)
+        let allJSON = (lexicons.emit + lexicons.reference).map(\.json)
+        let hot = computeDagCborHotDefs(allJSON, seeds: RegistryEmitter.hotCoreUnknownTypes)
+        let cborReachable = computeCborReachable()
+        let hotJsonSpec = computeHotJsonSpecDefs(allJSON)
 
         let swift = swiftOptions
         var overrides: [String: [String: String]] = [:]
@@ -128,7 +148,15 @@ public struct SwiftGenerator {
             options.propertyTypeOverrides = overrides.removeValue(forKey: id) ?? [:]
             options.inlinableNewCodable = inlinable
             options.concreteNewCodableDecode = concreteDecode
-            let generator = LexiconFileGenerator(lexicon: document.json, templates: templates, cycles: cycles, hotDagCborDefs: hot, options: options)
+            let generator = LexiconFileGenerator(
+                lexicon: document.json,
+                templates: templates,
+                cycles: cycles,
+                hotDagCborDefs: hot,
+                cborReachableDefs: cborReachable,
+                hotJsonSpecDefs: hotJsonSpec,
+                options: options
+            )
             if let observe {
                 generator.recorder = { template, context, output in observe(id, template, context, output) }
             }
