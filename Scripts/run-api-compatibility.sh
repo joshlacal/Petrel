@@ -25,7 +25,8 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 # Git object store the baseline tag commit is fetched from. Defaults to this
 # checkout; override when the baseline lives in a separate mirror.
 CANONICAL=${PETREL_CANONICAL_REPO:-$ROOT}
-EXPECTED_TAG_COMMIT=02de350792158ffc9f2ad9902ac61f101ea84bca
+BASELINE_TAG=3.2.0
+EXPECTED_TAG_COMMIT=0917105ec47cc4cea96dd53bc6425eb767fd9434
 
 [[ -n ${RELEASE_SWIFT:-} && $RELEASE_SWIFT == /* && -x $RELEASE_SWIFT ]] || {
   echo "RELEASE_SWIFT must name the activated absolute Swift executable" >&2
@@ -59,13 +60,13 @@ verify_tag_and_ancestry() {
     echo "API compatibility requires complete Git history" >&2
     return 1
   }
-  tag_commit=$(/usr/bin/git -C "$checkout" rev-parse '0.1.0^{commit}')
+  tag_commit=$(/usr/bin/git -C "$checkout" rev-parse "${BASELINE_TAG}^{commit}")
   [[ $tag_commit == "$EXPECTED_TAG_COMMIT" ]] || {
-    echo "0.1.0 does not resolve to the reviewed commit" >&2
+    echo "$BASELINE_TAG does not resolve to the reviewed commit" >&2
     return 1
   }
   /usr/bin/git -C "$checkout" merge-base --is-ancestor "$EXPECTED_TAG_COMMIT" "$candidate" || {
-    echo "0.1.0 is not an ancestor of the candidate" >&2
+    echo "$BASELINE_TAG is not an ancestor of the candidate" >&2
     return 1
   }
 }
@@ -90,7 +91,7 @@ run_diagnosis() {
     if [[ $USE_ALLOWLIST == 1 ]]; then
       if (
         cd "$checkout"
-        "$RELEASE_SWIFT" package diagnose-api-breaking-changes 0.1.0 \
+        "$RELEASE_SWIFT" package diagnose-api-breaking-changes "$BASELINE_TAG" \
           --breakage-allowlist-path api-breakage-allowlist.txt
       ) >"$stdout_file" 2>"$stderr_file"; then
         command_status=0
@@ -100,7 +101,7 @@ run_diagnosis() {
     else
       if (
         cd "$checkout"
-        "$RELEASE_SWIFT" package diagnose-api-breaking-changes 0.1.0
+        "$RELEASE_SWIFT" package diagnose-api-breaking-changes "$BASELINE_TAG"
       ) >"$stdout_file" 2>"$stderr_file"; then
         command_status=0
       else
@@ -151,7 +152,7 @@ case $MODE in
     }
     /usr/bin/git --git-dir="$TMP/mirror.git" update-ref refs/heads/petrel-candidate "$CANDIDATE"
     /usr/bin/git --git-dir="$TMP/mirror.git" fetch --no-tags "$CANONICAL" \
-      refs/tags/0.1.0:refs/tags/0.1.0
+      "refs/tags/${BASELINE_TAG}:refs/tags/${BASELINE_TAG}"
     /usr/bin/git clone --no-checkout "$TMP/mirror.git" "$TMP/worktree"
     /usr/bin/git -C "$TMP/worktree" checkout --detach "$CANDIDATE"
     [[ $(/usr/bin/git -C "$TMP/worktree" rev-parse HEAD) == "$CANDIDATE" ]] || {

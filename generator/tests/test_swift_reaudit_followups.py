@@ -244,17 +244,14 @@ class ServerSentEventsTests(unittest.TestCase):
         self.assertIn("as: BlueCatbirdTestQuery.Output.self", squash(generated))
 
 
-class ReportLabelerDeprecationTests(unittest.TestCase):
-    """bsky r-1: these write `atproto-proxy` into headers shared by every request."""
+class ReportLabelerRemovalTests(unittest.TestCase):
+    """bsky r-1: global report labeler setters were removed in 4.0.0."""
 
-    def test_global_report_labeler_setters_are_deprecated(self):
+    def test_global_report_labeler_setters_are_removed(self):
         generated = render_atproto_client("")
-        for name in ("setReportLabeler(did: String)", "clearReportLabeler()"):
+        for name in ("setReportLabeler", "clearReportLabeler"):
             with self.subTest(name):
-                start = generated.index(f"public func {name}")
-                preamble = generated[generated.rfind("}", 0, start):start]
-                self.assertIn("@available(*, deprecated", preamble)
-                self.assertIn("createModerationReport(_:labeler:)", preamble)
+                self.assertNotIn(name, generated)
 
 
 if __name__ == "__main__":

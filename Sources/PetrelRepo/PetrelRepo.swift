@@ -447,8 +447,3 @@ public enum PublicRepositoryGenesisCodec {
         throw PublicRepositoryGenesisError.malformedCAR
     }
 }
-
-/// `CID` is the one CID type in Petrel; it lives in `PetrelCore` and is
-/// re-exported by `Petrel`. This alias only exists for source compatibility.
-@available(*, deprecated, renamed: "CID")
-public typealias PetrelCID = CID

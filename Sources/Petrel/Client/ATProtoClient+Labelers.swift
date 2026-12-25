@@ -94,19 +94,4 @@ public extension ATProtoClient {
         }
         return AcceptedLabeler.parseHeader(value)
     }
-
-    /// Sets the `atproto-accept-labelers` header from an array of DIDs.
-    /// - Parameter dids: Array of labeler DIDs to accept (no redaction).
-    @available(*, deprecated, message: "Use configureLabelers(_:) with typed AcceptedLabeler values; an empty list here removes the header instead of sending it empty")
-    func setAcceptLabelers(dids: [String]) async {
-        let pairs = dids.map { (did: $0, redact: false) }
-        await networkService.setAcceptLabelers(pairs)
-    }
-
-    /// Sets the `atproto-accept-labelers` header with optional redaction flags per DID.
-    /// - Parameter labelers: Tuples of (did, redact) to map to the RFC 9651 header format.
-    @available(*, deprecated, message: "Use configureLabelers(_:) with typed AcceptedLabeler values; an empty list here removes the header instead of sending it empty")
-    func setAcceptLabelers(_ labelers: [(did: String, redact: Bool)]) async {
-        await networkService.setAcceptLabelers(labelers)
-    }
 }

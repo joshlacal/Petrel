@@ -1705,9 +1705,6 @@ public struct Handle: ATProtocolValue, CustomStringConvertible, QueryParameterCo
 
     /// Upstream sentinel for unverified / invalid handle in identity resolution (matches @atproto/syntax INVALID_HANDLE).
     public static let invalid = "handle.invalid"
-    /// Same string as ``invalid``.
-    @available(*, deprecated, renamed: "invalid")
-    public static let invalidHandle = "handle.invalid"
 
     /// ``invalid`` as a typed handle: the placeholder shown when an account's
     /// handle does not resolve back to its DID.

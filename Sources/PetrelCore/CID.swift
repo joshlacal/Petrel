@@ -101,13 +101,6 @@ public struct Multihash: Codable, Equatable, Hashable, Sendable, DAGCBOREncodabl
     public static let sha256Length: UInt8 = 0x20 // 32 bytes
     public static let sha512Code: UInt8 = 0x13
     public static let sha512Length: UInt8 = 0x40 // 64 bytes
-    /// Not the BLAKE2b-256 multicodec: that code is the two-byte varint
-    /// `0xb220`, which this single-byte field cannot hold. Nothing in Petrel
-    /// reads the constant.
-    @available(*, deprecated, message: "0xB2 is not the BLAKE2b-256 multihash code (0xb220); this constant matches nothing")
-    public static let blake2b256Code: UInt8 = 0xB2
-    @available(*, deprecated, message: "Unused; see blake2b256Code")
-    public static let blake2b256Length: UInt8 = 0x20 // 32 bytes
     /// Get a human-readable name for the hash algorithm
     public var algorithmName: String {
         switch algorithm {

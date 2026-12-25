@@ -96,6 +96,28 @@ source. Maven Central and crates.io releases follow their own schedules.
   - Swift and Kotlin write full-repository CAR files in pre-order (commit, root node, then each
     node's left subtree and, per entry, the record and right subtree). Rust already did.
 
+### Removed
+
+- **Removed all 17 deprecated compatibility shims and aliases (breaking for 4.0.0; previously deprecated in 3.x):**
+  - `Petrel020Compatibility.swift` (5 generated 0.2.0 shims): `ATProtoClient.Chat.Bsky.Convo.getUnreadCounts()`,
+    `AppBskyAgeassuranceDefs.ConfigRegion.init(countryCode:regionCode:minAccessAge:rules:)`,
+    `AppBskyActorDefs.BskyAppStatePref.init(activeProgressGuide:queuedNudges:nuxs:)`,
+    `ChatBskyConvoDefs.MessageInput.init(text:facets:embed:)`, and
+    `ChatBskyConvoDefs.MessageView.init(id:rev:text:facets:embed:reactions:sender:sentAt:)`.
+    Use the generated primary `getUnreadCounts(input:)` and primary memberwise initializers instead.
+  - `ATProtoClient.setReportLabeler(did:)` and `ATProtoClient.clearReportLabeler()`.
+    Use `client.bsky.createModerationReport(_:labeler:)` for per-request report routing instead.
+  - `ATProtoClient.setAcceptLabelers(dids:)` and `ATProtoClient.setAcceptLabelers(_:)`.
+    Use `ATProtoClient.configureLabelers(_:)` with typed `[AcceptedLabeler]` values and
+    `ATProtoClient.clearLabelers()` to remove the header.
+  - `PetrelLog` (`PetrelLog.addObserver(_:)`) and `LogManager.addObserver(_:)`.
+    Use `PetrelAuthEvents.addObserver(_:)` for typed authentication events instead.
+  - `Multihash.blake2b256Code` and `Multihash.blake2b256Length` (incorrect single-byte constant; unused).
+  - `PetrelCID` typealias in `PetrelRepo` (use `CID` directly).
+  - `Handle.invalidHandle` (use `Handle.invalid`).
+  - `AsyncHTTPClientPLCTransport` typealias in `PetrelPLC` (use `URLSessionPLCTransport`).
+  - `RelaySemanticVerifier.verify(relay:swan:)` in `PetrelFirehose` (use `verify(relay:reference:)`).
+
 ## [3.2.0] - 2026-12-11
 
 Petrel 3.2.0 moves to `swift-serialization-simd` 0.3, the serializer's security hardening release.
