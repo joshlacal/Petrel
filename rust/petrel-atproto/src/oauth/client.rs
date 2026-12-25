@@ -27,13 +27,13 @@ use crate::{
 
 use super::{
     ClientAuth, MetadataError, OAuthProtocolError, Session, SessionRecord,
-    dpop::{DpopNonces, nonce_header, oauth_error_code, use_dpop_nonce},
+    dpop::{DpopNonces, dpop_proof, nonce_header, oauth_error_code, use_dpop_nonce},
     metadata::{
         ValidatedAuthorizationServer, endpoint_url, is_loopback, is_non_canonical_localhost,
         origin, require_canonical_origin,
     },
     models::{Account, OAuthFlowState},
-    protocol::{AsEndpoint, OAuthProtocol, unix_now},
+    protocol::{ASSERTION_TYPE, AsEndpoint, OAuthProtocol, unix_now},
     refresh::RefreshState,
 };
 
@@ -591,7 +591,285 @@ fn drain_expired_pending(
     expired
 }
 
+/// An ephemeral DPoP key created in [`OAuthClient`]'s key store for an
+/// out-of-band token issuance flow (such as `org.atgrp.internal.provisionGroup`).
+///
+/// The caller must either pass it to [`OAuthClient::adopt_oauth_session`] or
+/// release it via [`OAuthClient::discard_ephemeral_dpop_key`].
+pub struct ProvisionedDpopKey {
+    key_id: String,
+    jkt: String,
+    signer: Arc<dyn DpopSigner>,
+}
+
+impl ProvisionedDpopKey {
+    /// RFC 7638 JWK thumbprint of this ephemeral DPoP key.
+    #[must_use]
+    pub fn jkt(&self) -> &str {
+        &self.jkt
+    }
+
+    /// Underlying DPoP signer handle.
+    #[must_use]
+    pub fn signer(&self) -> &Arc<dyn DpopSigner> {
+        &self.signer
+    }
+}
+
+impl fmt::Debug for ProvisionedDpopKey {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ProvisionedDpopKey")
+            .field("jkt", &self.jkt)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Fresh per-attempt DPoP and confidential client authentication material for
+/// calling an OAuth-authenticated endpoint (such as `provisionGroup`).
+///
+/// Never reuse across retries: `jti` values on both the DPoP proof and any
+/// client assertion are single-use.
+pub struct EndpointClientCredentials {
+    /// Fresh RFC 9449 DPoP proof (`htm`, `htu`, fresh `jti`, no `ath`).
+    pub dpop_proof: zeroize::Zeroizing<String>,
+    /// OAuth `client_id` configured on this [`OAuthClient`].
+    pub client_id: String,
+    /// Present only for confidential clients (`PrivateKeyJwt` or `Cab`).
+    pub client_assertion_type: Option<&'static str>,
+    /// Fresh single-use client assertion JWT, present only for confidential clients.
+    pub client_assertion: Option<zeroize::Zeroizing<String>>,
+}
+
+impl fmt::Debug for EndpointClientCredentials {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("EndpointClientCredentials")
+            .field("client_id", &self.client_id)
+            .field("has_client_assertion", &self.client_assertion.is_some())
+            .finish_non_exhaustive()
+    }
+}
+
+/// Parameters for adopting an out-of-band OAuth token response bound to a
+/// [`ProvisionedDpopKey`] into durable session storage.
+#[derive(Clone)]
+pub struct AdoptedOAuthSession {
+    /// Raw JSON bytes of the OAuth token response (`access_token`, `token_type`,
+    /// `refresh_token`, `expires_in`, `scope`, `sub`, optional `member`).
+    pub token_response_json: Bytes,
+    /// Expected account or group DID. Must match `sub` in the token response.
+    pub expected_did: Did,
+    /// Expected PDS origin. Must match the freshly resolved DID document's
+    /// `#atproto_pds` endpoint and the authorization server's resource metadata.
+    pub expected_pds: Url,
+    /// Optional fallback handle if identity resolution does not verify one yet.
+    pub handle: Option<Handle>,
+    /// Whether to update the store's active/current DID selection to `expected_did`.
+    pub select_as_current: bool,
+}
+
+impl fmt::Debug for AdoptedOAuthSession {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AdoptedOAuthSession")
+            .field("expected_did", &self.expected_did)
+            .field("expected_pds", &self.expected_pds.as_str())
+            .field("handle", &self.handle)
+            .field("select_as_current", &self.select_as_current)
+            .finish_non_exhaustive()
+    }
+}
+
 impl OAuthClient {
+    /// Returns the configured OAuth `client_id`.
+    #[must_use]
+    pub fn client_id(&self) -> &str {
+        &self.config.client_id
+    }
+
+    /// Returns whether loopback HTTP endpoints are permitted on this client.
+    #[must_use]
+    pub const fn allows_loopback(&self) -> bool {
+        self.config.allow_loopback
+    }
+
+    /// Returns the underlying HTTP transport shared by this client.
+    #[must_use]
+    pub fn transport(&self) -> &SharedTransport {
+        &self.protocol.transport
+    }
+
+    /// Discovers and validates OAuth authorization-server metadata for `pds`.
+    pub async fn discover_pds_server(
+        &self,
+        pds: &Url,
+    ) -> Result<ValidatedAuthorizationServer, OAuthError> {
+        Ok(self.protocol.discover_pds(pds).await?)
+    }
+
+    /// Creates a fresh ephemeral DPoP key in this client's key store.
+    pub async fn create_ephemeral_dpop_key(&self) -> Result<ProvisionedDpopKey, OAuthError> {
+        let key_id = base64url(&random_bytes::<32>()?);
+        let signer = self.keys.create(&key_id).await?;
+        let jkt = match signer.public_jwk().thumbprint() {
+            Ok(jkt) => jkt,
+            Err(error) => {
+                let _ = self.keys.delete(&key_id).await;
+                return Err(error.into());
+            }
+        };
+        Ok(ProvisionedDpopKey {
+            key_id,
+            jkt,
+            signer,
+        })
+    }
+
+    /// Deletes an unadopted ephemeral DPoP key and clears its in-memory nonces.
+    pub async fn discard_ephemeral_dpop_key(
+        &self,
+        key: ProvisionedDpopKey,
+    ) -> Result<(), OAuthError> {
+        self.protocol.nonces.clear_key(&key.jkt);
+        self.resource_nonces.clear_key(&key.jkt);
+        self.keys.delete(&key.key_id).await?;
+        Ok(())
+    }
+
+    /// Mints a fresh DPoP proof (with NO `ath`) and, for confidential clients, a
+    /// fresh single-use client assertion JWT for one request attempt against
+    /// `target_url` on `issuer`.
+    ///
+    /// Invoke again on a `use_dpop_nonce` retry so both the DPoP proof `jti`
+    /// and the client assertion `jti` are freshly minted.
+    pub async fn mint_endpoint_credentials(
+        &self,
+        key: &ProvisionedDpopKey,
+        method: &http::Method,
+        target_url: &Url,
+        issuer: &str,
+        nonce: Option<&str>,
+    ) -> Result<EndpointClientCredentials, OAuthError> {
+        if !self.protocol.permits(target_url) {
+            return Err(OAuthProtocolError::InvalidRequest.into());
+        }
+        let proof = dpop_proof(&*key.signer, method, target_url, unix_now()?, None, nonce)
+            .await
+            .map_err(OAuthProtocolError::Dpop)?;
+        let client_assertion = self.protocol.client_assertion(issuer, &*key.signer).await?;
+        let client_assertion_type = client_assertion.as_ref().map(|_| ASSERTION_TYPE);
+        Ok(EndpointClientCredentials {
+            dpop_proof: zeroize::Zeroizing::new(proof),
+            client_id: self.config.client_id.clone(),
+            client_assertion_type,
+            client_assertion,
+        })
+    }
+
+    /// Best-effort revokes tokens in an unadopted token response bound to `key`.
+    pub async fn revoke_ephemeral_token_response(
+        &self,
+        server: &ValidatedAuthorizationServer,
+        key: &ProvisionedDpopKey,
+        token_response_json: &[u8],
+    ) {
+        self.revoke_returned(server, &*key.signer, token_response_json)
+            .await;
+    }
+
+    /// Verifies and atomically adopts an out-of-band OAuth token response (such
+    /// as from `org.atgrp.internal.provisionGroup`) into durable session storage.
+    ///
+    /// Re-resolves the account DID with `force_refresh = true`, verifies that
+    /// its `#atproto_pds` endpoint matches `adopted.expected_pds` and the
+    /// authorization server metadata, validates the token response and DPoP key
+    /// binding, and revokes/discards credentials on any failure.
+    pub async fn adopt_oauth_session(
+        &self,
+        key: ProvisionedDpopKey,
+        adopted: AdoptedOAuthSession,
+    ) -> Result<Session, OAuthError> {
+        let Some(expected_pds) = origin(&adopted.expected_pds, false)
+            .filter(|_| self.protocol.permits(&adopted.expected_pds))
+        else {
+            let _ = self.discard_ephemeral_dpop_key(key).await;
+            return Err(OAuthError::Identity);
+        };
+        let server = match self.protocol.discover_pds(&adopted.expected_pds).await {
+            Ok(server) => server,
+            Err(error) => {
+                let _ = self.discard_ephemeral_dpop_key(key).await;
+                return Err(error.into());
+            }
+        };
+        let result = self
+            .verify_and_adopt_session(&key, &server, &expected_pds, &adopted)
+            .await;
+        if result.is_err() {
+            self.revoke_returned(&server, &*key.signer, &adopted.token_response_json)
+                .await;
+            let _ = self.discard_ephemeral_dpop_key(key).await;
+        }
+        result
+    }
+
+    async fn verify_and_adopt_session(
+        &self,
+        key: &ProvisionedDpopKey,
+        server: &ValidatedAuthorizationServer,
+        expected_pds: &str,
+        adopted: &AdoptedOAuthSession,
+    ) -> Result<Session, OAuthError> {
+        let tokens = TokenResponse::decode(&adopted.token_response_json)?;
+        let did = tokens.did()?;
+        if did != adopted.expected_did {
+            return Err(OAuthError::IdentityChanged);
+        }
+        let identity = self
+            .resolver
+            .resolve_identity(&AtIdentifier::Did(did.clone()), true)
+            .await
+            .map_err(|_| OAuthError::Identity)?;
+        let resolved_pds = origin(&identity.pds, false).ok_or(OAuthError::Identity)?;
+        if identity.did != did || resolved_pds != expected_pds {
+            return Err(OAuthError::IdentityChanged);
+        }
+        let verified = self.protocol.discover_pds(&identity.pds).await?;
+        if verified.issuer() != server.issuer() {
+            return Err(OAuthError::IdentityChanged);
+        }
+        server.validates_resource(expected_pds)?;
+        let session = tokens.session(did.clone(), unix_now()?, None, None, &key.jkt)?;
+        let record = SessionRecord {
+            account: Account {
+                did: did.clone(),
+                handle: identity.handle.or_else(|| adopted.handle.clone()),
+                pds: resolved_pds,
+                authorization_server: Some(server.metadata().clone()),
+                expected_issuer: Some(server.issuer().to_owned()),
+            },
+            session: session.clone(),
+            dpop_key_id: key.key_id.clone(),
+            dpop_jkt: key.jkt.clone(),
+        };
+        let lock = self.account_lock(&did);
+        let mut refresh = lock.lock().await;
+        let old = self.storage.get_session(&did).await?;
+        self.storage.save_session(&record).await?;
+        *refresh = RefreshState::default();
+        if let Some(old) = old
+            && old.dpop_key_id != record.dpop_key_id
+        {
+            if old.dpop_jkt != record.dpop_jkt {
+                self.protocol.nonces.clear_key(&old.dpop_jkt);
+                self.resource_nonces.clear_key(&old.dpop_jkt);
+            }
+            let _ = self.keys.delete(&old.dpop_key_id).await;
+        }
+        if adopted.select_as_current && self.storage.save_current_did(&did).await.is_err() {
+            tracing::warn!("could not persist the adopted OAuth account selection");
+        }
+        Ok(session)
+    }
+
     async fn resolve_target<'a>(
         &self,
         target: &'a OAuthTarget,
@@ -977,7 +1255,7 @@ impl OAuthClient {
             return Err(OAuthError::IdentityChanged);
         }
         server.validates_resource(&pds)?;
-        let session = tokens.session(did.clone(), unix_now()?, None, &flow.dpop_jkt)?;
+        let session = tokens.session(did.clone(), unix_now()?, None, None, &flow.dpop_jkt)?;
         let record = SessionRecord {
             account: Account {
                 did: did.clone(),
@@ -1208,6 +1486,8 @@ pub(super) struct TokenResponse {
     sub: String,
     scope: String,
     dpop_jkt: Option<String>,
+    #[serde(default)]
+    member: Option<String>,
 }
 
 impl TokenResponse {
@@ -1224,6 +1504,7 @@ impl TokenResponse {
         did: Did,
         now: u64,
         old_refresh: Option<&str>,
+        old_member: Option<&str>,
         expected_jkt: &str,
     ) -> Result<Session, OAuthError> {
         if !self.token_type.eq_ignore_ascii_case("dpop")
@@ -1233,6 +1514,10 @@ impl TokenResponse {
                 .dpop_jkt
                 .as_ref()
                 .is_some_and(|jkt| jkt != expected_jkt)
+            || self
+                .member
+                .as_deref()
+                .is_some_and(|member| member.parse::<Did>().is_err())
         {
             return Err(OAuthError::InvalidResponse);
         }
@@ -1253,6 +1538,9 @@ impl TokenResponse {
             now,
             expires_in,
             &scope,
+            self.member
+                .clone()
+                .or_else(|| old_member.map(str::to_owned)),
         ))
     }
 }
@@ -1283,6 +1571,61 @@ mod loopback_tests {
         assert_eq!(
             config.client_id,
             "http://localhost?redirect_uri=http%3A%2F%2F127.0.0.1%3A1234%2Fcb%2Bnext&scope=atproto%20transition%3Ageneric"
+        );
+    }
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn session_member_claim_is_backward_compatible_and_validated() {
+        let legacy_json = serde_json::json!({
+            "did": "did:plc:abcdefghijklmnopqrstuvwx",
+            "access_token": "tok-legacy",
+            "refresh_token": "ref-legacy",
+            "created_at": 1_700_000_000_u64,
+            "expires_in": 3600_u64,
+            "scope": "atproto"
+        });
+        let legacy: Session = serde_json::from_value(legacy_json).unwrap();
+        assert_eq!(legacy.member(), None);
+        let reencoded = serde_json::to_value(&legacy).unwrap();
+        assert!(reencoded.get("member").is_none());
+
+        let token_body = serde_json::to_vec(&serde_json::json!({
+            "access_token": "tok-group",
+            "refresh_token": "ref-group",
+            "token_type": "DPoP",
+            "expires_in": 3600,
+            "sub": "did:plc:groupaccount1234567890ab",
+            "scope": "atproto",
+            "member": "did:plc:memberaccount123456789ab"
+        }))
+        .unwrap();
+        let decoded = TokenResponse::decode(&token_body).unwrap();
+        let did = decoded.did().unwrap();
+        let session = decoded
+            .session(did, 1_700_000_000, None, None, "thumbprint")
+            .unwrap();
+        assert_eq!(session.member(), Some("did:plc:memberaccount123456789ab"));
+        let roundtrip: Session =
+            serde_json::from_slice(&serde_json::to_vec(&session).unwrap()).unwrap();
+        assert_eq!(roundtrip.member(), Some("did:plc:memberaccount123456789ab"));
+
+        // Invalid non-DID `member` claim is rejected fail-closed.
+        let bad_member = serde_json::to_vec(&serde_json::json!({
+            "access_token": "tok-group",
+            "token_type": "DPoP",
+            "expires_in": 3600,
+            "sub": "did:plc:groupaccount1234567890ab",
+            "scope": "atproto",
+            "member": "not-a-did"
+        }))
+        .unwrap();
+        let bad = TokenResponse::decode(&bad_member).unwrap();
+        let bad_did = bad.did().unwrap();
+        assert_eq!(
+            bad.session(bad_did, 1_700_000_000, None, None, "thumbprint")
+                .unwrap_err(),
+            OAuthError::InvalidResponse
         );
     }
 }

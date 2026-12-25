@@ -33,6 +33,9 @@ url = { workspace = true }
 
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+petrel-crypto = { workspace = true }
+petrel-groups = { workspace = true, features = ["native", "internal"] }
+petrel-oauth-scopes = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time", "net"] }
 
 [lints]

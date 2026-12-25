@@ -32,6 +32,9 @@ pub struct Session {
     pub created_at: u64,
     pub expires_in: u64,
     scope: String,
+    /// Optional approving member DID returned by Atmosphere Group hosts alongside `sub`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    member: Option<String>,
 }
 
 impl Session {
@@ -42,6 +45,7 @@ impl Session {
         created_at: u64,
         expires_in: u64,
         scope: &ScopeSet,
+        member: Option<String>,
     ) -> Self {
         Self {
             did,
@@ -50,6 +54,7 @@ impl Session {
             created_at,
             expires_in,
             scope: scope.scope_string(),
+            member,
         }
     }
 
@@ -63,6 +68,11 @@ impl Session {
 
     pub fn scope(&self) -> &str {
         &self.scope
+    }
+
+    /// Returns the approving member DID for Atmosphere Group OAuth sessions, if present.
+    pub fn member(&self) -> Option<&str> {
+        self.member.as_deref()
     }
 
     pub fn expires_at(&self) -> u64 {
@@ -83,6 +93,7 @@ impl fmt::Debug for Session {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Session")
             .field("did", &self.did)
+            .field("member", &self.member)
             .field("created_at", &self.created_at)
             .field("expires_in", &self.expires_in)
             .finish_non_exhaustive()

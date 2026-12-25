@@ -26,7 +26,7 @@ use crate::{
     net::{SendOptions, SharedTransport, TransportError},
 };
 
-const ASSERTION_TYPE: &str = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
+pub(super) const ASSERTION_TYPE: &str = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
 const MAX_RESPONSE_BYTES: u64 = 128 * 1024;
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
@@ -303,7 +303,7 @@ impl OAuthProtocol {
         unreachable!("the second attempt always returns its response")
     }
 
-    async fn client_assertion(
+    pub(super) async fn client_assertion(
         &self,
         issuer: &str,
         key: &dyn DpopSigner,
