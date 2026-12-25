@@ -64,28 +64,76 @@ private final class GatewayUpgradeTestURLProtocol: URLProtocol {
         }
 
         guard offLoaderThread else {
-            answer(using: currentHandler)
+            deliver(Result { try currentHandler(request) })
             return
         }
         nonisolated(unsafe) let loader = self
         DispatchQueue.global().async {
-            loader.answer(using: currentHandler)
+            let result = Result { try currentHandler(loader.request) }
+            // Only an off-thread answer may hop: URLSession deadlocks if a task is
+            // created on its own queue.
+            #if canImport(FoundationNetworking)
+                LoaderQueueURLProtocol.run { loader.deliver(result) }
+            #else
+                loader.deliver(result)
+            #endif
         }
     }
 
-    private func answer(using currentHandler: @Sendable (URLRequest) throws -> (HTTPURLResponse, Data)) {
-        do {
-            let (response, data) = try currentHandler(request)
+    private func deliver(_ result: Result<(HTTPURLResponse, Data), any Error>) {
+        switch result {
+        case let .success((response, data)):
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: data)
             client?.urlProtocolDidFinishLoading(self)
-        } catch {
+        case let .failure(error):
             client?.urlProtocol(self, didFailWithError: error)
         }
     }
 
     override func stopLoading() {}
 }
+
+#if canImport(FoundationNetworking)
+    /// Runs a block on the queue that URLSession calls `startLoading` on.
+    ///
+    /// The protocol client in swift-corelibs-foundation reads the session's task registry
+    /// on the calling thread without synchronization, so a client callback made from any
+    /// other thread can crash while a concurrent request changes that registry. Every
+    /// session's work queue targets one shared serial queue, so a load on a private
+    /// session runs the block serialized with all registry changes.
+    private final class LoaderQueueURLProtocol: URLProtocol {
+        private static let lock = NSLock()
+        private nonisolated(unsafe) static var blocks: [String: @Sendable () -> Void] = [:]
+        private static let session: URLSession = {
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.protocolClasses = [LoaderQueueURLProtocol.self]
+            return URLSession(configuration: configuration)
+        }()
+
+        static func run(_ block: @escaping @Sendable () -> Void) {
+            let id = UUID().uuidString
+            lock.withLock { blocks[id] = block }
+            session.dataTask(with: URL(string: "loader-queue://block/\(id)")!) { _, _, _ in }.resume()
+        }
+
+        override class func canInit(with request: URLRequest) -> Bool {
+            request.url?.scheme == "loader-queue"
+        }
+
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+            request
+        }
+
+        override func startLoading() {
+            let id = request.url?.lastPathComponent ?? ""
+            Self.lock.withLock { Self.blocks.removeValue(forKey: id) }?()
+            client?.urlProtocolDidFinishLoading(self)
+        }
+
+        override func stopLoading() {}
+    }
+#endif
 
 // MARK: - Test Helpers
 
