@@ -75,6 +75,14 @@ let package = Package(
             targets: ["PetrelOzone"]
         ),
         .library(
+            name: "PetrelGroups",
+            targets: ["PetrelGroups"]
+        ),
+        .library(
+            name: "PetrelGroupsInternal",
+            targets: ["PetrelGroupsInternal"]
+        ),
+        .library(
             name: "PetrelLexicon",
             targets: ["PetrelLexicon"]
         ),
@@ -359,6 +367,33 @@ let package = Package(
                 .swiftLanguageMode(.v6),
             ]
         ),
+        // The org.atgrp public Atmosphere Groups lexicons and GroupHostClient
+        // overlay on Petrel (generator/manifests/petrel-groups.json).
+        .target(
+            name: "PetrelGroups",
+            dependencies: [
+                "Petrel",
+                "PetrelCrypto",
+                "PetrelOAuthScopes",
+                .product(name: "SIMDSerialization", package: "swift-serialization-simd"),
+            ],
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ]
+        ),
+        // Opt-in unstable org.atgrp.internal.* XRPC endpoints
+        // (generator/manifests/petrel-groups-internal.json).
+        .target(
+            name: "PetrelGroupsInternal",
+            dependencies: [
+                "Petrel",
+                "PetrelGroups",
+                .product(name: "SIMDSerialization", package: "swift-serialization-simd"),
+            ],
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ]
+        ),
         .target(
             name: "PetrelLexicon",
             dependencies: [
@@ -550,6 +585,20 @@ let package = Package(
             name: "PetrelLexiconFixtureTests",
             dependencies: ["PetrelLexiconFixture", "PetrelOzone", "Petrel"],
             resources: [.copy("Vectors")]
+        ),
+        .testTarget(
+            name: "PetrelGroupsTests",
+            dependencies: [
+                "PetrelGroups",
+                "PetrelGroupsInternal",
+                "Petrel",
+                "PetrelCrypto",
+                "PetrelOAuthScopes",
+                .product(name: "Crypto", package: "swift-crypto"),
+            ],
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ]
         ),
         .testTarget(
             name: "PetrelAttachedMacrosTests",

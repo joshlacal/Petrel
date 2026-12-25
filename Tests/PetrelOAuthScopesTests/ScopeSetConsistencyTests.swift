@@ -218,15 +218,7 @@ struct ScopeSetConsistencyTests {
                 methods.allSatisfy { method in audiences.allSatisfy { set.allowsRPC(.init(lxm: method, aud: $0)) } }
             })
         case let .blob(permission):
-            let concrete = permission.accept.allSatisfy { if case .exact = $0 { true } else { false } }
-            let mimes = permission.accept.flatMap { pattern -> [String] in
-                switch pattern {
-                case .any: ["image/png", "video/mp4", "application/x-sample"]
-                case let .type(type): ["\(type)/png", "\(type)/x-sample"]
-                case let .exact(type, subtype): ["\(type)/\(subtype)"]
-                }
-            }
-            return (concrete, { set in mimes.allSatisfy { set.allowsBlob(.init(mime: $0)) } })
+            return blobTargets(of: permission)
         case let .account(permission):
             return (true, { set in
                 permission.action.allSatisfy { set.allowsAccount(.init(attr: permission.attr, action: $0)) }
@@ -234,6 +226,8 @@ struct ScopeSetConsistencyTests {
         case let .identity(permission):
             let attributes = permission.attr == .any ? IdentityAttribute.allCases : [permission.attr]
             return (permission.attr != .any, { set in attributes.allSatisfy { set.allowsIdentity(.init(attr: $0)) } })
+        case let .space(permission):
+            return spaceTargets(of: permission, sampleCollections: sampleCollections)
         case .atproto, .transitionGeneric, .transitionEmail, .transitionChatBsky, .include:
             return nil
         }
@@ -310,4 +304,54 @@ struct ScopeSetConsistencyTests {
         "account:email", "account:email?action=manage", "account:repo?action=manage", "account:status",
         "identity:handle", "identity:*",
     ]
+}
+
+private extension ScopeSetConsistencyTests {
+    static func blobTargets(
+        of permission: BlobPermission
+    ) -> (concrete: Bool, allowed: (ATProtoScopeSet) -> Bool) {
+        let concrete = permission.accept.allSatisfy { if case .exact = $0 { true } else { false } }
+        let mimes = permission.accept.flatMap { pattern -> [String] in
+            switch pattern {
+            case .any: ["image/png", "video/mp4", "application/x-sample"]
+            case let .type(type): ["\(type)/png", "\(type)/x-sample"]
+            case let .exact(type, subtype): ["\(type)/\(subtype)"]
+            }
+        }
+        return (concrete, { set in mimes.allSatisfy { set.allowsBlob(.init(mime: $0)) } })
+    }
+
+    static func spaceTargets(
+        of permission: SpacePermission,
+        sampleCollections: [String]
+    ) -> (concrete: Bool, allowed: (ATProtoScopeSet) -> Bool) {
+        let concrete = permission.spaceType != .any
+            && permission.authority != .any
+            && permission.skey != .any
+            && !permission.collection.contains(.any)
+            && !permission.isSelfAuthority
+        let types = permission.spaceType == .any ? ["com.example.forum", "com.example.other"] : [permission.spaceType.stringValue]
+        let authorities = permission.authority == .any ? ["did:plc:abc1234567890abcdefghijk", "did:plc:def1234567890abcdefghijk"] : [permission.authority.stringValue]
+        let skeys = permission.skey == .any ? ["default", "other"] : [permission.skey.stringValue]
+        let cols = permission.collection.flatMap { $0 == .any ? sampleCollections : [$0.stringValue] }
+        return (concrete, { set in
+            types.allSatisfy { spaceType in
+                authorities.allSatisfy { authority in
+                    skeys.allSatisfy { skey in
+                        let target = SpaceTarget(spaceType: spaceType, authority: authority, skey: skey)
+                        guard permission.manage.allSatisfy({ set.allowsSpace(target, operation: .manage($0)) }) else { return false }
+                        return permission.action.allSatisfy { action in
+                            switch action {
+                            case .read: set.allowsSpace(target, operation: .read)
+                            case .readSelf: set.allowsSpace(target, operation: .readSelf)
+                            case .create: cols.allSatisfy { set.allowsSpace(target, operation: .create(collection: $0)) }
+                            case .update: cols.allSatisfy { set.allowsSpace(target, operation: .update(collection: $0)) }
+                            case .delete: cols.allSatisfy { set.allowsSpace(target, operation: .delete(collection: $0)) }
+                            }
+                        }
+                    }
+                }
+            }
+        })
+    }
 }

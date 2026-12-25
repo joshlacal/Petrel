@@ -53,7 +53,7 @@ public extension ATProtoScope {
         collections: [String],
         actions: [RepoAction] = RepoAction.allCases
     ) throws(ScopeParseError) -> ATProtoScope {
-        try build("repo", collections.map { ("collection", $0) } + actions.map { ("action", $0.rawValue) })
+        try buildScope("repo", collections.map { ("collection", $0) } + actions.map { ("action", $0.rawValue) })
     }
 
     /// `rpc:` — calling methods on another service as the account.
@@ -64,13 +64,13 @@ public extension ATProtoScope {
     ///     (`did:web:api.example.com#svc`), or `*`. `lxm` and `aud` cannot both
     ///     be wildcards.
     static func rpc(lxm: [String], aud: String) throws(ScopeParseError) -> ATProtoScope {
-        try build("rpc", lxm.map { ("lxm", $0) } + [("aud", aud)])
+        try buildScope("rpc", lxm.map { ("lxm", $0) } + [("aud", aud)])
     }
 
     /// `blob:` — uploading media of the given MIME types (`image/*`, `*/*`,
     /// `video/mp4`).
     static func blob(accept: [String]) throws(ScopeParseError) -> ATProtoScope {
-        try build("blob", accept.map { ("accept", $0) })
+        try buildScope("blob", accept.map { ("accept", $0) })
     }
 
     /// `account:` — reading or managing one account attribute.
@@ -78,24 +78,24 @@ public extension ATProtoScope {
         attribute: AccountAttribute,
         action: AccountAction = .read
     ) throws(ScopeParseError) -> ATProtoScope {
-        try build("account", [("attr", attribute.rawValue), ("action", action.rawValue)])
+        try buildScope("account", [("attr", attribute.rawValue), ("action", action.rawValue)])
     }
 
     /// `identity:` — changing the account's handle, or (`.any`) its whole
     /// identity.
     static func identity(attribute: IdentityAttribute) throws(ScopeParseError) -> ATProtoScope {
-        try build("identity", [("attr", attribute.rawValue)])
+        try buildScope("identity", [("attr", attribute.rawValue)])
     }
 
     /// `include:` — a named permission set, optionally with the audience its
     /// `inheritAud` RPC permissions take.
     static func include(nsid: String, aud: String? = nil) throws(ScopeParseError) -> ATProtoScope {
-        try build("include", [("nsid", nsid)] + (aud.map { [("aud", $0)] } ?? []))
+        try buildScope("include", [("nsid", nsid)] + (aud.map { [("aud", $0)] } ?? []))
     }
 
     /// Serialises the parameters with every value percent-encoded and parses
     /// the result, so a builder accepts exactly what the parser accepts.
-    private static func build(_ resource: String, _ parameters: [(String, String)]) throws(ScopeParseError) -> ATProtoScope {
+    internal static func buildScope(_ resource: String, _ parameters: [(String, String)]) throws(ScopeParseError) -> ATProtoScope {
         let query = parameters.map { "\($0.0)=\(encode($0.1))" }.joined(separator: "&")
         return try parse(query.isEmpty ? resource : "\(resource)?\(query)")
     }
@@ -245,73 +245,84 @@ extension ATProtoScopeSet: ExpressibleByArrayLiteral {
     /// An `include:` is covered only by the same `include:`, because what it
     /// expands to is not known here.
     public func covers(_ needed: ATProtoScope) -> Bool {
+        if let basic = coversBasic(needed) { return basic }
         switch needed {
-        case .atproto:
-            return hasBaseATProtocolScope
-        case .transitionGeneric:
-            return hasTransitionGeneric
-        case .transitionEmail:
-            return hasTransitionEmail
-        case .transitionChatBsky:
-            return hasTransitionChatBsky
+        case let .repo(permission): return coversRepo(permission)
+        case let .rpc(permission): return coversRPC(permission)
+        case let .blob(permission): return coversBlob(permission)
+        case let .account(permission):
+            return permission.action.allSatisfy { allowsAccount(.init(attr: permission.attr, action: $0)) }
+        case let .identity(permission): return allowsIdentity(.init(attr: permission.attr))
+        case let .space(permission): return coversSpace(permission)
+        case .atproto, .transitionGeneric, .transitionEmail, .transitionChatBsky, .include:
+            return false
+        }
+    }
+
+    private func coversBasic(_ needed: ATProtoScope) -> Bool? {
+        switch needed {
+        case .atproto: return hasBaseATProtocolScope
+        case .transitionGeneric: return hasTransitionGeneric
+        case .transitionEmail: return hasTransitionEmail
+        case .transitionChatBsky: return hasTransitionChatBsky
         case let .include(include):
             return grants.contains {
                 guard case let .include(grant) = $0 else { return false }
                 return ScopeMeaning(grant) == ScopeMeaning(include)
             }
-        case let .repo(permission):
-            return permission.action.allSatisfy { action in
-                permission.collection.allSatisfy { collection in
-                    switch collection {
-                    case let .nsid(nsid):
-                        return allowsRepo(.init(collection: nsid, action: action))
-                    case .any:
-                        return hasTransitionGeneric || grants.contains {
-                            guard case let .repo(grant) = $0 else { return false }
-                            return grant.collection.contains(.any) && grant.action.contains(action)
-                        }
-                    }
-                }
-            }
-        case let .rpc(permission):
-            return permission.lxm.allSatisfy { lxm in
-                switch (lxm, permission.aud) {
-                case let (.nsid(method), .service(audience)):
-                    return allowsRPC(.init(lxm: method, aud: audience))
-                case let (.nsid(method), .any):
-                    // Transition scopes allow a method on every service.
-                    if hasTransitionGeneric, !method.hasBytePrefix("chat.bsky.") { return true }
-                    if hasTransitionChatBsky, method.hasBytePrefix("chat.bsky.") { return true }
-                    return grants.contains {
-                        guard case let .rpc(grant) = $0 else { return false }
-                        return grant.aud == .any && (grant.lxm.contains(.any) || grant.lxm.contains(lxm))
-                    }
-                case (.any, _):
-                    // Every method: the two transition scopes together, or a
-                    // wildcard grant for this audience.
-                    if hasTransitionGeneric, hasTransitionChatBsky { return true }
-                    return grants.contains {
-                        guard case let .rpc(grant) = $0 else { return false }
-                        return grant.lxm.contains(.any) && (grant.aud == .any || grant.aud == permission.aud)
-                    }
-                }
-            }
-        case let .blob(permission):
-            return permission.accept.allSatisfy { pattern in
-                switch pattern {
-                case let .exact(type, subtype):
-                    return allowsBlob(.init(mime: "\(type)/\(subtype)"))
-                case .any, .type:
+        default: return nil
+        }
+    }
+
+    private func coversRepo(_ permission: RepoPermission) -> Bool {
+        permission.action.allSatisfy { action in
+            permission.collection.allSatisfy { collection in
+                switch collection {
+                case let .nsid(nsid):
+                    return allowsRepo(.init(collection: nsid, action: action))
+                case .any:
                     return hasTransitionGeneric || grants.contains {
-                        guard case let .blob(grant) = $0 else { return false }
-                        return grant.accept.contains(.any) || grant.accept.contains(pattern)
+                        guard case let .repo(grant) = $0 else { return false }
+                        return grant.collection.contains(.any) && grant.action.contains(action)
                     }
                 }
             }
-        case let .account(permission):
-            return permission.action.allSatisfy { allowsAccount(.init(attr: permission.attr, action: $0)) }
-        case let .identity(permission):
-            return allowsIdentity(.init(attr: permission.attr))
+        }
+    }
+
+    private func coversRPC(_ permission: RpcPermission) -> Bool {
+        permission.lxm.allSatisfy { lxm in
+            switch (lxm, permission.aud) {
+            case let (.nsid(method), .service(audience)):
+                return allowsRPC(.init(lxm: method, aud: audience))
+            case let (.nsid(method), .any):
+                if hasTransitionGeneric, !method.hasBytePrefix("chat.bsky.") { return true }
+                if hasTransitionChatBsky, method.hasBytePrefix("chat.bsky.") { return true }
+                return grants.contains {
+                    guard case let .rpc(grant) = $0 else { return false }
+                    return grant.aud == .any && (grant.lxm.contains(.any) || grant.lxm.contains(lxm))
+                }
+            case (.any, _):
+                if hasTransitionGeneric, hasTransitionChatBsky { return true }
+                return grants.contains {
+                    guard case let .rpc(grant) = $0 else { return false }
+                    return grant.lxm.contains(.any) && (grant.aud == .any || grant.aud == permission.aud)
+                }
+            }
+        }
+    }
+
+    private func coversBlob(_ permission: BlobPermission) -> Bool {
+        permission.accept.allSatisfy { pattern in
+            switch pattern {
+            case let .exact(type, subtype):
+                return allowsBlob(.init(mime: "\(type)/\(subtype)"))
+            case .any, .type:
+                return hasTransitionGeneric || grants.contains {
+                    guard case let .blob(grant) = $0 else { return false }
+                    return grant.accept.contains(.any) || grant.accept.contains(pattern)
+                }
+            }
         }
     }
 

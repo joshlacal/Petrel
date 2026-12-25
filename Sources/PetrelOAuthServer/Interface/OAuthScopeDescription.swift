@@ -11,6 +11,8 @@ public struct OAuthScopeSummary: Sendable, Equatable {
         case repository
         /// Calling other services as the account (`rpc:`).
         case remoteProcedure
+        /// Accessing ATProto Spaces (`space:`).
+        case space
         /// Uploading media (`blob:`).
         case blob
         /// Account settings (`account:`).
@@ -59,96 +61,119 @@ public enum OAuthScopeDescription {
     ///   - permissionSets: the resolved sets for the `include:` scopes, by NSID.
     ///   - languages: the user's preferred languages, most preferred first
     ///     (from `Accept-Language`).
+    private struct DescribedItem {
+        let raw: String
+        let detail: String
+        let isSensitive: Bool
+    }
+
+    private struct SummaryBuckets {
+        var sets: [OAuthScopeSummary] = []
+        var repo: [DescribedItem] = []
+        var rpc: [DescribedItem] = []
+        var space: [DescribedItem] = []
+        var blob: [DescribedItem] = []
+        var account: [DescribedItem] = []
+        var identity: [DescribedItem] = []
+        var transition: [DescribedItem] = []
+        var unrecognized: [String] = []
+
+        mutating func add(
+            raw: String,
+            scope: ATProtoScope,
+            permissionSets: [String: LexiconPermissionSet],
+            languages: [String]
+        ) {
+            if addTransitionOrBase(raw: raw, scope: scope) { return }
+            switch scope {
+            case let .repo(permission):
+                repo.append(.init(raw: raw, detail: OAuthScopeDescription.describe(permission), isSensitive: permission.collection.contains(.any)))
+            case let .rpc(permission):
+                rpc.append(.init(raw: raw, detail: OAuthScopeDescription.describe(permission), isSensitive: permission.lxm.contains(.any) || permission.aud == .any))
+            case let .space(permission):
+                let sensitive = permission.spaceType == .any || permission.authority == .any || !permission.manage.isEmpty
+                space.append(.init(raw: raw, detail: OAuthScopeDescription.describe(permission), isSensitive: sensitive))
+            case let .blob(permission):
+                blob.append(.init(raw: raw, detail: OAuthScopeDescription.describe(permission), isSensitive: false))
+            case let .account(permission):
+                account.append(.init(raw: raw, detail: OAuthScopeDescription.describe(permission), isSensitive: permission.action.contains(.manage)))
+            case let .identity(permission):
+                identity.append(.init(raw: raw, detail: OAuthScopeDescription.describe(permission), isSensitive: true))
+            case let .include(include):
+                sets.append(OAuthScopeDescription.describe(include, raw: raw, set: permissionSets[include.nsid], languages: languages))
+            case .atproto, .transitionGeneric, .transitionChatBsky, .transitionEmail:
+                break
+            }
+        }
+
+        private mutating func addTransitionOrBase(raw: String, scope: ATProtoScope) -> Bool {
+            switch scope {
+            case .atproto:
+                return true
+            case .transitionGeneric:
+                transition.append(.init(raw: raw, detail: "Full access to your repository, media uploads and most services, as apps had before granular permissions", isSensitive: true))
+                return true
+            case .transitionChatBsky:
+                transition.append(.init(raw: raw, detail: "Read and send your Bluesky direct messages", isSensitive: true))
+                return true
+            case .transitionEmail:
+                transition.append(.init(raw: raw, detail: "Read your account email address", isSensitive: true))
+                return true
+            default:
+                return false
+            }
+        }
+
+        func buildSummaries() -> [OAuthScopeSummary] {
+            var lines = sets
+            append(repo, kind: .repository, title: "Your repository", to: &lines)
+            append(rpc, kind: .remoteProcedure, title: "Other services", to: &lines)
+            append(space, kind: .space, title: "Spaces", to: &lines)
+            append(blob, kind: .blob, title: "Media uploads", to: &lines)
+            append(account, kind: .account, title: "Your account", to: &lines)
+            append(identity, kind: .identity, title: "Your identity", to: &lines)
+            append(transition, kind: .transition, title: "Broad access", to: &lines)
+            if !unrecognized.isEmpty {
+                lines.append(.init(
+                    kind: .unrecognized, title: "Not recognised",
+                    details: ["This server does not recognise these scopes and grants nothing for them"],
+                    scopes: unrecognized
+                ))
+            }
+            return lines
+        }
+
+        private func append(
+            _ items: [DescribedItem],
+            kind: OAuthScopeSummary.Kind,
+            title: String,
+            to lines: inout [OAuthScopeSummary]
+        ) {
+            guard !items.isEmpty else { return }
+            lines.append(.init(
+                kind: kind,
+                title: title,
+                details: items.map(\.detail),
+                isSensitive: items.contains { $0.isSensitive },
+                scopes: items.map(\.raw)
+            ))
+        }
+    }
+
     public static func summarize(
         requestedScopes: Set<String>,
         permissionSets: [String: LexiconPermissionSet] = [:],
         languages: [String] = []
     ) -> [OAuthScopeSummary] {
-        var sets: [OAuthScopeSummary] = []
-        // (scope as requested, description, whether it is sensitive). Every
-        // decision is made on the parsed permission, never on the string.
-        var repo: [(String, String, Bool)] = []
-        var rpc: [(String, String, Bool)] = []
-        var blob: [(String, String)] = []
-        var account: [(String, String, Bool)] = []
-        var identity: [(String, String)] = []
-        var transition: [(String, String)] = []
-        var unrecognized: [String] = []
-
+        var buckets = SummaryBuckets()
         for raw in requestedScopes.sorted() {
             guard let scope = try? ATProtoScope.parse(raw) else {
-                unrecognized.append(raw)
+                buckets.unrecognized.append(raw)
                 continue
             }
-            switch scope {
-            case .atproto:
-                continue
-            case .transitionGeneric:
-                transition.append((raw, "Full access to your repository, media uploads and most services, as apps had before granular permissions"))
-            case .transitionChatBsky:
-                transition.append((raw, "Read and send your Bluesky direct messages"))
-            case .transitionEmail:
-                transition.append((raw, "Read your account email address"))
-            case let .repo(permission):
-                repo.append((raw, describe(permission), permission.collection.contains(.any)))
-            case let .rpc(permission):
-                rpc.append((raw, describe(permission), permission.lxm.contains(.any) || permission.aud == .any))
-            case let .blob(permission):
-                blob.append((raw, describe(permission)))
-            case let .account(permission):
-                account.append((raw, describe(permission), permission.action.contains(.manage)))
-            case let .identity(permission):
-                identity.append((raw, describe(permission)))
-            case let .include(include):
-                sets.append(describe(include, raw: raw, set: permissionSets[include.nsid], languages: languages))
-            }
+            buckets.add(raw: raw, scope: scope, permissionSets: permissionSets, languages: languages)
         }
-
-        var lines = sets
-        if !repo.isEmpty {
-            lines.append(.init(
-                kind: .repository, title: "Your repository",
-                details: repo.map(\.1), isSensitive: repo.contains { $0.2 },
-                scopes: repo.map(\.0)
-            ))
-        }
-        if !rpc.isEmpty {
-            lines.append(.init(
-                kind: .remoteProcedure, title: "Other services",
-                details: rpc.map(\.1), isSensitive: rpc.contains { $0.2 },
-                scopes: rpc.map(\.0)
-            ))
-        }
-        if !blob.isEmpty {
-            lines.append(.init(kind: .blob, title: "Media uploads", details: blob.map(\.1), scopes: blob.map(\.0)))
-        }
-        if !account.isEmpty {
-            lines.append(.init(
-                kind: .account, title: "Your account",
-                details: account.map(\.1), isSensitive: account.contains { $0.2 },
-                scopes: account.map(\.0)
-            ))
-        }
-        if !identity.isEmpty {
-            lines.append(.init(
-                kind: .identity, title: "Your identity",
-                details: identity.map(\.1), isSensitive: true, scopes: identity.map(\.0)
-            ))
-        }
-        if !transition.isEmpty {
-            lines.append(.init(
-                kind: .transition, title: "Broad access",
-                details: transition.map(\.1), isSensitive: true, scopes: transition.map(\.0)
-            ))
-        }
-        if !unrecognized.isEmpty {
-            lines.append(.init(
-                kind: .unrecognized, title: "Not recognised",
-                details: ["This server does not recognise these scopes and grants nothing for them"],
-                scopes: unrecognized
-            ))
-        }
-        return lines
+        return buckets.buildSummaries()
     }
 
     private static func describe(
@@ -173,6 +198,7 @@ public enum OAuthScopeDescription {
             switch permission {
             case let .repo(repo): details.append(describe(repo))
             case let .rpc(rpc): details.append(describe(rpc))
+            case let .space(space): details.append(describe(space))
             }
         }
         return .init(
@@ -198,6 +224,18 @@ public enum OAuthScopeDescription {
         case let .service(did): did
         }
         return "Call \(methods) on \(service) as you"
+    }
+
+    private static func describe(_ permission: SpacePermission) -> String {
+        let kind = permission.spaceType == .any ? "any space" : "spaces of type \(permission.spaceType.stringValue)"
+        var parts: [String] = []
+        if !permission.action.isEmpty {
+            parts.append(prose(permission.action.map(\.rawValue)))
+        }
+        if !permission.manage.isEmpty {
+            parts.append("manage (\(prose(permission.manage.map(\.rawValue))))")
+        }
+        return "\(prose(parts).capitalizedFirst) in \(kind)"
     }
 
     private static func describe(_ permission: BlobPermission) -> String {

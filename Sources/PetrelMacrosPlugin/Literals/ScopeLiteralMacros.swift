@@ -21,15 +21,12 @@ public struct ScopeLiteralMacro: ExpressionMacro {
     }
 
     static func scopeExpression(_ scope: ATProtoScope) -> String {
+        if let literal = literalScopeExpression(scope) {
+            return literal
+        }
         switch scope {
-        case .atproto:
-            return "Petrel.ATProtoScope.atproto"
-        case .transitionEmail:
-            return "Petrel.ATProtoScope.transitionEmail"
-        case .transitionGeneric:
-            return "Petrel.ATProtoScope.transitionGeneric"
-        case .transitionChatBsky:
-            return "Petrel.ATProtoScope.transitionChatBsky"
+        case .atproto, .transitionEmail, .transitionGeneric, .transitionChatBsky:
+            return literalScopeExpression(scope) ?? "Petrel.ATProtoScope.atproto"
         case let .account(permission):
             let attr = accountAttributeExpr(permission.attr)
             let actions = "[" + permission.action.map(accountActionExpr).joined(separator: ", ") + "]"
@@ -58,6 +55,25 @@ public struct ScopeLiteralMacro: ExpressionMacro {
             let lxms = "[" + permission.lxm.map(lxmParamExpr).joined(separator: ", ") + "]"
             let params = parameterValuesExpr(permission.scopeParameters)
             return "Petrel.ATProtoScope.rpc(Petrel.RpcPermission(_petrelMacroValidatedAud: \(aud), lxm: \(lxms), parameters: \(params)))"
+        case let .space(permission):
+            let spaceType = spaceTypeParamExpr(permission.spaceType)
+            let authority = spaceAuthorityParamExpr(permission.authority)
+            let skey = spaceKeyParamExpr(permission.skey)
+            let collections = "[" + permission.collection.map(collectionParamExpr).joined(separator: ", ") + "]"
+            let actions = "[" + permission.action.map(spaceActionExpr).joined(separator: ", ") + "]"
+            let manage = "[" + permission.manage.map(spaceManageOpExpr).joined(separator: ", ") + "]"
+            let params = parameterValuesExpr(permission.scopeParameters)
+            return "Petrel.ATProtoScope.space(Petrel.SpacePermission(_petrelMacroValidatedSpaceType: \(spaceType), authority: \(authority), skey: \(skey), collection: \(collections), action: \(actions), manage: \(manage), parameters: \(params)))"
+        }
+    }
+
+    private static func literalScopeExpression(_ scope: ATProtoScope) -> String? {
+        switch scope {
+        case .atproto: "Petrel.ATProtoScope.atproto"
+        case .transitionEmail: "Petrel.ATProtoScope.transitionEmail"
+        case .transitionGeneric: "Petrel.ATProtoScope.transitionGeneric"
+        case .transitionChatBsky: "Petrel.ATProtoScope.transitionChatBsky"
+        default: nil
         }
     }
 
@@ -131,6 +147,46 @@ public struct ScopeLiteralMacro: ExpressionMacro {
         case let .type(t): ".type(\(LiteralMacroSupport.swiftStringLiteral(t)))"
         case let .exact(t, s):
             ".exact(\(LiteralMacroSupport.swiftStringLiteral(t)), \(LiteralMacroSupport.swiftStringLiteral(s)))"
+        }
+    }
+
+    private static func spaceTypeParamExpr(_ param: SpaceTypeParam) -> String {
+        switch param {
+        case .any: ".any"
+        case let .nsid(value): ".nsid(\(LiteralMacroSupport.swiftStringLiteral(value)))"
+        }
+    }
+
+    private static func spaceAuthorityParamExpr(_ param: SpaceAuthorityParam) -> String {
+        switch param {
+        case .any: ".any"
+        case .selfAuthority: ".selfAuthority"
+        case let .did(value): ".did(\(LiteralMacroSupport.swiftStringLiteral(value)))"
+        }
+    }
+
+    private static func spaceKeyParamExpr(_ param: SpaceKeyParam) -> String {
+        switch param {
+        case .any: ".any"
+        case let .recordKey(value): ".recordKey(\(LiteralMacroSupport.swiftStringLiteral(value)))"
+        }
+    }
+
+    private static func spaceActionExpr(_ action: SpaceAction) -> String {
+        switch action {
+        case .readSelf: ".readSelf"
+        case .read: ".read"
+        case .create: ".create"
+        case .update: ".update"
+        case .delete: ".delete"
+        }
+    }
+
+    private static func spaceManageOpExpr(_ op: SpaceManageOp) -> String {
+        switch op {
+        case .create: ".create"
+        case .update: ".update"
+        case .delete: ".delete"
         }
     }
 }

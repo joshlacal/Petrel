@@ -116,9 +116,9 @@ public struct AccountStatusError: Error, LocalizedError, Equatable, Sendable {
     public init?(xrpcErrorName name: String, message: String? = nil) {
         let reason: AccountStatus.Reason
         switch name {
-        case "AccountTakedown": reason = .takendown
-        case "AccountSuspended": reason = .suspended
-        case "AccountDeactivated": reason = .deactivated
+        case "AccountTakedown", "RepoTakendown": reason = .takendown
+        case "AccountSuspended", "RepoSuspended": reason = .suspended
+        case "AccountDeactivated", "RepoDeactivated": reason = .deactivated
         case "AccountDeleted": reason = .deleted
         default: return nil
         }
