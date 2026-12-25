@@ -1,0 +1,30 @@
+{
+  "lexicon": 1,
+  "id": "org.atgrp.internal.restoreGroup",
+  "defs": {
+    "main": {
+      "type": "procedure",
+      "description": "Bring back a group taken down (takeDownGroup), as it was: one its stewards had switched off is still switched off. One not down stays as it is. Only the accounts the host names as its operators (HOST_ADMINS) may ask, by service auth.",
+      "input": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["group"],
+          "properties": {
+            "group": {
+              "type": "string",
+              "format": "did"
+            }
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    }
+  }
+}

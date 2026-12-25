@@ -380,12 +380,13 @@ def resolve_reference_dirs(reference_dirs, exclude_namespaces):
     return resolved, tuple(exclude)
 
 
-async def load_lexicons(dirs, exclude_namespaces, cycle_detector, skip_ids=()):
+async def load_lexicons(dirs, exclude_namespaces, cycle_detector, skip_ids=(), include_ids=()):
     """Load lexicon JSONs from `dirs`, registering all types with `cycle_detector`.
 
     Returns [(filepath, lexicon)]. `skip_ids` skips lexicons by id — used so an
     overlay's emit set shadows identically-named lexicons in the reference set
-    (avoids double type registration). Both emit and reference sets register
+    (avoids double type registration). `include_ids` exempts specific lexicon
+    ids from `exclude_namespaces`. Both emit and reference sets register
     types for cross-package type resolution.
     """
     loaded = []
@@ -393,7 +394,7 @@ async def load_lexicons(dirs, exclude_namespaces, cycle_detector, skip_ids=()):
         async for filepath, lexicon in _read_lexicon_dir(folder_path):
             lexicon_id = lexicon.get('id', '')
 
-            if is_excluded(lexicon_id, exclude_namespaces):
+            if is_excluded(lexicon_id, exclude_namespaces) and lexicon_id not in include_ids:
                 continue
             if lexicon_id in skip_ids:
                 continue
@@ -574,6 +575,9 @@ async def generate_swift_from_lexicons_recursive(
     inlinable_new_codable='tiered',
     concrete_new_codable_decode=True,
     hot_json_spec_seed_defs=(),
+    include_ids=(),
+    exclude_emit_ids=(),
+    extra_imports=(),
 ):
     """
     hot_json_spec_seed_defs: extra def IDs (`nsid` or `nsid#frag`) from the manifest
@@ -611,11 +615,21 @@ async def generate_swift_from_lexicons_recursive(
     # The emit set shadows the reference set: a lexicon present in both (e.g. while
     # custom lexicons still live in the core tree during migration) is treated as
     # overlay-owned and excluded from the reference hierarchy.
-    lexicons = await load_lexicons(emit_dirs, exclude_namespaces, cycle_detector)
+    lexicons = await load_lexicons(
+        emit_dirs,
+        exclude_namespaces,
+        cycle_detector,
+        skip_ids=exclude_emit_ids,
+        include_ids=include_ids,
+    )
     emit_ids = {lex.get('id', '') for _, lex in lexicons}
     reference_dirs, reference_exclude = resolve_reference_dirs(reference_dirs, exclude_namespaces)
     reference_lexicons = await load_lexicons(
-        reference_dirs, reference_exclude, cycle_detector, skip_ids=emit_ids
+        reference_dirs,
+        reference_exclude,
+        cycle_detector,
+        skip_ids=emit_ids,
+        include_ids=include_ids,
     )
     reference_hierarchy = build_namespace_hierarchy(
         lex.get('id', '') for _, lex in reference_lexicons
@@ -731,8 +745,10 @@ async def generate_swift_from_lexicons_recursive(
             hot_json_spec_defs=hot_json_spec_defs,
         ).convert()
         if overlay:
-            # Overlay files compile in a separate module and need the core import.
-            swift_code = swift_code.replace('import Foundation', 'import Foundation\nimport Petrel', 1)
+            # Overlay files compile in a separate module and need the core import
+            # (plus any parent overlay modules declared via `swift.extra_imports`).
+            overlay_imports = "\n".join(["import Foundation", "import Petrel", *(f"import {m}" for m in extra_imports)])
+            swift_code = swift_code.replace('import Foundation', overlay_imports, 1)
 
         # Create hierarchical output path based on lexicon namespace
         # e.g., "app.bsky.feed.post" -> "Lexicons/App/Bsky/"
@@ -759,15 +775,16 @@ async def generate_swift_from_lexicons_recursive(
             reference_hierarchy,
             core_namespace_roots=core_namespace_roots,
         )
+        overlay_imports = "\n".join(["import Foundation", "import Petrel", *(f"import {m}" for m in extra_imports)])
         overlay_client = (
-            "import Foundation\nimport Petrel\n\n"
+            f"{overlay_imports}\n\n"
             f"// Generated namespace extensions for the {package_name} overlay package.\n\n"
             + overlay_namespaces
         )
         overlay_client_path = f'Client/ATProtoClient+{package_name}.swift'
         add_expected_file(overlay_client_path, overlay_client)
 
-        registration_code = generate_overlay_registration(type_dict, package_name)
+        registration_code = generate_overlay_registration(type_dict, package_name, extra_imports=extra_imports)
         registration_path = f'Client/{package_name}Lexicons.swift'
         add_expected_file(registration_path, registration_code)
     else:
@@ -1007,11 +1024,12 @@ def generate_swift_overlay_namespaces(
     return ''.join(sections)
 
 
-def generate_overlay_registration(type_dict, package_name):
+def generate_overlay_registration(type_dict, package_name, extra_imports=()):
     """Startup registration of overlay types with the core decoder registry."""
     lines = [
         'import Foundation',
         'import Petrel',
+        *(f'import {m}' for m in extra_imports),
         '',
         f'/// Registers all {package_name} lexicon types with Petrel\'s ATProtocolUnknown',
         '/// decoder registry so they decode eagerly into typed boxes when embedded in core responses.',
@@ -1091,6 +1109,8 @@ async def generate_kotlin_from_lexicons_recursive(
     reference_dirs=(),
     overlay=False,
     package_name='Petrel',
+    include_ids=(),
+    exclude_emit_ids=(),
 ):
     """Generate Kotlin code from lexicons."""
     namespace_hierarchy = {}
@@ -1103,11 +1123,21 @@ async def generate_kotlin_from_lexicons_recursive(
 
     # First pass: load the emit set, then the reference set (type resolution only).
     # Emit shadows reference (see Swift counterpart).
-    lexicons = await load_lexicons(emit_dirs, exclude_namespaces, cycle_detector)
+    lexicons = await load_lexicons(
+        emit_dirs,
+        exclude_namespaces,
+        cycle_detector,
+        skip_ids=exclude_emit_ids,
+        include_ids=include_ids,
+    )
     emit_ids = {lex.get('id', '') for _, lex in lexicons}
     reference_dirs, reference_exclude = resolve_reference_dirs(reference_dirs, exclude_namespaces)
     reference_lexicons = await load_lexicons(
-        reference_dirs, reference_exclude, cycle_detector, skip_ids=emit_ids
+        reference_dirs,
+        reference_exclude,
+        cycle_detector,
+        skip_ids=emit_ids,
+        include_ids=include_ids,
     )
     reference_hierarchy = build_namespace_hierarchy(
         lex.get('id', '') for _, lex in reference_lexicons
@@ -1318,6 +1348,9 @@ async def generate_rust_from_lexicons_recursive(
     property_type_overrides=None,
     features=False,
     lexicon_documents=None,
+    include_ids=(),
+    exclude_emit_ids=(),
+    feature_gates=None,
 ):
     """Generate Rust module tree from AT Protocol lexicons."""
     from rust_type_converter import (
@@ -1335,11 +1368,21 @@ async def generate_rust_from_lexicons_recursive(
 
     emit_dirs = folder_path if isinstance(folder_path, (list, tuple)) else [folder_path]
 
-    lexicons = await load_lexicons(emit_dirs, exclude_namespaces, cycle_detector)
+    lexicons = await load_lexicons(
+        emit_dirs,
+        exclude_namespaces,
+        cycle_detector,
+        skip_ids=exclude_emit_ids,
+        include_ids=include_ids,
+    )
     emit_ids = {lex.get('id', '') for _, lex in lexicons}
     reference_dirs, reference_exclude = resolve_reference_dirs(reference_dirs, exclude_namespaces)
     await load_lexicons(
-        reference_dirs, reference_exclude, cycle_detector, skip_ids=emit_ids
+        reference_dirs,
+        reference_exclude,
+        cycle_detector,
+        skip_ids=emit_ids,
+        include_ids=include_ids,
     )
     cycle_detector.detect_cycles()
     boxed_fields = compute_rust_boxed_fields(cycle_detector.schemas_by_ref)
@@ -1402,11 +1445,20 @@ async def generate_rust_from_lexicons_recursive(
 
     for dir_parts in sorted(dir_children):
         children = sorted(dir_children[dir_parts], key=lambda item: item[0])
+        dir_key = "/".join(dir_parts)
+        gate = (feature_gates or {}).get(dir_key)
+        gate_excluded = set(gate.get("exclude", ())) if gate else set()
         mod_lines = []
         for child_stem, child_ident in children:
             if features and len(dir_parts) == 1:
                 feat_name = f"{dir_parts[0]}_{child_stem}"
                 mod_lines.append(f'#[cfg(feature = "{feat_name}")]')
+            elif gate and child_stem not in gate_excluded:
+                mod_lines.append(f'#[cfg(feature = "{gate["feature"]}")]')
+            if child_stem == "mod" and (*dir_parts, child_stem) in dir_children:
+                # Avoid E0761: inside `<dir>/mod.rs`, `pub mod r#mod;` resolves
+                # both `<dir>/mod.rs` and `<dir>/mod/mod.rs` unless disambiguated.
+                mod_lines.append('#[path = "mod/mod.rs"]')
             mod_lines.append(f"pub mod {child_ident};")
         body = prefix_module_bodies.get(dir_parts)
         if body:
@@ -1567,6 +1619,8 @@ async def run_manifest(
     emit_dirs = lex.get('emit', [])
     reference_dirs = lex.get('reference', [])
     exclude = tuple(lex.get('exclude_namespaces', []))
+    include_ids = frozenset(lex.get('include_ids', ()))
+    exclude_emit_ids = frozenset(lex.get('exclude_emit_ids', ()))
     package = manifest.get('package', {})
     kind = package.get('kind', 'core')
     package_name = package.get('name', 'Petrel')
@@ -1621,6 +1675,9 @@ async def run_manifest(
             inlinable_new_codable=swift_inlinable,
             concrete_new_codable_decode=swift_concrete_decode,
             hot_json_spec_seed_defs=swift_cfg.get('hot_json_spec_seed_defs', ()),
+            include_ids=include_ids,
+            exclude_emit_ids=exclude_emit_ids,
+            extra_imports=tuple(swift_cfg.get('extra_imports', ())),
         ))
     kotlin_cfg = manifest.get('kotlin')
     if kotlin_cfg and language in ('kotlin', 'both', 'all'):
@@ -1628,6 +1685,8 @@ async def run_manifest(
             emit_dirs, kotlin_cfg['output'],
             exclude_namespaces=exclude, reference_dirs=reference_dirs,
             overlay=overlay, package_name=package_name,
+            include_ids=include_ids,
+            exclude_emit_ids=exclude_emit_ids,
         ))
     rust_cfg = manifest.get('rust')
     if rust_cfg and language in ('rust', 'all'):
@@ -1645,15 +1704,33 @@ async def run_manifest(
         validated_overrides = validate_rust_property_type_overrides(
             rust_cfg.get('property_type_overrides'), lexicon_scoped=True
         )
+        rust_exclude = (
+            tuple(rust_cfg['exclude_namespaces'])
+            if 'exclude_namespaces' in rust_cfg
+            else exclude
+        )
+        rust_include_ids = (
+            frozenset(rust_cfg['include_ids'])
+            if 'include_ids' in rust_cfg
+            else include_ids
+        )
+        rust_exclude_emit_ids = (
+            frozenset(rust_cfg['exclude_emit_ids'])
+            if 'exclude_emit_ids' in rust_cfg
+            else exclude_emit_ids
+        )
         tasks.append(generate_rust_from_lexicons_recursive(
             emit_dirs, rust_cfg['output'],
-            exclude_namespaces=exclude, reference_dirs=reference_dirs,
+            exclude_namespaces=rust_exclude, reference_dirs=reference_dirs,
             overlay=overlay, package_name=package_name,
             crate_path=validated_crate_path,
             reference_crate=validated_reference_crate,
             property_type_overrides=validated_overrides,
             features=bool(rust_cfg.get('features', False)),
             lexicon_documents=rust_cfg.get('lexicon_documents'),
+            include_ids=rust_include_ids,
+            exclude_emit_ids=rust_exclude_emit_ids,
+            feature_gates=rust_cfg.get('feature_gates'),
         ))
     await asyncio.gather(*tasks)
 

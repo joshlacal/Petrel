@@ -1,0 +1,52 @@
+{
+  "lexicon": 1,
+  "id": "org.atgrp.internal.redeemAdmission",
+  "defs": {
+    "main": {
+      "type": "procedure",
+      "description": "Use an admission to become one of the people this host starts groups for (a founder): a short-lived token an app the host trusts (FOUNDER_ISSUERS) signed, vouching for the caller. A caller who already is one is answered the same, and nothing changes. By service auth or the console's session cookie.",
+      "input": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "token"
+          ],
+          "properties": {
+            "token": {
+              "type": "string",
+              "maxLength": 4096,
+              "description": "The admission: a compact JWT shaped as service auth is, from the app (iss) for this host (aud) and this method (lxm), naming the person it admits (sub), signed with the app's atproto signing key."
+            }
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "issuer"
+          ],
+          "properties": {
+            "issuer": {
+              "type": "string",
+              "format": "did",
+              "description": "The app that vouched for the caller."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "name": "InvalidAdmission",
+          "description": "The token is not an admission this host takes: not a JWT, from an app it doesn't trust, not signed with that app's key, for another host or method, expired, or naming no one."
+        },
+        {
+          "name": "AdmissionForAnother",
+          "description": "The admission is for someone other than the caller."
+        }
+      ]
+    }
+  }
+}
