@@ -151,6 +151,39 @@ class AuthenticationService(
     }
 
     /**
+     * Adopts an externally obtained, DPoP-bound OAuth session (such as from
+     * `org.atgrp.internal.provisionGroup`) and, when [setAsCurrent] is `true`, activates it on the
+     * attached [NetworkService].
+     */
+    suspend fun adoptOAuthSession(
+        did: String,
+        pdsUrl: String,
+        expectedIssuer: String,
+        key: EphemeralDpopKey,
+        tokenResponseBytes: ByteArray,
+        handle: String? = null,
+        authorizationServer: AuthorizationServerMetadata? = null,
+        setAsCurrent: Boolean = true,
+    ): AdoptedOAuthSession {
+        val adopted = oauthClient.adoptOAuthSession(
+            did = did,
+            pdsUrl = pdsUrl,
+            expectedIssuer = expectedIssuer,
+            key = key,
+            tokenResponseBytes = tokenResponseBytes,
+            handle = handle,
+            authorizationServer = authorizationServer,
+            setAsCurrent = setAsCurrent,
+        )
+        if (setAsCurrent) {
+            activeDid = adopted.session.did
+            sessionState = SessionState.Active
+            syncNetworkService(adopted.record)
+        }
+        return adopted
+    }
+
+    /**
      * Performs a single-flight token refresh for the active DID if needed (or unconditionally when [forceRefresh] is `true`).
      */
     suspend fun refreshToken(forceRefresh: Boolean = false): TokenRefreshResult? {
