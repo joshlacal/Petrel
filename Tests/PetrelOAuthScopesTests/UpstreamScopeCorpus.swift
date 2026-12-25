@@ -206,4 +206,23 @@ enum UpstreamScopeDivergence {
     /// `AtprotoSyntax` rejects: a `did:web` host that percent-decodes to
     /// non-ASCII text, which the WHATWG URL parser would run through IDNA.
     static let rejectedDIDRefs: Set<String> = ["did:web:%C3%A9xample.com#svc"]
+
+    /// `space:` scopes accepted by Petrel (ATProto Spaces / Atmosphere Groups)
+    /// that pre-Spaces `@atproto/oauth-scopes` rejects.
+    static let acceptedValues: Set<String> = [
+        "space:com.example.group",
+        "space:com.example.group?action=read",
+    ]
+
+    /// Whole scope strings containing `space:` scopes that Petrel retains
+    /// instead of dropping.
+    static let acceptedStrings: Set<String> = [
+        "atproto space:com.example.group",
+    ]
+
+    /// Include-expansion rows where the pre-Spaces reference fixture drops
+    /// `resource: "space"` entries that Petrel expands.
+    static let expandedSpaceIncludes: [String: [String]] = [
+        "resourcesThatMayNotAppearInASet": ["space:com.example.group"],
+    ]
 }

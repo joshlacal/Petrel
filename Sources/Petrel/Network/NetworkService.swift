@@ -2536,7 +2536,7 @@ public actor NetworkService: NetworkServiceProtocol {
     /// credentials are never substituted for them, no response nonce is filed
     /// under the active account, and redirects are never followed, so a proof,
     /// authorization code or refresh token cannot be forwarded to another origin.
-    func executeAuthProtocolRequest(
+    package func executeAuthProtocolRequest(
         _ request: URLRequest
     ) async throws -> (Data, HTTPURLResponse) {
         let (data, response) = try await executeUnauthenticatedRequest(request, keepingCallerCredentials: true)

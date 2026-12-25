@@ -1,0 +1,21 @@
+{
+  "$comment": "Generation manifest for PetrelGroupsInternal: the 65 host-specific org.atgrp.internal.* query/procedure endpoints from bluesky-social/group-host (v0.16.0), stacked on top of PetrelGroups (which owns the 32 public spec lexicons plus shared org.atgrp.internal.defs). Rust gates these inside rust/petrel-groups behind #[cfg(feature = \"internal\")] via petrel-groups.json.",
+  "package": {
+    "kind": "overlay",
+    "name": "PetrelGroupsInternal"
+  },
+  "lexicons": {
+    "emit": ["generator/lexicons-groups/org/atgrp/internal"],
+    "exclude_emit_ids": ["org.atgrp.internal.defs"],
+    "reference": ["petrel:core", "generator/lexicons-groups"]
+  },
+  "swift": {
+    "output": "Sources/PetrelGroupsInternal/Generated",
+    "extra_imports": ["PetrelGroups"],
+    "inlinable_new_codable": "none",
+    "concrete_new_codable_decode": true
+  },
+  "kotlin": {
+    "output": "kotlin/groups-internal/src/main/kotlin/blue/catbird/petrel/generated"
+  }
+}

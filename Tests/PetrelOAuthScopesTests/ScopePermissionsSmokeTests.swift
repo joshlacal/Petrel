@@ -15,8 +15,16 @@ struct ScopePermissionsSmokeTests {
 
     @Test("an unknown resource grants nothing and is recorded as rejected")
     func unknownResource() {
+        let permissions = ScopePermissions(scope: "atproto unknown:com.example.thing")
+        #expect(permissions.rejected.keys.contains("unknown:com.example.thing"))
+        #expect(!permissions.allowsRepo(.init(collection: "com.example.thing", action: .create)))
+    }
+
+    @Test("space resource is recognized and does not grant repo permissions")
+    func spaceResource() {
         let permissions = ScopePermissions(scope: "atproto space:com.example.thing")
-        #expect(permissions.rejected.keys.contains("space:com.example.thing"))
+        #expect(permissions.rejected.isEmpty)
+        #expect(permissions.spacePermissions.count == 1)
         #expect(!permissions.allowsRepo(.init(collection: "com.example.thing", action: .create)))
     }
 }

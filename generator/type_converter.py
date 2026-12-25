@@ -2,8 +2,31 @@ from typing import Any, Dict, List, Optional
 from utils import convert_to_camel_case, convert_ref as convert_swift_ref
 
 class TypeConverter:
+    # Built-in Petrel primitive/wrapper types that a nested def in the same lexicon
+    # (for example `org.atgrp.internal.defs#spaceRef` -> `struct SpaceRef`) could
+    # shadow unless module-qualified as `Petrel.<Type>`.
+    _PETREL_PRIMITIVE_TYPES = frozenset({
+        'ATProtocolDate', 'URI', 'ATProtocolURI', 'SpaceRef', 'ATIdentifier',
+        'CIDString', 'CID', 'DID', 'Handle', 'NSID', 'TID', 'RecordKey',
+        'LanguageCodeContainer', 'ATProtoLink', 'Bytes', 'Blob',
+        'ATProtocolUnknown', 'ATProtoData',
+    })
+
     def __init__(self, swift_code_generator):
         self.swift_code_generator = swift_code_generator
+        defs = getattr(swift_code_generator, 'defs', None) or {}
+        self._nested_def_names = frozenset(
+            convert_to_camel_case(def_name)
+            for def_name, def_schema in defs.items()
+            if def_name != 'main' and isinstance(def_schema, dict)
+        )
+
+    def _qualify_primitive(self, swift_type: str) -> str:
+        """Module-qualify a built-in Petrel type when a nested def in the same
+        lexicon declares the same Swift identifier."""
+        if swift_type in self._PETREL_PRIMITIVE_TYPES and swift_type in self._nested_def_names:
+            return f"Petrel.{swift_type}"
+        return swift_type
 
     # Definition types with a generated struct, enum or container of their own; a ref
     # to a `main` of any other type resolves to the container's `Main` alias.
@@ -43,11 +66,11 @@ class TypeConverter:
             if target_type == 'string' and 'enum' in target:
                 return f"{container}Defs{convert_to_camel_case(fragment)}"
             if target_type == 'blob':
-                return 'Blob'
+                return self._qualify_primitive('Blob')
             if target_type == 'bytes':
-                return 'Bytes'
+                return self._qualify_primitive('Bytes')
             if target_type == 'cid-link':
-                return 'ATProtoLink'
+                return self._qualify_primitive('ATProtoLink')
             if fragment == 'main' and target_type not in self._NAMED_MAIN_TYPES:
                 # A scalar, array or union `main` is emitted as `Container.Main`.
                 owner = convert_to_camel_case(nsid or self.swift_code_generator.lexicon_id)
@@ -76,35 +99,35 @@ class TypeConverter:
                     swift_type, prop['enum'], identity
                 )
             elif string_format == 'datetime':
-                swift_type = "ATProtocolDate"
+                swift_type = self._qualify_primitive("ATProtocolDate")
             elif string_format == 'uri':
-                swift_type = "URI" 
+                swift_type = self._qualify_primitive("URI")
             elif string_format == 'at-uri':
-                swift_type = "ATProtocolURI"
+                swift_type = self._qualify_primitive("ATProtocolURI")
             elif string_format == 'space-ref':
                 # Not a narrower at-uri: a space ref is exactly
                 # at:space/{did}/{type}/{skey}, never a record within the space,
                 # and SpaceRef keeps the three parts typed. ATProtocolURI would
                 # also accept a record URI inside the space.
-                swift_type = "SpaceRef"
+                swift_type = self._qualify_primitive("SpaceRef")
             elif string_format == 'at-identifier':
-                swift_type = "ATIdentifier"
+                swift_type = self._qualify_primitive("ATIdentifier")
             elif string_format == 'cid':
                 # The syntax-tier string, kept verbatim. `CID` parses only the forms
                 # atproto blesses for links and would reject valid `cid` strings.
-                swift_type = "CIDString"
+                swift_type = self._qualify_primitive("CIDString")
             elif string_format == 'did':
-                swift_type = "DID"
+                swift_type = self._qualify_primitive("DID")
             elif string_format == 'handle':
-                swift_type = "Handle"
+                swift_type = self._qualify_primitive("Handle")
             elif string_format == 'nsid':
-                swift_type = "NSID"
+                swift_type = self._qualify_primitive("NSID")
             elif string_format == 'tid':
-                swift_type = "TID"
+                swift_type = self._qualify_primitive("TID")
             elif string_format == 'record-key':
-                swift_type = "RecordKey"
+                swift_type = self._qualify_primitive("RecordKey")
             elif string_format == 'language':
-                swift_type = "LanguageCodeContainer"
+                swift_type = self._qualify_primitive("LanguageCodeContainer")
             else:
                 swift_type = "String"
         elif prop_type == 'ref':
@@ -116,11 +139,11 @@ class TypeConverter:
         elif prop_type == 'cid-link':
             # `ATProtoLink` is the `{"$link": ...}` JSON / CBOR tag 42 form. `CID`
             # is the plain-string form used by `format: cid` strings.
-            swift_type = "ATProtoLink"
+            swift_type = self._qualify_primitive("ATProtoLink")
         elif prop_type == 'bytes':
-            swift_type = "Bytes"
+            swift_type = self._qualify_primitive("Bytes")
         elif prop_type == 'blob':
-            swift_type = "Blob"
+            swift_type = self._qualify_primitive("Blob")
         elif prop_type == 'object':
             if isinstance(prop.get('properties'), dict) and prop['properties']:
                 swift_type = self.swift_code_generator.generate_inline_object(
@@ -128,9 +151,9 @@ class TypeConverter:
                 )
             else:
                 # No declared properties: every key is undeclared data.
-                swift_type = "[String: ATProtoData]"
+                swift_type = f"[String: {self._qualify_primitive('ATProtoData')}]"
         elif prop_type == 'unknown':
-            swift_type = "ATProtocolUnknown"
+            swift_type = self._qualify_primitive("ATProtocolUnknown")
         elif prop_type == 'union':
             union_name = f"{convert_to_camel_case(current_struct_name)}{convert_to_camel_case(name)}Union"
             refs = prop.get('refs', [])

@@ -225,6 +225,9 @@ struct TokenResponse: Decodable {
     let scope: String
     let sub: String?
     let dpopJkt: String?
+    /// For group-hosted OAuth sessions (`group-host`), the DID of the member who
+    /// approved the grant. Absent for personal account sessions.
+    let member: String?
 
     /// The exact scopes the authorization server granted, parsed from the
     /// space-delimited `scope` value.
@@ -251,6 +254,7 @@ struct TokenResponse: Decodable {
         case scope
         case sub
         case dpopJkt = "dpop_jkt"
+        case member
     }
 
     init(
@@ -260,7 +264,8 @@ struct TokenResponse: Decodable {
         refreshToken: String?,
         scope: String,
         sub: String?,
-        dpopJkt: String?
+        dpopJkt: String?,
+        member: String? = nil
     ) {
         self.accessToken = accessToken
         self.tokenType = tokenType
@@ -269,6 +274,7 @@ struct TokenResponse: Decodable {
         self.scope = scope
         self.sub = sub
         self.dpopJkt = dpopJkt
+        self.member = member
     }
 
     init(from decoder: Decoder) throws {
@@ -280,6 +286,14 @@ struct TokenResponse: Decodable {
         scope = try container.decode(String.self, forKey: .scope)
         sub = try container.decodeIfPresent(String.self, forKey: .sub)
         dpopJkt = try container.decodeIfPresent(String.self, forKey: .dpopJkt)
+        member = try container.decodeIfPresent(String.self, forKey: .member)
+        if let member, !AtprotoSyntax.isValidDID(member) {
+            throw DecodingError.dataCorruptedError(
+                forKey: .member,
+                in: container,
+                debugDescription: "OAuth token response member claim must be a valid DID"
+            )
+        }
 
         // The atproto OAuth profile requires every grant to include the `atproto`
         // scope; a response without it is not a usable atproto session.

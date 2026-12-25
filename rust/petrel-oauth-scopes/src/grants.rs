@@ -9,7 +9,7 @@ use crate::{
     RpcPermission, ScopeParseError, ScopeSet, SpaceManageOp, SpaceOperation, SpacePermission,
     SpaceTarget,
     families::{accept_covers, is_repo_action},
-    is_mime, is_nsid, split_scopes,
+    is_did, is_mime, is_nsid, split_scopes,
 };
 
 /// The permission that would satisfy a denied scope check.
@@ -300,13 +300,175 @@ impl ScopeSet {
             "read_self" => self.allows_space(target, SpaceOperation::ReadSelf),
             "create" | "update" | "delete" => {
                 if collections.is_empty() {
-                    self.space_permissions().any(|grant| {
-                        grant.matches_target(target)
-                            && grant.parameters().contains("action", action)
-                            && (grant.parameters().contains("collection", "*")
-                                || (!grant.has_collections()
-                                    && grant.space_type() == needed.space_type()))
+                    if needed.has_manage() {
+                        // A management-only scope without `collection=` never grants or
+                        // requires record writes; its default `action` list exists only
+                        // because the grammar has no empty action list.
+                        true
+                    } else {
+                        // Fail closed on empty write `collection`: a management-only grant
+                        // (without `collection`) never satisfies record writes, and a
+                        // single-collection grant never covers an unmaterialized bare scope.
+                        self.space_permissions().any(|grant| {
+                            grant.matches_target(target)
+                                && grant.parameters().contains("action", action)
+                                && (grant.parameters().contains("collection", "*")
+                                    || (!grant.has_collections()
+                                        && !grant.has_manage()
+                                        && grant.space_type() == needed.space_type()))
+                        })
+                    }
+                } else {
+                    collections.iter().all(|collection| {
+                        let op = match action.as_str() {
+                            "create" => SpaceOperation::Create { collection },
+                            "update" => SpaceOperation::Update { collection },
+                            "delete" => SpaceOperation::Delete { collection },
+                            _ => unreachable!(),
+                        };
+                        self.allows_space(target, op)
                     })
+                }
+            }
+            _ => false,
+        })
+    }
+
+    /// Resolves `authority=self` to `subject_did` on every parsed `space:`
+    /// permission in this set, leaving all other scopes and unrecognized tokens
+    /// intact.
+    pub fn with_resolved_authority(&self, subject_did: &str) -> Result<Self, ScopeParseError> {
+        if !is_did(subject_did) {
+            return Err(ScopeParseError::InvalidParameter { key: "authority" });
+        }
+        let mut raw = BTreeSet::new();
+        let mut grants = Vec::with_capacity(self.grants.len());
+        for scope in &self.grants {
+            let resolved = match scope {
+                AtProtoScope::Space(permission) => {
+                    AtProtoScope::Space(permission.with_resolved_authority(subject_did)?)
+                }
+                other => other.clone(),
+            };
+            raw.insert(resolved.wire_scope_string()?);
+            grants.push(resolved);
+        }
+        for token in self.rejected.keys() {
+            raw.insert(token.clone());
+        }
+        Ok(Self {
+            raw,
+            grants,
+            rejected: self.rejected.clone(),
+        })
+    }
+
+    /// Expands any combined `space:` scopes carrying both `collection=` and
+    /// `manage=` into separate record and management scopes matching
+    /// `group-host`'s `separate_management` normalization.
+    pub fn with_separate_space_management(&self) -> Result<Self, ScopeParseError> {
+        let mut raw = BTreeSet::new();
+        let mut grants = Vec::with_capacity(self.grants.len());
+        for scope in &self.grants {
+            match scope {
+                AtProtoScope::Space(permission) => {
+                    for split in permission.separate_management() {
+                        let wire = split.wire_scope_string()?;
+                        if raw.insert(wire) {
+                            grants.push(AtProtoScope::Space(split));
+                        }
+                    }
+                }
+                other => {
+                    let wire = other.wire_scope_string()?;
+                    if raw.insert(wire) {
+                        grants.push(other.clone());
+                    }
+                }
+            }
+        }
+        for token in self.rejected.keys() {
+            raw.insert(token.clone());
+        }
+        Ok(Self {
+            raw,
+            grants,
+            rejected: self.rejected.clone(),
+        })
+    }
+
+    /// Whether this grant covers `needed` for `subject_did`, resolving
+    /// `authority=self` to `subject_did` on both sides and supporting
+    /// `group-host` split-scope grants (where `collection=` and `manage=` are
+    /// issued as separate scopes).
+    ///
+    /// Fails closed when `subject_did` is not a valid DID or when a required
+    /// write `space:` scope omits `collection` without a matching wildcard
+    /// (`collection=*`) grant.
+    pub fn covers_for_subject(&self, needed: &Self, subject_did: &str) -> bool {
+        let Ok(resolved_self) = self.with_resolved_authority(subject_did) else {
+            return false;
+        };
+        let Ok(resolved_needed) = needed.with_resolved_authority(subject_did) else {
+            return false;
+        };
+        resolved_needed.scopes().iter().all(|scope| match scope {
+            AtProtoScope::Space(permission) => resolved_self.covers_space_strict(permission),
+            other => resolved_self.covers_scope(other),
+        }) && resolved_needed
+            .rejected()
+            .keys()
+            .all(|token| resolved_self.raw.contains(token))
+    }
+
+    /// Whether this grant covers a single required [`SpacePermission`] for
+    /// `subject_did` (resolving `authority=self` and supporting split scopes).
+    pub fn covers_space_for_subject(&self, needed: &SpacePermission, subject_did: &str) -> bool {
+        let Ok(resolved_self) = self.with_resolved_authority(subject_did) else {
+            return false;
+        };
+        let Ok(resolved_needed) = needed.with_resolved_authority(subject_did) else {
+            return false;
+        };
+        resolved_self.covers_space_strict(&resolved_needed)
+    }
+
+    /// Strict space coverage used after `authority=self` resolution.
+    ///
+    /// Unlike bare-scope equality, empty write `collection` on `needed` fails
+    /// closed unless a matching grant explicitly carries `collection=*` (or the
+    /// exact same bare non-management scope was granted).
+    fn covers_space_strict(&self, needed: &SpacePermission) -> bool {
+        if needed.is_self_authority() {
+            return false;
+        }
+        let target = SpaceTarget::new(needed.space_type(), needed.authority(), needed.skey());
+        let manage_covered = needed.manage().iter().all(|verb| {
+            SpaceManageOp::parse(verb)
+                .is_some_and(|op| self.allows_space(target, SpaceOperation::Manage(op)))
+        });
+        if !manage_covered {
+            return false;
+        }
+        let collections = needed.collections();
+        needed.actions().iter().all(|action| match action.as_str() {
+            "read" => self.allows_space(target, SpaceOperation::Read),
+            "read_self" => self.allows_space(target, SpaceOperation::ReadSelf),
+            "create" | "update" | "delete" => {
+                if collections.is_empty() {
+                    if needed.has_manage() {
+                        true
+                    } else {
+                        // Fail closed on empty write `collection`: require an explicit
+                        // wildcard `collection=*` grant (management-only scopes excluded).
+                        self.space_permissions().any(|grant| {
+                            !grant.is_self_authority()
+                                && !grant.has_manage()
+                                && grant.matches_target(target)
+                                && grant.parameters().contains("action", action)
+                                && grant.parameters().contains("collection", "*")
+                        })
+                    }
                 } else {
                     collections.iter().all(|collection| {
                         let op = match action.as_str() {

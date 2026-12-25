@@ -229,7 +229,8 @@ class TemplateManager:
     def is_preformatted_scalar_type(swift_type: str) -> bool:
         """True iff `JSONDirectEncoder.DictionaryEncoder._encodePreformatted` has an
         `@inline(__always)` zero-closure overload for `swift_type`."""
-        return swift_type in (
+        unqualified = swift_type[len('Petrel.'):] if swift_type.startswith('Petrel.') else swift_type
+        return unqualified in (
             'String', 'Swift.String',
             'Bool', 'Swift.Bool',
             'Int', 'Swift.Int', 'Int8', 'Int16', 'Int32', 'Int64',

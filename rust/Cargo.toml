@@ -23,6 +23,7 @@ members = [
     "petrel-server",
     "petrel-plc",
     "petrel-spaces",
+    "petrel-groups",
     "petrel-firehose",
     "petrel-jetstream",
     "petrel-e2e",
@@ -49,6 +50,7 @@ petrel = { package = "petrel-atproto", path = "petrel-atproto", version = "0.1.0
 petrel-repo = { path = "petrel-repo", version = "0.1.0", default-features = false }
 petrel-lexicon = { path = "petrel-lexicon", version = "0.1.0", default-features = false }
 petrel-server = { path = "petrel-server", version = "0.1.0", default-features = false }
+petrel-groups = { path = "petrel-groups", version = "0.1.0", default-features = false }
 petrel-firehose = { path = "petrel-firehose", version = "0.1.0", default-features = false }
 
 # Serialization & text

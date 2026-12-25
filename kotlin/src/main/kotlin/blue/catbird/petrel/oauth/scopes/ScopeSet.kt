@@ -74,6 +74,28 @@ class ScopeSet private constructor(
     fun spacePermissions(): List<SpacePermission> =
         scopes.mapNotNull { (it as? AtProtoScope.Space)?.permission }
 
+    /**
+     * Resolves `authority=self` to [subjectDid] on every `space:` permission in this scope set.
+     */
+    fun withResolvedSpaceAuthority(subjectDid: String): ScopeSet {
+        if (!ScopeIdentifiers.isDid(subjectDid)) {
+            throw ScopeParseException.InvalidParameter("authority")
+        }
+        val resolved = scopes.map { scope ->
+            when (scope) {
+                is AtProtoScope.Space -> AtProtoScope.Space(scope.permission.withResolvedAuthority(subjectDid))
+                else -> scope
+            }
+        }
+        val raw = TreeSet(UTF8_BYTE_ORDER).apply {
+            for (scope in resolved) {
+                runCatching { scope.wireScopeString() }.getOrNull()?.let { add(it) }
+            }
+            addAll(rejected.keys)
+        }
+        return ScopeSet(raw, resolved, rejected)
+    }
+
     fun allowsSpace(target: SpaceTarget, operation: SpaceOperation): Boolean =
         scopes.any { it is AtProtoScope.Space && it.permission.matches(target, operation) }
 
@@ -113,44 +135,61 @@ class ScopeSet private constructor(
         }
     }
 
-    fun coversScope(scope: AtProtoScope): Boolean = when (scope) {
-        is AtProtoScope.Atproto -> includesAtproto()
-        is AtProtoScope.TransitionGeneric -> "transition:generic" in rawScopes
-        is AtProtoScope.TransitionEmail -> "transition:email" in rawScopes
-        is AtProtoScope.TransitionChatBsky -> "transition:chat.bsky" in rawScopes
-        is AtProtoScope.Unrecognized -> scope.raw in rawScopes
-        is AtProtoScope.Include -> scopes.any { it.sameGrant(scope) }
-        is AtProtoScope.Repo -> {
-            val p = scope.permission.parameters
-            p.multiple("action").all { act ->
-                p.multiple("collection").all { col -> allowsRepo(col, act) }
+    fun coversScope(scope: AtProtoScope): Boolean = coversScope(scope, subjectDid = null)
+
+    /**
+     * Whether this grant allows every operation described by [scope], optionally resolving
+     * `authority=self` on `space:` scopes against [subjectDid] (e.g. a group account DID).
+     */
+    fun coversScope(scope: AtProtoScope, subjectDid: String?): Boolean {
+        if (subjectDid != null && !ScopeIdentifiers.isDid(subjectDid)) return false
+        return when (scope) {
+            is AtProtoScope.Atproto -> includesAtproto()
+            is AtProtoScope.TransitionGeneric -> "transition:generic" in rawScopes
+            is AtProtoScope.TransitionEmail -> "transition:email" in rawScopes
+            is AtProtoScope.TransitionChatBsky -> "transition:chat.bsky" in rawScopes
+            is AtProtoScope.Unrecognized -> scope.raw in rawScopes
+            is AtProtoScope.Include -> scopes.any { it.sameGrant(scope) }
+            is AtProtoScope.Repo -> {
+                val p = scope.permission.parameters
+                p.multiple("action").all { act ->
+                    p.multiple("collection").all { col -> allowsRepo(col, act) }
+                }
             }
-        }
-        is AtProtoScope.Rpc -> {
-            val p = scope.permission.parameters
-            val aud = p.single("aud") ?: ""
-            p.multiple("lxm").all { lxm -> coversRpc(lxm, aud) }
-        }
-        is AtProtoScope.Blob -> {
-            scope.permission.parameters.multiple("accept").all { need ->
-                ("transition:generic" in rawScopes) ||
-                    scopes.any { s ->
-                        s is AtProtoScope.Blob &&
-                            s.permission.parameters.multiple("accept").any { ScopeMediaTypes.acceptCovers(it, need) }
-                    }
+            is AtProtoScope.Rpc -> {
+                val p = scope.permission.parameters
+                val aud = p.single("aud") ?: ""
+                p.multiple("lxm").all { lxm -> coversRpc(lxm, aud) }
             }
+            is AtProtoScope.Blob -> {
+                scope.permission.parameters.multiple("accept").all { need ->
+                    ("transition:generic" in rawScopes) ||
+                        scopes.any { s ->
+                            s is AtProtoScope.Blob &&
+                                s.permission.parameters.multiple("accept").any { ScopeMediaTypes.acceptCovers(it, need) }
+                        }
+                }
+            }
+            is AtProtoScope.Account -> {
+                val p = scope.permission.parameters
+                val attr = p.single("attr") ?: ""
+                p.multiple("action").all { act -> allowsAccount(attr, act) }
+            }
+            is AtProtoScope.Identity -> allowsIdentity(scope.permission.parameters.single("attr") ?: "")
+            is AtProtoScope.Space -> coversSpace(scope.permission, subjectDid)
         }
-        is AtProtoScope.Account -> {
-            val p = scope.permission.parameters
-            val attr = p.single("attr") ?: ""
-            p.multiple("action").all { act -> allowsAccount(attr, act) }
-        }
-        is AtProtoScope.Identity -> allowsIdentity(scope.permission.parameters.single("attr") ?: "")
-        is AtProtoScope.Space -> coversSpace(scope.permission)
     }
 
-    fun covers(needed: ScopeSet): Boolean =
-        needed.scopes.all(::coversScope) && needed.rejected.keys.all { it in rawScopes }
+    fun covers(needed: ScopeSet): Boolean = covers(needed, subjectDid = null)
+
+    /**
+     * Whether this grant covers every scope in [needed], optionally resolving `authority=self`
+     * on `space:` scopes to [subjectDid] (supporting `group-host` split-scope tokens).
+     */
+    fun covers(needed: ScopeSet, subjectDid: String?): Boolean {
+        if (subjectDid != null && !ScopeIdentifiers.isDid(subjectDid)) return false
+        return needed.scopes.all { coversScope(it, subjectDid) } && needed.rejected.keys.all { it in rawScopes }
+    }
 
     private fun coversRpc(lxm: String, aud: String): Boolean {
         val transition = if (lxm == "*") {
@@ -161,26 +200,39 @@ class ScopeSet private constructor(
         return transition || scopes.any { it is AtProtoScope.Rpc && it.permission.matches(lxm, aud) }
     }
 
-    private fun coversSpace(needed: SpacePermission): Boolean {
-        val target = SpaceTarget(needed.spaceType, needed.authority, needed.skey)
-        val manageOk = needed.manage.all { verb ->
+    private fun coversSpace(needed: SpacePermission, subjectDid: String?): Boolean {
+        val effectiveNeeded = if (subjectDid != null) needed.withResolvedAuthority(subjectDid) else needed
+        val resolvedGrants = if (subjectDid != null) {
+            spacePermissions().map { it.withResolvedAuthority(subjectDid) }
+        } else {
+            spacePermissions()
+        }
+        val target = SpaceTarget(effectiveNeeded.spaceType, effectiveNeeded.authority, effectiveNeeded.skey)
+        val manageOk = effectiveNeeded.manage.all { verb ->
             val op = SpaceManageOp.parse(verb) ?: return@all false
-            allowsSpace(target, SpaceOperation.Manage(op))
+            resolvedGrants.any { it.matches(target, SpaceOperation.Manage(op)) }
         }
         if (!manageOk) return false
 
-        val cols = needed.collections
-        return needed.actions.all { action ->
+        val cols = effectiveNeeded.collections
+        return effectiveNeeded.actions.all { action ->
             when (action) {
-                "read" -> allowsSpace(target, SpaceOperation.Read)
-                "read_self" -> allowsSpace(target, SpaceOperation.ReadSelf)
+                "read" -> resolvedGrants.any { it.matches(target, SpaceOperation.Read) }
+                "read_self" -> resolvedGrants.any { it.matches(target, SpaceOperation.ReadSelf) }
                 "create", "update", "delete" -> {
                     if (cols.isEmpty()) {
-                        spacePermissions().any { grant ->
-                            grant.matchesTarget(target) &&
-                                grant.parameters.contains("action", action) &&
-                                (grant.parameters.contains("collection", "*") ||
-                                    (!grant.hasCollections && grant.spaceType == needed.spaceType))
+                        if (effectiveNeeded.hasManage && !effectiveNeeded.parameters.wasStated("action")) {
+                            // Manage-only scope with empty collections and default actions grants no record writes.
+                            true
+                        } else {
+                            // Fail closed for manage-only grants lacking collections.
+                            resolvedGrants.any { grant ->
+                                (!grant.hasManage || grant.hasCollections) &&
+                                    grant.matchesTarget(target) &&
+                                    grant.parameters.contains("action", action) &&
+                                    (grant.parameters.contains("collection", "*") ||
+                                        (!grant.hasCollections && grant.spaceType == effectiveNeeded.spaceType))
+                            }
                         }
                     } else {
                         cols.all { col ->
@@ -189,7 +241,7 @@ class ScopeSet private constructor(
                                 "update" -> SpaceOperation.Update(col)
                                 else -> SpaceOperation.Delete(col)
                             }
-                            allowsSpace(target, op)
+                            resolvedGrants.any { it.matches(target, op) }
                         }
                     }
                 }

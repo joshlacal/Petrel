@@ -959,6 +959,8 @@ class SwiftCodeGenerator(BaseCodeGenerator):
         if leaf.get('type') == 'string' and 'enum' in leaf:
             return  # a generated closed string enum, sent as its raw value
         leaf_type = prop['type'].strip('[]?')
+        if leaf_type.startswith('Petrel.'):
+            leaf_type = leaf_type[len('Petrel.'):]
         if leaf_type not in QUERY_ENCODABLE_SWIFT_TYPES:
             raise ValueError(
                 f"{self.lexicon_id} query parameter '{prop['name']}' is a {prop['type']}, "

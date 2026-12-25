@@ -1,0 +1,30 @@
+{
+  "lexicon": 1,
+  "id": "org.atgrp.internal.takeDownGroup",
+  "defs": {
+    "main": {
+      "type": "procedure",
+      "description": "Take a group down: nothing reads its repo or its spaces or writes as it, as while it is switched off, until an operator restores it (restoreGroup). Its stewards can't switch it back on, but may still move it to another host or delete it. Nothing it holds is deleted. One down already stays so. Only the accounts the host names as its operators (HOST_ADMINS) may ask, by service auth.",
+      "input": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["group"],
+          "properties": {
+            "group": {
+              "type": "string",
+              "format": "did"
+            }
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "lexicon": 1,
+  "id": "org.atgrp.internal.addFounder",
+  "defs": {
+    "main": {
+      "type": "procedure",
+      "description": "Make someone a founder, one of the people this host starts groups for, with no code. Only the accounts the host names as its operators (HOST_ADMINS) may ask, by service auth.",
+      "input": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "did"
+          ],
+          "properties": {
+            "did": {
+              "type": "string",
+              "format": "did"
+            }
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    }
+  }
+}

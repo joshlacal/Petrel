@@ -119,6 +119,11 @@ impl AuthProvider for SessionAuth {
         ctx: &'a AuthCtx,
     ) -> BoxFuture<'a, Result<UnauthorizedAction, AuthError>> {
         Box::pin(async move {
+            if let Some(status_err) =
+                crate::auth::AccountStatusError::from_xrpc_body(response.body())
+            {
+                return Err(AuthError::AccountStatus(status_err));
+            }
             let code = oauth_error_code(response.body());
             if !is_refreshable_token_rejection(response, code)
                 || ctx.did.as_ref() != Some(&self.did)

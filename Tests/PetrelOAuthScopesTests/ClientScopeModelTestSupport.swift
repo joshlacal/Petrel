@@ -54,6 +54,7 @@ enum ClientScopeModelTestSupport {
         case .include: "include"
         case .repo: "repo"
         case .rpc: "rpc"
+        case .space: "space"
         }
     }
 

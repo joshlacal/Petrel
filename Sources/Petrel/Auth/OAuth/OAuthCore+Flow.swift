@@ -348,7 +348,8 @@ extension OAuthCore {
             expiresIn: tokenResponse.effectiveExpiresIn,
             tokenType: .dpop,
             did: did,
-            grantedScopes: tokenResponse.grantedScopes
+            grantedScopes: tokenResponse.grantedScopes,
+            member: tokenResponse.member
         )
         let account = Account(
             did: did,
@@ -542,7 +543,8 @@ extension OAuthCore {
                 tokenType: session.tokenType,
                 did: did,
                 // Refresh responses restate the grant; the server may have reduced it.
-                grantedScopes: tokenResponse.grantedScopes
+                grantedScopes: tokenResponse.grantedScopes,
+                member: tokenResponse.member ?? session.member
             )
             // Persistence failures are handled inside (retry, pending key,
             // in-memory copy) and must not fail the refresh.

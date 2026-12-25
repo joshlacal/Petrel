@@ -701,3 +701,204 @@ fn include_permission_set_expands_space_permissions() {
         assert_eq!(observed, reasons, "{name}");
     }
 }
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn group_host_split_scope_coverage_and_empty_write_collection_fail_closed() {
+    let group_did = "did:plc:group1234567890abcdefg";
+
+    // Combined scope requesting both record collections and space management
+    // (mirrors Tidder's authority scope and org.atgrp.authManageAdmin entries).
+    let combined = SpacePermission::parse(
+        "space:online.tidder.communitySpace?authority=self&collection=online.tidder.community&collection=online.tidder.post&manage=create&manage=update",
+    )
+    .unwrap();
+    assert!(combined.has_collections());
+    assert!(combined.has_manage());
+
+    // `split_management` / `separate_management` splits into 2 concrete scopes:
+    // record writes (no `manage`) and management (`action=read` + `manage`, no `collection`).
+    let [records, manages] = combined.split_management().unwrap();
+    assert!(records.has_collections());
+    assert!(!records.has_manage());
+    assert!(!manages.has_collections());
+    assert!(manages.has_manage());
+    assert_eq!(manages.actions(), ["read"]);
+    assert_eq!(manages.manage(), ["create", "update"]);
+
+    // Non-combined scopes return `None` from `split_management` and a 1-element vec.
+    assert!(records.split_management().is_none());
+    assert!(manages.split_management().is_none());
+    assert_eq!(records.separate_management().len(), 1);
+
+    // When `action` lacks `read`, management split narrows to `read_self` (never escalating).
+    let write_and_manage = SpacePermission::parse(
+        "space:com.example.board?collection=com.example.post&action=create&manage=update",
+    )
+    .unwrap();
+    let [w_rec, w_mgmt] = write_and_manage.split_management().unwrap();
+    assert_eq!(w_rec.actions(), ["create"]);
+    assert_eq!(w_mgmt.actions(), ["read_self"]);
+    assert_eq!(w_mgmt.manage(), ["update"]);
+
+    // Simulate `group-host` `separate_management` + `concrete()` output (authority=self -> group DID).
+    let requested = ScopeSet::parse_strict(
+        "atproto \
+         repo:online.tidder.community \
+         space:online.tidder.communitySpace?authority=self&collection=online.tidder.community&collection=online.tidder.post&manage=create&manage=update",
+    )
+    .unwrap();
+    let split_granted = ScopeSet::parse_strict(&format!(
+        "atproto \
+         repo:online.tidder.community \
+         space:online.tidder.communitySpace?authority={group_did}&collection=online.tidder.community&collection=online.tidder.post \
+         space:online.tidder.communitySpace?authority={group_did}&action=read&manage=create&manage=update"
+    ))
+    .unwrap();
+
+    // Direct `covers` without resolving `authority=self` does NOT match concrete group DID.
+    assert!(!split_granted.covers(&requested));
+    // `covers_for_subject` resolves `authority=self` -> `group_did` and matches split scopes!
+    assert!(split_granted.covers_for_subject(&requested, group_did));
+    assert!(split_granted.covers_space_for_subject(&combined, group_did));
+
+    // Helper `with_separate_space_management` + `with_resolved_authority` produces equivalent coverage.
+    let normalized = requested
+        .with_separate_space_management()
+        .unwrap()
+        .with_resolved_authority(group_did)
+        .unwrap();
+    assert!(normalized.covers_for_subject(&requested, group_did));
+    assert!(split_granted.covers_for_subject(&normalized, group_did));
+
+    // Missing `manage=update` fails coverage.
+    let missing_manage = ScopeSet::parse_strict(&format!(
+        "atproto \
+         repo:online.tidder.community \
+         space:online.tidder.communitySpace?authority={group_did}&collection=online.tidder.community&collection=online.tidder.post \
+         space:online.tidder.communitySpace?authority={group_did}&action=read&manage=create"
+    ))
+    .unwrap();
+    assert!(!missing_manage.covers_for_subject(&requested, group_did));
+
+    // Wrong authority DID or invalid subject DID fails closed.
+    assert!(!split_granted.covers_for_subject(&requested, "did:plc:othergroup1234567890"));
+    assert!(!split_granted.covers_for_subject(&requested, "not-a-did"));
+
+    // Fail closed on empty write `collection`: a required write scope without `collection=`
+    // MUST NOT be satisfied by a single-collection grant or a management-only grant
+    // (even when `manage=` omitted `action=` so default actions included `create`).
+    let needed_empty_write =
+        ScopeSet::parse_strict("space:online.tidder.communitySpace?authority=self&action=create")
+            .unwrap();
+    let single_coll_grant = ScopeSet::parse_strict(&format!(
+        "space:online.tidder.communitySpace?authority={group_did}&collection=online.tidder.post&action=create"
+    ))
+    .unwrap();
+    let manage_only_default_actions = ScopeSet::parse_strict(&format!(
+        "space:online.tidder.communitySpace?authority={group_did}&manage=update"
+    ))
+    .unwrap();
+    let bare_grant = ScopeSet::parse_strict(&format!(
+        "space:online.tidder.communitySpace?authority={group_did}"
+    ))
+    .unwrap();
+    let wildcard_coll_grant = ScopeSet::parse_strict(&format!(
+        "space:online.tidder.communitySpace?authority={group_did}&collection=*&action=create"
+    ))
+    .unwrap();
+
+    assert!(!single_coll_grant.covers_for_subject(&needed_empty_write, group_did));
+    assert!(!manage_only_default_actions.covers_for_subject(&needed_empty_write, group_did));
+    assert!(!manage_only_default_actions.covers(&needed_empty_write));
+    assert!(!bare_grant.covers_for_subject(&needed_empty_write, group_did));
+    assert!(wildcard_coll_grant.covers_for_subject(&needed_empty_write, group_did));
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), test)]
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+fn org_atgrp_permission_sets_expand_and_match_concrete_group_host_grants() {
+    let group_did = "did:plc:atgrptestgroup12345678";
+    let include = IncludeScope::parse("include:org.atgrp.authManageAdmin").unwrap();
+    let admin_set: LexiconPermissionSet = serde_json::from_str(
+        r#"{
+            "type": "permission-set",
+            "title": "Group administration",
+            "permissions": [
+                {
+                    "type": "permission",
+                    "resource": "space",
+                    "spaceType": "org.atgrp.meta",
+                    "authority": "self",
+                    "skey": "self",
+                    "collection": ["org.atgrp.about", "org.atgrp.config", "com.atproto.label.record"],
+                    "action": ["read", "create", "update", "delete"],
+                    "manage": ["update"]
+                },
+                {
+                    "type": "permission",
+                    "resource": "space",
+                    "spaceType": "org.atgrp.members",
+                    "authority": "self",
+                    "skey": "self",
+                    "collection": ["org.atgrp.rule", "org.atgrp.labeler", "org.atgrp.role", "org.atgrp.membership", "com.atproto.label.record"],
+                    "action": ["read", "create", "update", "delete"],
+                    "manage": ["update"]
+                },
+                {
+                    "type": "permission",
+                    "resource": "space",
+                    "spaceType": "org.atgrp.inbox",
+                    "authority": "*",
+                    "skey": "self",
+                    "collection": ["org.atgrp.invite"],
+                    "action": ["read_self", "create", "update", "delete"]
+                },
+                {
+                    "type": "permission",
+                    "resource": "rpc",
+                    "aud": "*",
+                    "lxm": [
+                        "org.atgrp.listJoinRequests",
+                        "org.atgrp.denyJoinRequest",
+                        "org.atgrp.internal.listInvites",
+                        "org.atgrp.mod.querySubjects",
+                        "org.atgrp.mod.querySubjectHistory",
+                        "org.atgrp.internal.getModSubjectBlob",
+                        "org.atgrp.mod.updateSubject"
+                    ]
+                }
+            ]
+        }"#,
+    )
+    .unwrap();
+
+    let expansion = include.expansion(&admin_set);
+    assert!(
+        expansion.rejections.is_empty(),
+        "unexpected rejections: {:?}",
+        expansion.rejections
+    );
+    let expanded_strings = include.expand_to_scope_strings(&admin_set).unwrap();
+    let expanded_set = ScopeSet::parse_strict(&expanded_strings.join(" ")).unwrap();
+
+    // Concrete split scopes returned by `group-host` when granting `include:org.atgrp.authManageAdmin`.
+    let group_host_concrete = ScopeSet::parse_strict(&format!(
+        "atproto \
+         space:org.atgrp.meta?authority={group_did}&skey=self&collection=org.atgrp.about&collection=org.atgrp.config&collection=com.atproto.label.record \
+         space:org.atgrp.meta?authority={group_did}&skey=self&action=read&manage=update \
+         space:org.atgrp.members?authority={group_did}&skey=self&collection=org.atgrp.rule&collection=org.atgrp.labeler&collection=org.atgrp.role&collection=org.atgrp.membership&collection=com.atproto.label.record \
+         space:org.atgrp.members?authority={group_did}&skey=self&action=read&manage=update \
+         space:org.atgrp.inbox?authority=*&skey=self&collection=org.atgrp.invite&action=read_self&action=create&action=update&action=delete \
+         rpc:org.atgrp.listJoinRequests?aud=* \
+         rpc:org.atgrp.denyJoinRequest?aud=* \
+         rpc:org.atgrp.internal.listInvites?aud=* \
+         rpc:org.atgrp.mod.querySubjects?aud=* \
+         rpc:org.atgrp.mod.querySubjectHistory?aud=* \
+         rpc:org.atgrp.internal.getModSubjectBlob?aud=* \
+         rpc:org.atgrp.mod.updateSubject?aud=*"
+    ))
+    .unwrap();
+
+    assert!(group_host_concrete.covers_for_subject(&expanded_set, group_did));
+}

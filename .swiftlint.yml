@@ -8,6 +8,8 @@ excluded:
   - Sources/Petrel/Generated
   - Sources/PetrelLexicon/Generated
   - Sources/PetrelOzone/Generated
+  - Sources/PetrelGroups/Generated
+  - Sources/PetrelGroupsInternal/Generated
   - Tests/LexiconFixture/Generated
   - .build
   - Server/.build

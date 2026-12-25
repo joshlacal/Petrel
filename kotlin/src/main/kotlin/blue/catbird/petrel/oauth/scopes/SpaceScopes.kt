@@ -96,7 +96,22 @@ data class SpacePermission internal constructor(val parameters: ScopeParameterVa
     val actions: List<String> get() = parameters.multiple("action")
     val manage: List<String> get() = parameters.multiple("manage")
     val hasCollections: Boolean get() = collections.isNotEmpty()
+    val hasManage: Boolean get() = manage.isNotEmpty()
     val isSelfAuthority: Boolean get() = authority == "self"
+
+    /**
+     * Splits a combined `space:` scope that names both `collection` and `manage` into separate
+     * record-access and space-management permissions, matching `group-host`'s `separate_management`.
+     * Scopes that name only one (or neither) are returned unchanged as a single-element list.
+     */
+    fun separateManagement(): List<SpacePermission> {
+        if (!hasManage || !hasCollections) return listOf(this)
+        val recordsParams = parameters.copyOf()
+        recordsParams.set("manage", emptyList(), stated = false)
+        val manageParams = parameters.copyOf()
+        manageParams.set("collection", emptyList(), stated = false)
+        return listOf(SpacePermission(recordsParams), SpacePermission(manageParams))
+    }
 
     fun withDefaultCollections(defaultCollections: List<String>): SpacePermission {
         if (!defaultCollections.all(::isSpaceCollectionParam)) {
