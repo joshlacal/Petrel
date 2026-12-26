@@ -2268,22 +2268,20 @@ public actor KeychainStorage {
     func validateAndRepairAuthenticationState(authMode: AuthMode? = nil) async -> AuthStateValidationResult {
         var result = AuthStateValidationResult()
 
-        if case .none = authMode {
-            return result
-        }
-
         let checksStandardSession: Bool
         let checksGatewaySession: Bool
-        switch authMode {
-        case .gateway:
-            checksStandardSession = false
-            checksGatewaySession = true
-        case .legacy, .publicOAuth, .cab:
-            checksStandardSession = true
-            checksGatewaySession = false
-        case .none:
-            return result
-        case nil:
+        if let authMode {
+            switch authMode {
+            case .gateway:
+                checksStandardSession = false
+                checksGatewaySession = true
+            case .legacy, .publicOAuth, .cab:
+                checksStandardSession = true
+                checksGatewaySession = false
+            case .none:
+                return result
+            }
+        } else {
             checksStandardSession = true
             checksGatewaySession = true
         }

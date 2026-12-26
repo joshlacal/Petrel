@@ -209,30 +209,28 @@ actor AccountManager: AccountManaging {
             "AccountManager - Performing startup recovery for DID: \(LogManager.logDID(did))"
         )
 
-        if case .none = authMode {
-            LogManager.logDebug("AccountManager - Unauthenticated mode, skipping startup recovery")
-            return
-        }
-
         let checkSession: Bool
         let checkGatewaySession: Bool
         let checkDPoPKey: Bool
-        switch authMode {
-        case .gateway:
-            checkSession = false
-            checkGatewaySession = true
-            checkDPoPKey = false
-        case .legacy:
-            checkSession = true
-            checkGatewaySession = false
-            checkDPoPKey = false
-        case .publicOAuth, .cab:
-            checkSession = true
-            checkGatewaySession = false
-            checkDPoPKey = true
-        case .none:
-            return
-        case nil:
+        if let authMode {
+            switch authMode {
+            case .gateway:
+                checkSession = false
+                checkGatewaySession = true
+                checkDPoPKey = false
+            case .legacy:
+                checkSession = true
+                checkGatewaySession = false
+                checkDPoPKey = false
+            case .publicOAuth, .cab:
+                checkSession = true
+                checkGatewaySession = false
+                checkDPoPKey = true
+            case .none:
+                LogManager.logDebug("AccountManager - Unauthenticated mode, skipping startup recovery")
+                return
+            }
+        } else {
             checkSession = true
             checkGatewaySession = true
             checkDPoPKey = true

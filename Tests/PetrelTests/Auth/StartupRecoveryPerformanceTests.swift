@@ -1,7 +1,7 @@
-import Dispatch
 import Foundation
 @testable import Petrel
 #if os(iOS) || os(macOS)
+    import Dispatch
     import Security
 #endif
 import Testing
