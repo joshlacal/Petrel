@@ -29,6 +29,8 @@ source. Maven Central and crates.io releases follow their own schedules.
   `app.bsky.unspecced` recommendation endpoints. Review generated initializer calls
   when moving off 3.4.x.
 - Generated Swift coding uses less code, which makes apps that link Petrel smaller.
+  Types used only over HTTP now get `toCBORValue()` from a shared default. Calls to it
+  don't change.
 - `swift-serialization-simd` 0.3.1 is now required.
 - Local Kotlin builds now default to `3.5.0`. Maven Central publication is separate.
 - The Swift generator no longer names application lexicons in its built-in hot JSON
