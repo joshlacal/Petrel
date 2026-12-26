@@ -1,5 +1,5 @@
 {
-  "originHash" : "82852f836c4e2ad99da6b21b50a8c9c67953a5817de367adb5cee546dd0b62c0",
+  "originHash" : "53f820b5ed108ad34c5c0e110e97f10e40da7be059236d86df7d7679f7ccf92a",
   "pins" : [
     {
       "identity" : "swift-asn1",
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-collections",
       "state" : {
-        "revision" : "1fafba0208bc3daf47ecd707fc41d2f40c4337e7",
-        "version" : "1.7.7"
+        "revision" : "c423e344e9d88520855da70b8e51c38624895e8b",
+        "version" : "1.7.8"
       }
     },
     {
@@ -60,8 +60,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/joshlacal/swift-serialization-simd.git",
       "state" : {
-        "revision" : "d56b7964f8e30043886419aa1058eb522d94a6ff",
-        "version" : "0.3.0"
+        "revision" : "5cd5dbddda31bcffd69043a378b2cb5ea563c9b7",
+        "version" : "0.3.1"
       }
     },
     {

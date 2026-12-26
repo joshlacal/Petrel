@@ -36,12 +36,25 @@ public enum RegistryEmitter {
     public static func render(
         registry: [(typeKey: String, swiftType: String)],
         inlinable: Bool,
-        concrete: Bool
+        concrete: Bool,
+        cborReachableDefs: Set<String>? = nil
     ) -> String {
         let all = registry.enumerated().map { Case(idCase: "t\($0.offset)", typeName: $0.element.typeKey, swiftType: $0.element.swiftType) }
         let groups = PackedDispatch.grouped(all.map { (dispatchPrefix($0.typeName), $0) })
             .enumerated()
             .map { Group(index: $0.offset, prefix: $0.element.0, cases: $0.element.1) }
+        let activeCborGroups: [Group]
+        let cborFiltered: Bool
+        if let cborReachableDefs {
+            let cborAll = all.filter { cborReachableDefs.contains($0.typeName) }
+            activeCborGroups = PackedDispatch.grouped(cborAll.map { (dispatchPrefix($0.typeName), $0) })
+                .enumerated()
+                .map { Group(index: $0.offset, prefix: $0.element.0, cases: $0.element.1) }
+            cborFiltered = cborAll.count < all.count
+        } else {
+            activeCborGroups = groups
+            cborFiltered = false
+        }
         let byType = Dictionary(all.map { ($0.typeName, $0) }, uniquingKeysWith: { _, last in last })
         let hot = hotCoreUnknownTypes.compactMap { byType[$0] }
 
@@ -69,6 +82,7 @@ public enum RegistryEmitter {
         for item in all { line("        case \(item.idCase)") }
         line("    }")
         line("")
+        line("    @_optimize(size)")
         line("    static func coreTypeMetadata(for type: String) -> CoreMetadata? {")
         line("        switch coreDispatchPrefix(type) {")
         for group in groups {
@@ -80,6 +94,7 @@ public enum RegistryEmitter {
         line("        }")
         line("    }")
         for group in groups {
+            line("    @_optimize(size)")
             line("    private static func coreTypeMetadata_group\(group.index)(_ type: String) -> CoreMetadata? {")
             line("        switch type {")
             for item in group.cases {
@@ -96,6 +111,7 @@ public enum RegistryEmitter {
             line("    }")
         }
         line("")
+        line("    @_optimize(size)")
         line("    static func decodeCoreTyped(_ type: String, from decoder: Decoder) -> _ATProtocolUnknownBox? {")
         line("        switch coreDispatchPrefix(type) {")
         for group in groups {
@@ -107,6 +123,7 @@ public enum RegistryEmitter {
         line("        }")
         line("    }")
         for group in groups {
+            line("    @_optimize(size)")
             line("    private static func decodeCoreTyped_group\(group.index)(_ type: String, from decoder: Decoder) -> _ATProtocolUnknownBox? {")
             line("        switch type {")
             for item in group.cases {
@@ -141,6 +158,7 @@ public enum RegistryEmitter {
         line("    }")
         line("")
         line(available)
+        line("    @_optimize(size)")
         line("\(internalPrefix) static func _matchCoreTypeIDSlow(_ span: UTF8Span) -> CoreTypeID? {")
         line("        guard let range = coreDispatchPrefixRange(span.span) else {")
         line("            return nil")
@@ -158,6 +176,7 @@ public enum RegistryEmitter {
         line("    }")
         for group in groups {
             line(available)
+            line("    @_optimize(size)")
             line("    private static func matchCoreTypeID_group\(group.index)(_ span: UTF8Span) -> CoreTypeID? {")
             line("        switch DecodingFieldUTF8SpanRawByteEquivalanceComparator(span) {")
             for item in group.cases {
@@ -188,6 +207,7 @@ public enum RegistryEmitter {
         line("    }")
         line("")
         line(available)
+        line("    @_optimize(size)")
         line("\(internalPrefix) static func _isPureEligibleCoreTypeSlow(_ id: CoreTypeID) -> Bool {")
         line("        switch id {")
         for item in all {
@@ -210,8 +230,8 @@ public enum RegistryEmitter {
             line("        return try \(slow)(id, from: &decoder)")
         }
 
-        func slowSwitch(_ name: String, generic: String, perGroup: String) {
-            line("")
+        func slowSwitch(_ name: String, generic: String, perGroup: String, switchGroups: [Group], filtered: Bool, guardEmptyGroups: Bool, leadingBlankLine: Bool = true) {
+            if leadingBlankLine { line("") }
             line(available)
             line("    @inline(never)")
             line("    @_optimize(size)")
@@ -219,22 +239,31 @@ public enum RegistryEmitter {
             line("        _ id: CoreTypeID,")
             line("        from decoder: inout D")
             line("    ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {")
-            line("        switch id {")
-            for group in groups where !group.cases.isEmpty {
-                line("        case " + group.cases.map { ".\($0.idCase)" }.joined(separator: ", ") + ":")
-                line("            return try \(perGroup)\(group.index)(id, from: &decoder)")
+            if guardEmptyGroups && switchGroups.isEmpty {
+                line("        return nil")
+            } else {
+                line("        switch id {")
+                for group in switchGroups where !group.cases.isEmpty {
+                    line("        case " + group.cases.map { ".\($0.idCase)" }.joined(separator: ", ") + ":")
+                    line("            return try \(perGroup)\(group.index)(id, from: &decoder)")
+                }
+                if filtered {
+                    line("        default:")
+                    line("            return nil")
+                }
+                if all.isEmpty {
+                    line("        case ._empty:")
+                    line("            return nil")
+                }
+                line("        }")
             }
-            if all.isEmpty {
-                line("        case ._empty:")
-                line("            return nil")
-            }
-            line("        }")
             line("    }")
         }
 
-        func typeEntry(_ name: String, generic: String) {
+        func typeEntry(_ name: String, generic: String, optimizeSize: Bool = false) {
             line("")
             line(available)
+            if optimizeSize { line("    @_optimize(size)") }
             line("    static func \(name)<D: \(generic) & ~Escapable>(")
             line("        _ type: String,")
             line("        from decoder: inout D")
@@ -246,8 +275,8 @@ public enum RegistryEmitter {
             line("    }")
         }
 
-        func groupFunctions(_ prefix: String, generic: String, decode: String) {
-            for group in groups {
+        func groupFunctions(_ prefix: String, generic: String, decode: String, targetGroups: [Group]) {
+            for group in targetGroups {
                 line(available)
                 line("    @_optimize(size)")
                 line("    private static func \(prefix)\(group.index)<D: \(generic) & ~Escapable>(")
@@ -286,9 +315,9 @@ public enum RegistryEmitter {
             hotFastPath("decodeCoreNC", slow: "_decodeCoreNewCodableSlow")
             line("    }")
         }
-        slowSwitch("_decodeCoreNewCodableSlow", generic: "JSONDecoderProtocol", perGroup: "decodeCoreNewCodable_group")
+        slowSwitch("_decodeCoreNewCodableSlow", generic: "JSONDecoderProtocol", perGroup: "decodeCoreNewCodable_group", switchGroups: groups, filtered: false, guardEmptyGroups: false)
         typeEntry("decodeCoreNewCodable", generic: "JSONDecoderProtocol")
-        groupFunctions("decodeCoreNewCodable_group", generic: "JSONDecoderProtocol", decode: "decodeCoreNC")
+        groupFunctions("decodeCoreNewCodable_group", generic: "JSONDecoderProtocol", decode: "decodeCoreNC", targetGroups: groups)
 
         line("")
         line(available)
@@ -308,9 +337,9 @@ public enum RegistryEmitter {
         line("    ) throws(CodingError.Decoding) -> _ATProtocolUnknownBox? {")
         hotFastPath("decodeCoreCBOR", slow: "_decodeCoreDAGCBORSlow")
         line("    }")
-        slowSwitch("_decodeCoreDAGCBORSlow", generic: "CBORDecoderProtocol", perGroup: "decodeCoreDAGCBOR_group")
-        typeEntry("decodeCoreDAGCBOR", generic: "CBORDecoderProtocol")
-        groupFunctions("decodeCoreDAGCBOR_group", generic: "CBORDecoderProtocol", decode: "decodeCoreCBOR")
+        slowSwitch("_decodeCoreDAGCBORSlow", generic: "CBORDecoderProtocol", perGroup: "decodeCoreDAGCBOR_group", switchGroups: activeCborGroups, filtered: cborFiltered, guardEmptyGroups: true, leadingBlankLine: false)
+        typeEntry("decodeCoreDAGCBOR", generic: "CBORDecoderProtocol", optimizeSize: true)
+        groupFunctions("decodeCoreDAGCBOR_group", generic: "CBORDecoderProtocol", decode: "decodeCoreCBOR", targetGroups: activeCborGroups)
         line("}")
         return out
     }

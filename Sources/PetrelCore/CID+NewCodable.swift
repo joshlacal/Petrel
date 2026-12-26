@@ -285,22 +285,22 @@ extension CID: PetrelJSONCodable {
 // MARK: - DAG-CBOR Conformances (ATProtoLink & CID)
 
 extension ATProtoLink: _PetrelFastDAGCBORCodable {
-    @inlinable
+    @_optimize(size)
     public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> ATProtoLink? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
-            return try PetrelDAGCBOR.decodeNewCodable(ATProtoLink.self, from: bytes)
+            return try PetrelDAGCBOR._fastDecodeHook(ATProtoLink.self, from: bytes)
         }
         return nil
     }
 
-    @inlinable
+    @_optimize(size)
     public func _petrelFastEncodeDAGCBOR() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelDAGCBOR._fastEncodeHook(self)
         }
         return nil
     }
@@ -417,22 +417,22 @@ extension ATProtoLink: PetrelCBORCodable {
 }
 
 extension CID: _PetrelFastDAGCBORCodable {
-    @inlinable
+    @_optimize(size)
     public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> CID? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
-            return try PetrelDAGCBOR.decodeNewCodable(CID.self, from: bytes)
+            return try PetrelDAGCBOR._fastDecodeHook(CID.self, from: bytes)
         }
         return nil
     }
 
-    @inlinable
+    @_optimize(size)
     public func _petrelFastEncodeDAGCBOR() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *),
            _PetrelSerializationBackendControl.shouldUseNewCodable
         {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelDAGCBOR._fastEncodeHook(self)
         }
         return nil
     }

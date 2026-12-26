@@ -501,8 +501,13 @@ struct ClientScopeModelIncludeTests {
         ),
         Expansion(
             name: "unknown resource",
-            permissions: #"[{"type":"permission","resource":"space","name":"com.example.calendar.shared"}]"#,
+            permissions: #"[{"type":"permission","resource":"bogus","name":"com.example.calendar.shared"}]"#,
             reasons: [.notAllowedInPermissionSet]
+        ),
+        Expansion(
+            name: "space: expands within namespace authority",
+            permissions: #"[{"type":"permission","resource":"space","spaceType":"com.example.calendar.shared","collection":["com.example.calendar.event"],"action":["read","create"]}]"#,
+            scopes: ["space:com.example.calendar.shared?collection=com.example.calendar.event&action=read&action=create"]
         ),
         Expansion(name: "empty permission set", permissions: "[]"),
     ]
@@ -530,6 +535,9 @@ struct ClientScopeModelIncludeTests {
                 #expect(rpc.lxm.allSatisfy { include.isParentAuthorityOf($0.stringValue) })
                 #expect(!rpc.lxm.contains(.any))
                 #expect(rpc.aud == .any || rpc.aud == include.aud)
+            case let .space(space):
+                #expect(include.isParentAuthorityOf(space.spaceType.stringValue))
+                #expect(space.spaceType != .any)
             }
         }
     }

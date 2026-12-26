@@ -1,0 +1,78 @@
+{
+  "lexicon": 1,
+  "id": "org.atgrp.internal.listFounders",
+  "defs": {
+    "main": {
+      "type": "query",
+      "description": "The people this host starts groups for, newest first, a page at a time, and how each was admitted. The host's operators, always founders, are listed only once admitted too. Only the accounts the host names as its operators (HOST_ADMINS) may ask, by service auth.",
+      "parameters": {
+        "type": "params",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 50,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 2048
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "founders"
+          ],
+          "properties": {
+            "founders": {
+              "type": "array",
+              "items": {
+                "type": "ref",
+                "ref": "#founder"
+              }
+            },
+            "cursor": {
+              "type": "string",
+              "description": "Present while there are more."
+            }
+          }
+        }
+      }
+    },
+    "founder": {
+      "type": "object",
+      "required": [
+        "did",
+        "admittedAt"
+      ],
+      "properties": {
+        "did": {
+          "type": "string",
+          "format": "did"
+        },
+        "handle": {
+          "type": "string",
+          "format": "handle",
+          "description": "The handle their DID document names; missing when it names none or cannot be read."
+        },
+        "admittedAt": {
+          "type": "string",
+          "format": "datetime"
+        },
+        "admittedBy": {
+          "type": "string",
+          "format": "did",
+          "description": "The operator who added them, or the app whose admission (redeemAdmission) admitted them; missing when a code admitted them."
+        },
+        "inviteCode": {
+          "type": "string",
+          "description": "The code that admitted them; missing when an operator or an app admitted them."
+        }
+      }
+    }
+  }
+}

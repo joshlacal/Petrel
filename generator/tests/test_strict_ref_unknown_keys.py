@@ -149,7 +149,7 @@ class StrictRefUnknownKeysTests(unittest.TestCase):
         self.assertIn(
             'expectedTypeIdentifier: "blue.catbird.test.record"', swift
         )
-        self.assertIn("if nestedContainer.contains(discriminatorKey)", swift)
+        self.assertIn("container.decodeStrictReference(BlueCatbirdTestRecord.self", swift)
         self.assertIn('allowedKeys: Set<String> = hashSetOf("value", "\\$type")', kotlin)
         self.assertIn(
             'expectedTypeIdentifier = "blue.catbird.test.record"', kotlin

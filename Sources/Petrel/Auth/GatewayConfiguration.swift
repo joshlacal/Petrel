@@ -56,9 +56,29 @@ public struct GatewayConfiguration: Sendable, Equatable {
     /// The exact web URL the gateway redirects to after a progressive scope upgrade.
     public let permissionCallbackURL: URL
 
+    /// Explicit pairs of retired and replacement permission strings for this gateway.
+    /// During an upgrade only, a retired grant can be left behind if the app explicitly
+    /// requested its configured replacement and the server granted it for this account.
+    /// This does not add scopes to a request or make either grant valid for the other's use.
+    public let upgradeScopeReplacements: [String: String]
+
+    func requiredScopes(prior: [String], requested: [String], for accountDID: String) -> Set<String> {
+        GatewayScopeGrantMatching.requiredForUpgrade(
+            prior: prior,
+            requested: requested,
+            replacements: upgradeScopeReplacements,
+            accountDID: accountDID
+        )
+    }
+
     /// Creates a gateway configuration.
     /// - Throws: ``ValidationError`` when a callback URL is not an exact `https` URL.
-    public init(gatewayURL: URL, callbackURL: URL, permissionCallbackURL: URL) throws {
+    public init(
+        gatewayURL: URL,
+        callbackURL: URL,
+        permissionCallbackURL: URL,
+        upgradeScopeReplacements: [String: String] = [:]
+    ) throws {
         guard Self.isValidCallback(callbackURL) else {
             throw ValidationError.invalidCallbackURL(callbackURL)
         }
@@ -68,6 +88,7 @@ public struct GatewayConfiguration: Sendable, Equatable {
         self.gatewayURL = gatewayURL
         self.callbackURL = callbackURL
         self.permissionCallbackURL = permissionCallbackURL
+        self.upgradeScopeReplacements = upgradeScopeReplacements
     }
 
     /// The hosts Petrel exempts from its private/reserved address policy for this gateway:

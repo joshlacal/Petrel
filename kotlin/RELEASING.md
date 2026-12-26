@@ -25,14 +25,30 @@ The SDK publishes as `blue.catbird:petrel-kotlin`. A release is a signed bundle 
 
 ## Running it locally
 
+Check the layout without a signing key or an upload from the repository root.
+
 ```sh
 cd kotlin
-python3 scripts/central-bundle.py stage --allow-unsigned        # layout check, no key needed
-ORG_GRADLE_PROJECT_signingKey="$(gpg --armor --export-secret-keys <KEYID>)" \
-ORG_GRADLE_PROJECT_signingPassword=<passphrase> \
-  python3 scripts/central-bundle.py stage --version 3.1.0       # build/central-bundle-3.1.0.zip
-CENTRAL_TOKEN_USERNAME=<name> CENTRAL_TOKEN_PASSWORD=<password> \
-  python3 scripts/central-bundle.py upload build/central-bundle-3.1.0.zip
+python3 scripts/central-bundle.py stage --allow-unsigned
+```
+
+For a signed bundle, supply the four environment variables from the one-time setup
+through your secret manager. From the same `kotlin/` directory, stage the version
+declared in `gradle.properties`.
+
+```sh
+version="$(sed -n 's/^petrelVersion=//p' gradle.properties | tr -d '[:space:]')"
+ORG_GRADLE_PROJECT_signingKey="$MAVEN_SIGNING_KEY" \
+ORG_GRADLE_PROJECT_signingPassword="$MAVEN_SIGNING_PASSWORD" \
+  python3 scripts/central-bundle.py stage --version "$version"
+```
+
+To send that signed bundle to the Portal for validation, run the upload separately.
+
+```sh
+CENTRAL_TOKEN_USERNAME="$MAVEN_CENTRAL_TOKEN_USERNAME" \
+CENTRAL_TOKEN_PASSWORD="$MAVEN_CENTRAL_TOKEN_PASSWORD" \
+  python3 scripts/central-bundle.py upload "build/central-bundle-${version}.zip"
 ```
 
 `stage` checks what Central validates before anything leaves the machine: a release version, the required POM fields, the binary, sources and API reference archives, MD5 and SHA-1 checksums that match their files, and an armored signature for every file. `upload` refuses a bundle that is missing signatures.

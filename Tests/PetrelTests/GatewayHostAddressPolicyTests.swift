@@ -90,7 +90,7 @@ struct GatewayHostAddressPolicyTests {
             let approved = try await NetworkService.resolveApprovedAddresses(
                 host: "gateway.example.test", isLocal: false, exemptHosts: exempt
             )
-            #expect(approved == [placeholder])
+            #expect(approved.isEmpty)
             let gateway = try #require(URL(string: "https://gateway.example.test/auth/exchange"))
             #expect(try await NetworkService.validateURL(gateway, addressPolicyExemptHosts: exempt))
 
@@ -126,16 +126,15 @@ struct GatewayHostAddressPolicyTests {
         }
     }
 
-    @Test("Pre-flight still fails an exempt host that does not resolve")
-    func preflightStillNeedsAnAnswer() async {
-        await withSerializedStorageOverrideTest {
+    @Test("Pre-flight bypasses blocking DNS resolution for an exempt host")
+    func preflightBypassesDNSForExemptHost() async throws {
+        try await withSerializedStorageOverrideTest {
             NetworkService.dnsResolverOverride = { _ in [] }
             defer { NetworkService.dnsResolverOverride = nil }
-            #expect(await outcome {
-                _ = try await NetworkService.resolveApprovedAddresses(
-                    host: "gateway.example.test", isLocal: false, exemptHosts: ["gateway.example.test"]
-                )
-            } == .requestFailed)
+            let approved = try await NetworkService.resolveApprovedAddresses(
+                host: "gateway.example.test", isLocal: false, exemptHosts: ["gateway.example.test"]
+            )
+            #expect(approved.isEmpty)
         }
     }
 

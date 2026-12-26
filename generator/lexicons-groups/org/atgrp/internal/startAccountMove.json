@@ -1,0 +1,104 @@
+{
+  "lexicon": 1,
+  "id": "org.atgrp.internal.startAccountMove",
+  "defs": {
+    "main": {
+      "type": "procedure",
+      "description": "Start moving the account the caller signed in to move (getAccountMove) here, to become a group they run: the host asks its server for its token for this host, then copies it as importAccount does, brings its spaces as importAccountSpace takes them, and asks its server to email the code that lets its identity move (finishAccountMove). It answers once the copy has begun, and the copy goes on: getAccountMove says how far it is, and why it failed if it does. Started again, it starts over.",
+      "input": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "address": {
+              "type": "string",
+              "maxLength": 63,
+              "description": "The label of its address here, if not its handle's first label."
+            },
+            "keepKeys": {
+              "type": "array",
+              "maxLength": 4,
+              "items": {
+                "type": "ref",
+                "ref": "org.atgrp.internal.defs#keyRef"
+              },
+              "description": "The rotation keys to keep on its DID, of those getAccountMove lists as `otherKeys`, ahead of this host's. Any other is taken off as it moves."
+            }
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "did",
+            "handle",
+            "address"
+          ],
+          "properties": {
+            "did": {
+              "type": "string",
+              "format": "did"
+            },
+            "handle": {
+              "type": "string",
+              "format": "handle",
+              "description": "Its handle once moved: its own domain if it has one that still names it, otherwise its address."
+            },
+            "address": {
+              "type": "string",
+              "description": "Its address here: one label under this host's handle domain."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "name": "NotFound",
+          "description": "No account is signed in for the caller to move."
+        },
+        {
+          "name": "Copying",
+          "description": "The account is being copied here already: wait for that copy to end, or cancel it (cancelAccountMove)."
+        },
+        {
+          "name": "UnknownKey",
+          "description": "A key to keep is not on the account's DID."
+        },
+        {
+          "name": "AlreadyHere",
+          "description": "Someone else is moving the account here, or it lives on this host already."
+        },
+        {
+          "name": "NotPlc",
+          "description": "The account is no did:plc: a did:web one is repointed on its own domain."
+        },
+        {
+          "name": "SameAccount",
+          "description": "The account is the caller's own, which would run the group it becomes."
+        },
+        {
+          "name": "UpstreamFailure",
+          "description": "The account's server failed, refused its token for this host, or gave one for another account."
+        },
+        {
+          "name": "SignInAgain",
+          "description": "The account's sign-in at its server has lapsed, with no way to renew it: sign in to it again."
+        },
+        {
+          "name": "NotAllowed",
+          "description": "This host starts groups by invite, and the caller is none of its founders: they redeem an invite code (redeemInviteCode) or an app's admission (redeemAdmission) first."
+        },
+        {
+          "name": "InvalidHandle",
+          "description": "The address asked for gives no label of letters, digits and dashes."
+        },
+        {
+          "name": "HandleNotAvailable",
+          "description": "The address, or the handle the account keeps, is another account's here, or the address is one this host reserves for its deployment's own use (RESERVED_ADDRESSES)."
+        }
+      ]
+    }
+  }
+}

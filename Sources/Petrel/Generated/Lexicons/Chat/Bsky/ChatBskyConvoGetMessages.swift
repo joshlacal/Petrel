@@ -49,6 +49,7 @@ public struct ChatBskyConvoGetMessages {
             self.relatedProfiles = relatedProfiles
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -66,40 +67,31 @@ public struct ChatBskyConvoGetMessages {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            do {
-                cursor = try container.decodeIfPresent(String.self, forKey: "cursor", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)
-                cursor = nil
-            }
+            cursor = try container.decodeOptionalLenient(String.self, forKey: "cursor", strict: strict, rejectingNull: true)
             messages = try container.decode([OutputMessagesUnion].self, forKey: "messages")
-            do {
-                relatedProfiles = try container.decodeIfPresent([ChatBskyActorDefs.ProfileViewBasic].self, forKey: "relatedProfiles", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("relatedProfiles", error)
-                relatedProfiles = nil
-            }
+            relatedProfiles = try container.decodeOptionalLenient([ChatBskyActorDefs.ProfileViewBasic].self, forKey: "relatedProfiles", strict: strict, rejectingNull: true)
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
+            var container = encoder.container(keyedBy: LexiconCodingKey.self)
             if let value = cursor {
-                try container.encode(value, forKey: .cursor)
+                try container.encode(value, forKey: "cursor")
             }
-            try container.encode(messages, forKey: .messages)
+            try container.encode(messages, forKey: "messages")
             if let value = relatedProfiles {
-                try container.encode(value, forKey: .relatedProfiles)
+                try container.encode(value, forKey: "relatedProfiles")
             }
         }
 
@@ -157,56 +149,9 @@ public struct ChatBskyConvoGetMessages {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_cursor: String?
-                var _nc_messages: [OutputMessagesUnion]?
-                var _nc_relatedProfiles: [ChatBskyActorDefs.ProfileViewBasic]?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .cursor:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_cursor = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .messages:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_messages = try valueDecoder.decode([OutputMessagesUnion].self)
-                    case .relatedProfiles:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_relatedProfiles = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra([ChatBskyActorDefs.ProfileViewBasic].self, name: "relatedProfiles", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_messages else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("messages", at: structDecoder.codingPath)
-                }
-                return Self(
-                    cursor: _nc_cursor,
-                    messages: _nc_messages,
-                    relatedProfiles: _nc_relatedProfiles
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
-            hidingTypeTag: Bool
+            hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
@@ -299,155 +244,6 @@ public struct ChatBskyConvoGetMessages {
                 }
             }
         }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_cursor: String?
-                var _nc_messages: [OutputMessagesUnion]?
-                var _nc_relatedProfiles: [ChatBskyActorDefs.ProfileViewBasic]?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .cursor:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_cursor = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(String.self, name: "cursor", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .messages:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_messages = try valueDecoder.decode([OutputMessagesUnion].self)
-                    case .relatedProfiles:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_relatedProfiles = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra([ChatBskyActorDefs.ProfileViewBasic].self, name: "relatedProfiles", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_messages else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("messages", at: structDecoder.codingPath)
-                }
-                return Self(
-                    cursor: _nc_cursor,
-                    messages: _nc_messages,
-                    relatedProfiles: _nc_relatedProfiles
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
-                var _nc_cursor: String?
-                var _nc_messages: [OutputMessagesUnion]?
-                var _nc_relatedProfiles: [ChatBskyActorDefs.ProfileViewBasic]?
-                var _ncSeen: UInt32 = 0
-                while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
-                    case .cursor:
-                        if (_ncSeen & (1 << 0)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 0
-                            _nc_cursor = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(String.self, name: "cursor", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
-                        }
-                    case .messages:
-                        if (_ncSeen & (1 << 1)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 1
-                            _nc_messages = try _d.decode([OutputMessagesUnion].self)
-                        }
-                    case .relatedProfiles:
-                        if (_ncSeen & (1 << 2)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 2
-                            _nc_relatedProfiles = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast([ChatBskyActorDefs.ProfileViewBasic].self, name: "relatedProfiles", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
-                        }
-                    case ._petrelDollarType:
-                        try _d._skipUnknownValue(&_c)
-                    case ._petrelUnknown:
-                        try _d._skipUnknownValue(&_c)
-                    }
-                    _c.hasMore = try _d._advanceObjectField(&_c)
-                }
-                guard let _nc_messages else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("messages", at: _d.codingPath)
-                }
-                return Self(
-                    cursor: _nc_cursor,
-                    messages: _nc_messages,
-                    relatedProfiles: _nc_relatedProfiles
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            var _mapCount = 1
-            _mapCount &+= (typeTag != nil ? 1 : 0)
-            _mapCount &+= (cursor != nil ? 1 : 0)
-            _mapCount &+= (relatedProfiles != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 69)
-            if let typeTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(typeTag)
-            }
-            if let value = cursor {
-                encoder._appendPreformattedCBOR("\u{66}cursor")
-                try encoder.encode(value)
-            }
-            encoder._appendPreformattedCBOR("\u{68}messages")
-            try encoder.encode(messages)
-            if let value = relatedProfiles {
-                encoder._appendPreformattedCBOR("\u{6f}relatedProfiles")
-                try encoder.encode(value)
-            }
-            encoder._endCanonicalMap()
-        }
-
-        public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 3)
-            if let value = cursor {
-                let cursorValue = try value.toCBORValue()
-                map.append(key: "cursor", value: cursorValue)
-            }
-            let messagesValue = try messages.toCBORValue()
-            map.append(key: "messages", value: messagesValue)
-            if let value = relatedProfiles {
-                let relatedProfilesValue = try value.toCBORValue()
-                map.append(key: "relatedProfiles", value: relatedProfilesValue)
-            }
-            return map
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case cursor
-            case messages
-            case relatedProfiles
-        }
     }
 
     public enum Error: String, Swift.Error, ATProtoErrorType, CustomStringConvertible {
@@ -480,6 +276,7 @@ public struct ChatBskyConvoGetMessages {
             self = .chatBskyConvoDefsSystemMessageView(value)
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: LexiconCodingKey.self)
             let typeValue = try container.decode(String.self, forKey: "$type")
@@ -500,6 +297,7 @@ public struct ChatBskyConvoGetMessages {
             }
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             switch self {
             case let .chatBskyConvoDefsMessageView(value):
@@ -561,36 +359,7 @@ public struct ChatBskyConvoGetMessages {
         @inline(never)
         @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> OutputMessagesUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "OutputMessagesUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(d.decode(ATProtocolUnknown.self))
-                    }
-                }
-                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case .chatBskyConvoDefsMessageView:
-                        return try .chatBskyConvoDefsMessageView(
-                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.MessageView.self, from: &d)
-                        )
-                    case .chatBskyConvoDefsDeletedMessageView:
-                        return try .chatBskyConvoDefsDeletedMessageView(
-                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.DeletedMessageView.self, from: &d)
-                        )
-                    case .chatBskyConvoDefsSystemMessageView:
-                        return try .chatBskyConvoDefsSystemMessageView(
-                            _LexiconUnionNewCoding.decodeMember(ChatBskyConvoDefs.SystemMessageView.self, from: &d)
-                        )
-                    case ._petrelUnknown:
-                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "OutputMessagesUnion: unexpected unknown tag")
-                    }
-                }
-            }
+            try _LexiconUnionNewCoding.decodeFromGeneric(Self.self, from: &decoder)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -641,92 +410,6 @@ public struct ChatBskyConvoGetMessages {
             }
         }
 
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> OutputMessagesUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "OutputMessagesUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(ATProtocolUnknown.decode(from: &d))
-                    }
-                }
-                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case .chatBskyConvoDefsMessageView:
-                        return try .chatBskyConvoDefsMessageView(
-                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.MessageView.self, from: &d)
-                        )
-                    case .chatBskyConvoDefsDeletedMessageView:
-                        return try .chatBskyConvoDefsDeletedMessageView(
-                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.DeletedMessageView.self, from: &d)
-                        )
-                    case .chatBskyConvoDefsSystemMessageView:
-                        return try .chatBskyConvoDefsSystemMessageView(
-                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.SystemMessageView.self, from: &d)
-                        )
-                    case ._petrelUnknown:
-                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "OutputMessagesUnion: unexpected unknown tag")
-                    }
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> OutputMessagesUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "OutputMessagesUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(d.decode(ATProtocolUnknown.self))
-                    }
-                }
-                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case .chatBskyConvoDefsMessageView:
-                        return try .chatBskyConvoDefsMessageView(
-                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.MessageView.self, from: &d)
-                        )
-                    case .chatBskyConvoDefsDeletedMessageView:
-                        return try .chatBskyConvoDefsDeletedMessageView(
-                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.DeletedMessageView.self, from: &d)
-                        )
-                    case .chatBskyConvoDefsSystemMessageView:
-                        return try .chatBskyConvoDefsSystemMessageView(
-                            _LexiconUnionCBORCoding.decodeMember(ChatBskyConvoDefs.SystemMessageView.self, from: &d)
-                        )
-                    case ._petrelUnknown:
-                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "OutputMessagesUnion: unexpected unknown tag")
-                    }
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
-            switch self {
-            case let .chatBskyConvoDefsMessageView(value):
-                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#messageView", to: &encoder)
-            case let .chatBskyConvoDefsDeletedMessageView(value):
-                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#deletedMessageView", to: &encoder)
-            case let .chatBskyConvoDefsSystemMessageView(value):
-                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "chat.bsky.convo.defs#systemMessageView", to: &encoder)
-            case let .unexpected(container):
-                try container.encode(to: &encoder)
-            }
-        }
-
         public func hash(into hasher: inout Hasher) {
             switch self {
             case let .chatBskyConvoDefsMessageView(value):
@@ -771,30 +454,6 @@ public struct ChatBskyConvoGetMessages {
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? OutputMessagesUnion else { return false }
             return self == other
-        }
-
-        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
-        /// own entries in order (see OrderedCBORMap.unionVariant).
-        public func toCBORValue() throws -> Any {
-            switch self {
-            case let .chatBskyConvoDefsMessageView(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "chat.bsky.convo.defs#messageView",
-                    payload: value.toCBORValue()
-                )
-            case let .chatBskyConvoDefsDeletedMessageView(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "chat.bsky.convo.defs#deletedMessageView",
-                    payload: value.toCBORValue()
-                )
-            case let .chatBskyConvoDefsSystemMessageView(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "chat.bsky.convo.defs#systemMessageView",
-                    payload: value.toCBORValue()
-                )
-            case let .unexpected(container):
-                return try container.toCBORValue()
-            }
         }
     }
 }
@@ -863,70 +522,42 @@ extension ChatBskyConvoGetMessages.Parameters: XRPCCursorPaginatedParameters {
 extension ChatBskyConvoGetMessages.Output: XRPCCursorPaginatedOutput {}
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ChatBskyConvoGetMessages.OutputMessagesUnion: PetrelJSONCodable, PetrelCBORCodable {}
+extension ChatBskyConvoGetMessages.OutputMessagesUnion: PetrelJSONCodable {}
 
 extension ChatBskyConvoGetMessages.OutputMessagesUnion: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ChatBskyConvoGetMessages.OutputMessagesUnion: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ChatBskyConvoGetMessages.Output: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension ChatBskyConvoGetMessages.Output: _LexiconObjectNewCodable {}
 
 extension ChatBskyConvoGetMessages.Output: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ChatBskyConvoGetMessages.Output: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }

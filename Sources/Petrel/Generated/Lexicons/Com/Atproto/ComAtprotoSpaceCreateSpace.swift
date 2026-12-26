@@ -25,6 +25,7 @@ public struct ComAtprotoSpaceCreateSpace {
             self.policy = policy
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -42,40 +43,30 @@ public struct ComAtprotoSpaceCreateSpace {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
             strict _: Bool,
             hidingTypeTag _: Bool
         ) throws {
             spaceType = try container.decode(NSID.self, forKey: "spaceType")
-            if container.contains("skey") {
-                guard try !container.decodeNil(forKey: "skey") else {
-                    throw DecodingError.valueNotFound(
-                        RecordKey.self,
-                        DecodingError.Context(
-                            codingPath: container.codingPath,
-                            debugDescription: "Property 'skey' must not be null"
-                        )
-                    )
-                }
-                skey = try container.decode(RecordKey.self, forKey: "skey")
-            } else {
-                skey = nil
-            }
+            skey = try container.decodeServerInputOptional(RecordKey.self, forKey: "skey")
             policy = try container.decode(InputPolicyUnion.self, forKey: "policy")
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(spaceType, forKey: .spaceType)
+            var container = encoder.container(keyedBy: LexiconCodingKey.self)
+            try container.encode(spaceType, forKey: "spaceType")
             if let value = skey {
-                try container.encode(value, forKey: .skey)
+                try container.encode(value, forKey: "skey")
             }
-            try container.encode(policy, forKey: .policy)
+            try container.encode(policy, forKey: "policy")
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -132,65 +123,10 @@ public struct ComAtprotoSpaceCreateSpace {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_spaceType: NSID?
-                var _nc_skey: RecordKey?
-                var _nc_policy: InputPolicyUnion?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .spaceType:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_spaceType = try valueDecoder.decode(NSID.self)
-                    case .skey:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        if try valueDecoder.decodeNil() {
-                            throw CodingError.dataCorrupted(
-                                at: valueDecoder.codingPath,
-                                debugDescription: "Property 'skey' must not be null"
-                            )
-                        }
-                        _nc_skey = try valueDecoder.decode(RecordKey.self)
-                    case .policy:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_policy = try valueDecoder.decode(InputPolicyUnion.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_spaceType else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("spaceType", at: structDecoder.codingPath)
-                }
-                guard let _nc_policy else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("policy", at: structDecoder.codingPath)
-                }
-                return Self(
-                    spaceType: _nc_spaceType,
-                    skey: _nc_skey,
-                    policy: _nc_policy
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
-            hidingTypeTag: Bool
+            hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_spaceType: NSID?
@@ -249,6 +185,7 @@ public struct ComAtprotoSpaceCreateSpace {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -265,167 +202,6 @@ public struct ComAtprotoSpaceCreateSpace {
                 }
             }
         }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_spaceType: NSID?
-                var _nc_skey: RecordKey?
-                var _nc_policy: InputPolicyUnion?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .spaceType:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_spaceType = try valueDecoder.decode(NSID.self)
-                    case .skey:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        if try valueDecoder.decodeNil() {
-                            throw CodingError.dataCorrupted(
-                                at: valueDecoder.codingPath,
-                                debugDescription: "Property 'skey' must not be null"
-                            )
-                        }
-                        _nc_skey = try valueDecoder.decode(RecordKey.self)
-                    case .policy:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_policy = try valueDecoder.decode(InputPolicyUnion.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_spaceType else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("spaceType", at: structDecoder.codingPath)
-                }
-                guard let _nc_policy else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("policy", at: structDecoder.codingPath)
-                }
-                return Self(
-                    spaceType: _nc_spaceType,
-                    skey: _nc_skey,
-                    policy: _nc_policy
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
-                var _nc_spaceType: NSID?
-                var _nc_skey: RecordKey?
-                var _nc_policy: InputPolicyUnion?
-                var _ncSeen: UInt32 = 0
-                while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
-                    case .spaceType:
-                        if (_ncSeen & (1 << 0)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 0
-                            _nc_spaceType = try _d.decode(NSID.self)
-                        }
-                    case .skey:
-                        if (_ncSeen & (1 << 1)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 1
-                            if try _d.decodeNil() {
-                                throw CodingError.dataCorrupted(
-                                    at: _d.codingPath,
-                                    debugDescription: "Property 'skey' must not be null"
-                                )
-                            }
-                            _nc_skey = try _d.decode(RecordKey.self)
-                        }
-                    case .policy:
-                        if (_ncSeen & (1 << 2)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 2
-                            _nc_policy = try _d.decode(InputPolicyUnion.self)
-                        }
-                    case ._petrelDollarType:
-                        try _d._skipUnknownValue(&_c)
-                    case ._petrelUnknown:
-                        try _d._skipUnknownValue(&_c)
-                    }
-                    _c.hasMore = try _d._advanceObjectField(&_c)
-                }
-                if _slowPath((_ncSeen & 0x5) != 0x5) {
-                    try _LexiconCBORHelpers.throwMissingRequiredField(
-                        missingBit: (0x5 & ~_ncSeen).trailingZeroBitCount,
-                        nulSeparatedNames: "spaceType\0\0policy",
-                        at: _d.codingPath
-                    )
-                }
-                return Self(
-                    spaceType: _nc_spaceType.unsafelyUnwrapped,
-                    skey: _nc_skey,
-                    policy: _nc_policy.unsafelyUnwrapped
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            var _mapCount = 2
-            _mapCount &+= (typeTag != nil ? 1 : 0)
-            _mapCount &+= (skey != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 59)
-            if let value = skey {
-                encoder._appendPreformattedCBOR("\u{64}skey")
-                try encoder.encode(value)
-            }
-            if let typeTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(typeTag)
-            }
-            encoder._appendPreformattedCBOR("\u{66}policy")
-            try encoder.encode(policy)
-            encoder._appendPreformattedCBOR("\u{69}spaceType")
-            try encoder.encode(spaceType)
-            encoder._endCanonicalMap()
-        }
-
-        public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 3)
-            let spaceTypeValue = try spaceType.toCBORValue()
-            map.append(key: "spaceType", value: spaceTypeValue)
-            if let value = skey {
-                let skeyValue = try value.toCBORValue()
-                map.append(key: "skey", value: skeyValue)
-            }
-            let policyValue = try policy.toCBORValue()
-            map.append(key: "policy", value: policyValue)
-            return map
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case spaceType
-            case skey
-            case policy
-        }
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
@@ -437,6 +213,7 @@ public struct ComAtprotoSpaceCreateSpace {
             self.space = space
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -454,6 +231,7 @@ public struct ComAtprotoSpaceCreateSpace {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
             strict _: Bool,
@@ -462,13 +240,15 @@ public struct ComAtprotoSpaceCreateSpace {
             space = try container.decode(SpaceRef.self, forKey: "space")
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(space, forKey: .space)
+            var container = encoder.container(keyedBy: LexiconCodingKey.self)
+            try container.encode(space, forKey: "space")
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -514,44 +294,10 @@ public struct ComAtprotoSpaceCreateSpace {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_space: SpaceRef?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .space:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_space = try valueDecoder.decode(SpaceRef.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_space else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("space", at: structDecoder.codingPath)
-                }
-                return Self(
-                    space: _nc_space
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
-            hidingTypeTag: Bool
+            hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_space: SpaceRef?
@@ -582,6 +328,7 @@ public struct ComAtprotoSpaceCreateSpace {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -592,103 +339,6 @@ public struct ComAtprotoSpaceCreateSpace {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_space: SpaceRef?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .space:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_space = try valueDecoder.decode(SpaceRef.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_space else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("space", at: structDecoder.codingPath)
-                }
-                return Self(
-                    space: _nc_space
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
-                var _nc_space: SpaceRef?
-                var _ncSeen: UInt32 = 0
-                while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
-                    case .space:
-                        if (_ncSeen & (1 << 0)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 0
-                            _nc_space = try _d.decode(SpaceRef.self)
-                        }
-                    case ._petrelDollarType:
-                        try _d._skipUnknownValue(&_c)
-                    case ._petrelUnknown:
-                        try _d._skipUnknownValue(&_c)
-                    }
-                    _c.hasMore = try _d._advanceObjectField(&_c)
-                }
-                guard let _nc_space else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("space", at: _d.codingPath)
-                }
-                return Self(
-                    space: _nc_space
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            var _mapCount = 1
-            _mapCount &+= (typeTag != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 21)
-            if let typeTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(typeTag)
-            }
-            encoder._appendPreformattedCBOR("\u{65}space")
-            try encoder.encode(space)
-            encoder._endCanonicalMap()
-        }
-
-        public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 1)
-            let spaceValue = try space.toCBORValue()
-            map.append(key: "space", value: spaceValue)
-            return map
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case space
         }
     }
 
@@ -744,6 +394,7 @@ public struct ComAtprotoSpaceCreateSpace {
             self = .comAtprotoManagedspacePolicy(value)
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: LexiconCodingKey.self)
             let typeValue = try container.decode(String.self, forKey: "$type")
@@ -764,6 +415,7 @@ public struct ComAtprotoSpaceCreateSpace {
             }
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             switch self {
             case let .comAtprotoPersonalspacePolicy(value):
@@ -825,36 +477,7 @@ public struct ComAtprotoSpaceCreateSpace {
         @inline(never)
         @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> InputPolicyUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "InputPolicyUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(d.decode(ATProtocolUnknown.self))
-                    }
-                }
-                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case .comAtprotoPersonalspacePolicy:
-                        return try .comAtprotoPersonalspacePolicy(
-                            _LexiconUnionNewCoding.decodeMember(ComAtprotoPersonalspacePolicy.self, from: &d)
-                        )
-                    case .comAtprotoMemberspacePolicy:
-                        return try .comAtprotoMemberspacePolicy(
-                            _LexiconUnionNewCoding.decodeMember(ComAtprotoMemberspacePolicy.self, from: &d)
-                        )
-                    case .comAtprotoManagedspacePolicy:
-                        return try .comAtprotoManagedspacePolicy(
-                            _LexiconUnionNewCoding.decodeMember(ComAtprotoManagedspacePolicy.self, from: &d)
-                        )
-                    case ._petrelUnknown:
-                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "InputPolicyUnion: unexpected unknown tag")
-                    }
-                }
-            }
+            try _LexiconUnionNewCoding.decodeFromGeneric(Self.self, from: &decoder)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -893,6 +516,7 @@ public struct ComAtprotoSpaceCreateSpace {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .comAtprotoPersonalspacePolicy(value):
@@ -901,92 +525,6 @@ public struct ComAtprotoSpaceCreateSpace {
                 try _LexiconUnionNewCoding.encodeMember(value, typeTag: "com.atproto.memberspace.policy", to: &encoder)
             case let .comAtprotoManagedspacePolicy(value):
                 try _LexiconUnionNewCoding.encodeMember(value, typeTag: "com.atproto.managedspace.policy", to: &encoder)
-            case let .unexpected(container):
-                try container.encode(to: &encoder)
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> InputPolicyUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "InputPolicyUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(ATProtocolUnknown.decode(from: &d))
-                    }
-                }
-                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case .comAtprotoPersonalspacePolicy:
-                        return try .comAtprotoPersonalspacePolicy(
-                            _LexiconUnionCBORCoding.decodeMember(ComAtprotoPersonalspacePolicy.self, from: &d)
-                        )
-                    case .comAtprotoMemberspacePolicy:
-                        return try .comAtprotoMemberspacePolicy(
-                            _LexiconUnionCBORCoding.decodeMember(ComAtprotoMemberspacePolicy.self, from: &d)
-                        )
-                    case .comAtprotoManagedspacePolicy:
-                        return try .comAtprotoManagedspacePolicy(
-                            _LexiconUnionCBORCoding.decodeMember(ComAtprotoManagedspacePolicy.self, from: &d)
-                        )
-                    case ._petrelUnknown:
-                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "InputPolicyUnion: unexpected unknown tag")
-                    }
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> InputPolicyUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "InputPolicyUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(d.decode(ATProtocolUnknown.self))
-                    }
-                }
-                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case .comAtprotoPersonalspacePolicy:
-                        return try .comAtprotoPersonalspacePolicy(
-                            _LexiconUnionCBORCoding.decodeMember(ComAtprotoPersonalspacePolicy.self, from: &d)
-                        )
-                    case .comAtprotoMemberspacePolicy:
-                        return try .comAtprotoMemberspacePolicy(
-                            _LexiconUnionCBORCoding.decodeMember(ComAtprotoMemberspacePolicy.self, from: &d)
-                        )
-                    case .comAtprotoManagedspacePolicy:
-                        return try .comAtprotoManagedspacePolicy(
-                            _LexiconUnionCBORCoding.decodeMember(ComAtprotoManagedspacePolicy.self, from: &d)
-                        )
-                    case ._petrelUnknown:
-                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "InputPolicyUnion: unexpected unknown tag")
-                    }
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
-            switch self {
-            case let .comAtprotoPersonalspacePolicy(value):
-                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "com.atproto.personalspace.policy", to: &encoder)
-            case let .comAtprotoMemberspacePolicy(value):
-                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "com.atproto.memberspace.policy", to: &encoder)
-            case let .comAtprotoManagedspacePolicy(value):
-                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "com.atproto.managedspace.policy", to: &encoder)
             case let .unexpected(container):
                 try container.encode(to: &encoder)
             }
@@ -1036,30 +574,6 @@ public struct ComAtprotoSpaceCreateSpace {
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? InputPolicyUnion else { return false }
             return self == other
-        }
-
-        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
-        /// own entries in order (see OrderedCBORMap.unionVariant).
-        public func toCBORValue() throws -> Any {
-            switch self {
-            case let .comAtprotoPersonalspacePolicy(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "com.atproto.personalspace.policy",
-                    payload: value.toCBORValue()
-                )
-            case let .comAtprotoMemberspacePolicy(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "com.atproto.memberspace.policy",
-                    payload: value.toCBORValue()
-                )
-            case let .comAtprotoManagedspacePolicy(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "com.atproto.managedspace.policy",
-                    payload: value.toCBORValue()
-                )
-            case let .unexpected(container):
-                return try container.toCBORValue()
-            }
         }
     }
 }
@@ -1140,105 +654,63 @@ public extension ATProtoClient.Com.Atproto.Space {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ComAtprotoSpaceCreateSpace.InputPolicyUnion: PetrelJSONCodable, PetrelCBORCodable {}
+extension ComAtprotoSpaceCreateSpace.InputPolicyUnion: PetrelJSONCodable {}
 
 extension ComAtprotoSpaceCreateSpace.InputPolicyUnion: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ComAtprotoSpaceCreateSpace.InputPolicyUnion: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ComAtprotoSpaceCreateSpace.Input: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension ComAtprotoSpaceCreateSpace.Input: _LexiconObjectNewCodable {}
 
 extension ComAtprotoSpaceCreateSpace.Input: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ComAtprotoSpaceCreateSpace.Input: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ComAtprotoSpaceCreateSpace.Output: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension ComAtprotoSpaceCreateSpace.Output: _LexiconObjectNewCodable {}
 
 extension ComAtprotoSpaceCreateSpace.Output: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ComAtprotoSpaceCreateSpace.Output: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }

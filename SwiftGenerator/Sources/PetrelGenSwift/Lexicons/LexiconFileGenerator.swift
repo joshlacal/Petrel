@@ -11,7 +11,7 @@ final class LexiconFileGenerator {
         var emitXRPCErrorParsing = false
         var propertyTypeOverrides: [String: String] = [:]
         var inlinableNewCodable = false
-        var concreteNewCodableDecode = false
+        var concreteNewCodableDecode = true
     }
 
     typealias Recorder = (_ template: String, _ context: TemplateDict, _ output: String) -> Void
@@ -36,6 +36,8 @@ final class LexiconFileGenerator {
     let templates: SwiftTemplates
     let cycles: CycleDetector
     let hotDagCborDefs: Set<String>
+    let cborReachableDefs: Set<String>?
+    let hotJsonSpecDefs: Set<String>
     let options: Options
     var recorder: Recorder?
 
@@ -49,6 +51,8 @@ final class LexiconFileGenerator {
     let hotSpecDecode: Bool
 
     private var currentHotDagCbor = false
+    private var currentCborEnabled = true
+    private var currentHotJsonSpec = false
     private var inlineObjects: [String: String] = [:]
     private var inlineObjectNames: [String: String] = [:]
     private var parameterProperties: [TemplateDict] = []
@@ -64,11 +68,20 @@ final class LexiconFileGenerator {
     private var directSubscriptionPayloads: Set<String> = []
     private var serverInputDefinitions: Set<String> = []
 
-    init(lexicon: JSONObject, templates: SwiftTemplates, cycles: CycleDetector, hotDagCborDefs: Set<String>, options: Options) {
+    init(
+        lexicon: JSONObject,
+        templates: SwiftTemplates,
+        cycles: CycleDetector,
+        hotDagCborDefs: Set<String>,
+        cborReachableDefs: Set<String>? = nil,
+        hotJsonSpecDefs: Set<String>? = nil,
+        options: Options
+    ) {
         self.lexicon = lexicon
         self.templates = templates
         self.cycles = cycles
         self.hotDagCborDefs = hotDagCborDefs
+        self.cborReachableDefs = cborReachableDefs
         self.options = options
         defs = lexicon.object("defs") ?? JSONObject()
         lexiconID = lexicon.string("id") ?? ""
@@ -79,7 +92,17 @@ final class LexiconFileGenerator {
         mainDef = defs.object("main") ?? JSONObject()
         structName = Naming.camelCase(lexiconID)
         let identifier = lexiconID
-        hotSpecDecode = hotSpecNamespaces.contains { identifier.hasPrefix($0) }
+        if let hotJsonSpecDefs {
+            self.hotJsonSpecDefs = hotJsonSpecDefs
+        } else {
+            var computed = computeHotJsonSpecDefs([lexicon])
+            if computed.isEmpty && standaloneHotSpecPrefixes.contains(where: { identifier.hasPrefix($0) }) {
+                computed = Set(defs.entries.map { $0.key == "main" ? identifier : "\(identifier)#\($0.key)" })
+            }
+            self.hotJsonSpecDefs = computed
+        }
+        hotSpecDecode = self.hotJsonSpecDefs.contains(identifier)
+        currentHotJsonSpec = hotSpecDecode
 
         if mainDef.type == "subscription" {
             let schema = mainDef.object("message")?.object("schema") ?? JSONObject()
@@ -114,14 +137,29 @@ final class LexiconFileGenerator {
         hotDagCborDefs.contains(defName == "main" ? lexiconID : "\(lexiconID)#\(defName)")
     }
 
-    private func registerNewCodable(_ typeName: String, _ proto: String, cbor: String? = nil) {
-        guard newCodableSeen.insert(typeName).inserted else { return }
-        let cborProtocol = cbor ?? (proto == "_LexiconObjectNewCodable" ? "_LexiconObjectCBORCodable" : "PetrelCBORCodable")
-        newCodableConformances.append(.tuple([.string(typeName), .string(proto), .string(cborProtocol)]))
+    private func isHotJsonSpec(_ defName: String = "main") -> Bool {
+        hotJsonSpecDefs.contains(defName == "main" ? lexiconID : "\(lexiconID)#\(defName)")
     }
 
-    private var codableFlags: (inlinable: TemplateValue, concrete: TemplateValue, hotSpec: TemplateValue) {
-        (.bool(options.inlinableNewCodable), .bool(options.concreteNewCodableDecode), .bool(hotSpecDecode))
+    private func isCborEnabled(_ defName: String = "main") -> Bool {
+        guard let cborReachableDefs else { return true }
+        return cborReachableDefs.contains(defName == "main" ? lexiconID : "\(lexiconID)#\(defName)")
+    }
+
+    private func registerNewCodable(_ typeName: String, _ proto: String, cbor: String? = nil, cborEnabled: Bool = true) {
+        guard newCodableSeen.insert(typeName).inserted else { return }
+        let resolvedCbor: TemplateValue
+        if !cborEnabled {
+            resolvedCbor = .none
+        } else {
+            let cborProtocol = cbor ?? (proto == "_LexiconObjectNewCodable" ? "_LexiconObjectCBORCodable" : "PetrelCBORCodable")
+            resolvedCbor = .string(cborProtocol)
+        }
+        newCodableConformances.append(.tuple([.string(typeName), .string(proto), resolvedCbor]))
+    }
+
+    private var codableFlags: (inlinable: TemplateValue, concrete: TemplateValue) {
+        (.bool(options.inlinableNewCodable), .bool(options.concreteNewCodableDecode))
     }
 
     // MARK: - Server input definitions
@@ -280,6 +318,8 @@ final class LexiconFileGenerator {
             qualified = name
         }
         let flags = codableFlags
+        let cborEnabled = currentCborEnabled
+        let hotSpec = currentHotJsonSpec
         enums += try render("unionEnum.jinja", [
             "name": .string(name),
             "variants": .list(variants.map(TemplateValue.string)),
@@ -288,17 +328,26 @@ final class LexiconFileGenerator {
             "closed": .bool(closed),
             "inlinable_new_codable": flags.inlinable,
             "concrete_new_codable_decode": flags.concrete,
-            "hot_spec_decode": flags.hotSpec,
+            "hot_spec_decode": .bool(hotSpec),
             "hot_dag_cbor": .bool(currentHotDagCbor),
+            "cbor_enabled": .bool(cborEnabled),
         ]) + "\n\n"
-        registerNewCodable("\(structName).\(name)", "PetrelJSONCodable")
+        registerNewCodable("\(structName).\(name)", "PetrelJSONCodable", cborEnabled: cborEnabled)
     }
 
-    private func generateEnumForUnionDef(_ defName: String, _ refs: [JSONValue], closed: Bool) throws {
+    private func generateEnumForUnionDef(
+        _ defName: String,
+        _ refs: [JSONValue],
+        closed: Bool,
+        cborEnabled: Bool? = nil,
+        hotSpecDecode: Bool? = nil
+    ) throws {
         let name = Naming.camelCase(defName)
         guard generatedUnions.insert(name).inserted else { return }
         let variants = try unionVariants(name, refs, closed: closed)
         let flags = codableFlags
+        let resolvedCbor = cborEnabled ?? isCborEnabled(defName)
+        let resolvedHotSpec = hotSpecDecode ?? isHotJsonSpec(defName)
         enums += try render("unionEnum.jinja", [
             "name": .string(name),
             "variants": .list(variants.map(TemplateValue.string)),
@@ -307,13 +356,20 @@ final class LexiconFileGenerator {
             "closed": .bool(closed),
             "inlinable_new_codable": flags.inlinable,
             "concrete_new_codable_decode": flags.concrete,
-            "hot_spec_decode": flags.hotSpec,
+            "hot_spec_decode": .bool(resolvedHotSpec),
             "hot_dag_cbor": .bool(isHotDagCbor(defName)),
+            "cbor_enabled": .bool(resolvedCbor),
         ]) + "\n\n"
-        registerNewCodable("\(structName).\(name)", "PetrelJSONCodable")
+        registerNewCodable("\(structName).\(name)", "PetrelJSONCodable", cborEnabled: resolvedCbor)
     }
 
-    private func generateEnumForUnionArray(_ name: String, _ refs: [JSONValue], closed: Bool) throws {
+    private func generateEnumForUnionArray(
+        _ name: String,
+        _ refs: [JSONValue],
+        closed: Bool,
+        cborEnabled: Bool? = nil,
+        hotSpecDecode: Bool? = nil
+    ) throws {
         let unionName = Naming.camelCase(name)
         guard generatedUnions.insert(unionName).inserted else { return }
         let variants = try unionVariants(unionName, refs, closed: closed)
@@ -326,6 +382,8 @@ final class LexiconFileGenerator {
             ]))
         }
         let flags = codableFlags
+        let resolvedCbor = cborEnabled ?? isCborEnabled(name)
+        let resolvedHotSpec = hotSpecDecode ?? isHotJsonSpec(name)
         enums += try render("unionArray.jinja", [
             "array_name": .string(name),
             "union_name": .string(unionName),
@@ -334,27 +392,36 @@ final class LexiconFileGenerator {
             "closed": .bool(closed),
             "inlinable_new_codable": flags.inlinable,
             "concrete_new_codable_decode": flags.concrete,
-            "hot_spec_decode": flags.hotSpec,
+            "hot_spec_decode": .bool(resolvedHotSpec),
             "hot_dag_cbor": .bool(isHotDagCbor(name)),
+            "cbor_enabled": .bool(resolvedCbor),
         ]) + "\n\n"
         let swiftUnionName = SwiftTemplateFilters.convertRef(unionName)
-        registerNewCodable("\(structName).\(swiftUnionName)", "PetrelJSONCodable")
-        registerNewCodable("\(structName).\(swiftUnionName)ForUnionArray", "PetrelJSONCodable")
+        registerNewCodable("\(structName).\(swiftUnionName)", "PetrelJSONCodable", cborEnabled: resolvedCbor)
+        registerNewCodable("\(structName).\(swiftUnionName)ForUnionArray", "PetrelJSONCodable", cborEnabled: resolvedCbor)
     }
 
-    private func generateEnumFromKnownValues(_ enumName: String, _ knownValues: JSONValue?) throws {
+    private func generateEnumFromKnownValues(
+        _ enumName: String,
+        _ knownValues: JSONValue?,
+        cborEnabled: Bool? = nil,
+        hotSpecDecode: Bool? = nil
+    ) throws {
         guard !generatedTokens.contains(enumName) else { return }
         let values = try (knownValues?.arrayValue ?? []).map { TemplateValue.tuple([try TemplateValue(json: $0), .string("")]) }
         let flags = codableFlags
+        let resolvedCbor = cborEnabled ?? currentCborEnabled
+        let resolvedHotSpec = hotSpecDecode ?? currentHotJsonSpec
         enums += try render("knownValuesEnum.jinja", [
             "enum_name": .string(enumName),
             "values": .list(values),
             "inlinable_new_codable": flags.inlinable,
             "concrete_new_codable_decode": flags.concrete,
-            "hot_spec_decode": flags.hotSpec,
+            "hot_spec_decode": .bool(resolvedHotSpec),
+            "cbor_enabled": .bool(resolvedCbor),
         ]) + "\n\n"
         generatedTokens.insert(enumName)
-        registerNewCodable("\(structName).\(enumName)", "PetrelJSONCodable")
+        registerNewCodable("\(structName).\(enumName)", "PetrelJSONCodable", cborEnabled: resolvedCbor)
     }
 
     static func caseIdentifier(_ value: String) -> String {
@@ -373,7 +440,13 @@ final class LexiconFileGenerator {
         "\"" + SwiftSource.escapeStringLiteral(value) + "\""
     }
 
-    private func generateClosedStringEnum(_ enumName: String, _ rawValues: JSONValue?, _ identity: TemplateValue) throws -> String {
+    private func generateClosedStringEnum(
+        _ enumName: String,
+        _ rawValues: JSONValue?,
+        _ identity: TemplateValue,
+        cborEnabled: Bool? = nil,
+        hotSpecDecode: Bool? = nil
+    ) throws -> String {
         guard let list = rawValues?.arrayValue, list.allSatisfy({ $0.stringValue != nil }) else {
             throw failure("closed enum '\(enumName)' values must be a list of strings")
         }
@@ -397,16 +470,19 @@ final class LexiconFileGenerator {
             ]))
         }
         let flags = codableFlags
+        let resolvedCbor = cborEnabled ?? currentCborEnabled
+        let resolvedHotSpec = hotSpecDecode ?? currentHotJsonSpec
         enums += try render("closedStringEnum.jinja", [
             "enum_name": .string(enumName),
             "cases": .list(cases),
             "inlinable_new_codable": flags.inlinable,
             "concrete_new_codable_decode": flags.concrete,
-            "hot_spec_decode": flags.hotSpec,
+            "hot_spec_decode": .bool(resolvedHotSpec),
+            "cbor_enabled": .bool(resolvedCbor),
         ]) + "\n\n"
         closedEnumsByIdentity[key] = (enumName, values)
         closedEnumIdentityByName[enumName] = key
-        registerNewCodable("\(structName).\(enumName)", "PetrelJSONCodable")
+        registerNewCodable("\(structName).\(enumName)", "PetrelJSONCodable", cborEnabled: resolvedCbor)
         return enumName
     }
 
@@ -420,11 +496,21 @@ final class LexiconFileGenerator {
         nullable: [String] = [],
         serverInput: Bool = false,
         triStateNullable: Bool = true,
-        hot: Bool? = nil
+        hot: Bool? = nil,
+        cborEnabled: Bool? = nil,
+        hotJsonSpec: Bool? = nil
     ) throws -> [TemplateDict] {
-        let previous = currentHotDagCbor
+        let previousHot = currentHotDagCbor
+        let previousCbor = currentCborEnabled
+        let previousHotJson = currentHotJsonSpec
         if let hot { currentHotDagCbor = hot }
-        defer { currentHotDagCbor = previous }
+        if let cborEnabled { currentCborEnabled = cborEnabled }
+        if let hotJsonSpec { currentHotJsonSpec = hotJsonSpec }
+        defer {
+            currentHotDagCbor = previousHot
+            currentCborEnabled = previousCbor
+            currentHotJsonSpec = previousHotJson
+        }
 
         var result: [TemplateDict] = []
         var usedIdentifiers: Set<String> = []
@@ -510,7 +596,9 @@ final class LexiconFileGenerator {
         lenient: Bool,
         extraFields: Bool,
         serverInput: Bool = false,
+        hotSpecDecode: Bool,
         hot: Bool,
+        cborEnabled: Bool = true,
         subscriptionPayload: Bool = false,
         typeIdentifier: String? = nil
     ) -> TemplateValue {
@@ -540,6 +628,7 @@ final class LexiconFileGenerator {
             "concrete_new_codable_decode": .bool(options.concreteNewCodableDecode),
             "hot_spec_decode": .bool(hotSpecDecode),
             "hot_dag_cbor": .bool(hot),
+            "cbor_enabled": .bool(cborEnabled),
             "cbor_type_kv_literal": typeLiteral,
             "type_tag_key": .string(typeTagKey),
             "subscription_payload": .bool(subscriptionPayload),
@@ -573,9 +662,18 @@ final class LexiconFileGenerator {
             "name": .string(typeName),
             "description": try schema["description"].map(TemplateValue.init(json:)) ?? .string(""),
             "properties": Self.list(properties),
-            "ctx": objectContext(properties, encodesType: false, valueSemantics: true, lenient: true, extraFields: true, hot: currentHotDagCbor),
+            "ctx": objectContext(
+                properties,
+                encodesType: false,
+                valueSemantics: true,
+                lenient: true,
+                extraFields: true,
+                hotSpecDecode: currentHotJsonSpec,
+                hot: currentHotDagCbor,
+                cborEnabled: currentCborEnabled
+            ),
         ]) + "\n\n"
-        registerNewCodable("\(structName).\(typeName)", "_LexiconObjectNewCodable")
+        registerNewCodable("\(structName).\(typeName)", "_LexiconObjectNewCodable", cborEnabled: currentCborEnabled)
         return typeName
     }
 
@@ -633,7 +731,10 @@ final class LexiconFileGenerator {
             required: parameters.strings("required"),
             structName: "Parameters",
             nullable: parameters.strings("nullable"),
-            triStateNullable: false
+            triStateNullable: false,
+            hot: false,
+            cborEnabled: false,
+            hotJsonSpec: false
         )
         for prop in properties {
             let schema = schemas.object(prop.text("name")) ?? JSONObject()
@@ -694,7 +795,13 @@ final class LexiconFileGenerator {
             if schema.type == "ref" {
                 return "\n    public typealias Input = \(convertRef(schema.string("ref") ?? ""))\n"
             } else if schema.type == "union" {
-                try generateEnumForUnionDef("InputUnion", schema["refs"]?.arrayValue ?? [], closed: schema["closed"]?.truthyJSON ?? false)
+                try generateEnumForUnionDef(
+                    "InputUnion",
+                    schema["refs"]?.arrayValue ?? [],
+                    closed: schema["closed"]?.truthyJSON ?? false,
+                    cborEnabled: false,
+                    hotSpecDecode: false
+                )
                 return "\n    public typealias Input = InputUnion\n"
             }
             properties = try generateProperties(
@@ -703,17 +810,19 @@ final class LexiconFileGenerator {
                 structName: "Input",
                 nullable: schema.strings("nullable"),
                 serverInput: options.emitServerContracts,
-                hot: false
+                hot: false,
+                cborEnabled: false,
+                hotJsonSpec: false
             )
             inputProperties = properties
         } else {
             return ""
         }
-        registerNewCodable("\(structName).Input", "_LexiconObjectNewCodable")
+        registerNewCodable("\(structName).Input", "_LexiconObjectNewCodable", cborEnabled: false)
         return try render("input.jinja", [
             "properties": Self.list(properties),
             "ctx": objectContext(properties, encodesType: false, valueSemantics: false, lenient: false, extraFields: false,
-                                 serverInput: options.emitServerContracts && !isBinary, hot: false),
+                                 serverInput: options.emitServerContracts && !isBinary, hotSpecDecode: false, hot: false, cborEnabled: false),
         ])
     }
 
@@ -726,6 +835,7 @@ final class LexiconFileGenerator {
             outputProperties.set(name, property)
         }
 
+        let hotOutputJson = (mainDef.type == "query") && isHotJsonSpec("main")
         var isTypeAlias = false
         var typeAliasTarget = TemplateValue.none
         var isBinary = false
@@ -734,7 +844,13 @@ final class LexiconFileGenerator {
             isTypeAlias = true
             typeAliasTarget = .string(convertRef(schema.string("ref") ?? ""))
         } else if schema.type == "union" {
-            try generateEnumForUnionDef("OutputUnion", schema["refs"]?.arrayValue ?? [], closed: schema["closed"]?.truthyJSON ?? false)
+            try generateEnumForUnionDef(
+                "OutputUnion",
+                schema["refs"]?.arrayValue ?? [],
+                closed: schema["closed"]?.truthyJSON ?? false,
+                cborEnabled: false,
+                hotSpecDecode: hotOutputJson
+            )
             isTypeAlias = true
             typeAliasTarget = .string("OutputUnion")
         } else if encoding == "*/*" {
@@ -747,11 +863,13 @@ final class LexiconFileGenerator {
                 required: schema.strings("required"),
                 structName: "Output",
                 nullable: schema.strings("nullable"),
-                hot: false
+                hot: false,
+                cborEnabled: false,
+                hotJsonSpec: hotOutputJson
             )
         }
         if !isTypeAlias {
-            registerNewCodable("\(structName).Output", isBinary ? "PetrelJSONCodable" : "_LexiconObjectNewCodable")
+            registerNewCodable("\(structName).Output", isBinary ? "PetrelJSONCodable" : "_LexiconObjectNewCodable", cborEnabled: false)
         }
         return try render("output.jinja", [
             "conformance": .string(encoding == "application/json" ? ": ATProtocolCodable" : ""),
@@ -761,7 +879,8 @@ final class LexiconFileGenerator {
             "is_binary": .bool(isBinary),
             "inlinable_new_codable": .bool(options.inlinableNewCodable),
             "concrete_new_codable_decode": .bool(options.concreteNewCodableDecode),
-            "ctx": objectContext(properties, encodesType: false, valueSemantics: false, lenient: true, extraFields: false, hot: false),
+            "ctx": objectContext(properties, encodesType: false, valueSemantics: false, lenient: true, extraFields: false,
+                                 hotSpecDecode: hotOutputJson, hot: false, cborEnabled: false),
         ])
     }
 
@@ -822,20 +941,30 @@ final class LexiconFileGenerator {
             let defType = schema.type ?? ""
 
             if defType == "array", let items = schema.object("items"), items.has("refs") {
-                try generateEnumForUnionArray(name, items["refs"]?.arrayValue ?? [], closed: items["closed"]?.truthyJSON ?? false)
+                try generateEnumForUnionArray(
+                    name,
+                    items["refs"]?.arrayValue ?? [],
+                    closed: items["closed"]?.truthyJSON ?? false,
+                    cborEnabled: isCborEnabled(name),
+                    hotSpecDecode: isHotJsonSpec(name)
+                )
                 continue
             }
             if name == "main", Self.primaryTypes.contains(defType) || defType == "object" || defType == "space" { continue }
             switch defType {
             case "object":
                 let hot = isHotDagCbor(name)
+                let cbor = isCborEnabled(name)
+                let hotJson = isHotJsonSpec(name)
                 let properties = try generateProperties(
                     schema.object("properties") ?? JSONObject(),
                     required: schema.strings("required"),
                     structName: current,
                     contextIdentity: .tuple([.string("definition"), .string(name)]),
                     nullable: schema.strings("nullable"),
-                    hot: hot
+                    hot: hot,
+                    cborEnabled: cbor,
+                    hotJsonSpec: hotJson
                 )
                 let serverInput = serverInputDefinitions.contains(name)
                 lexDefinitions[current] = .dict(TemplateDict([
@@ -845,21 +974,47 @@ final class LexiconFileGenerator {
                     "conformance": .string(Self.objectConformance),
                     "ctx": objectContext(
                         properties, encodesType: false, valueSemantics: true, lenient: !serverInput, extraFields: true,
-                        serverInput: serverInput, hot: hot,
+                        serverInput: serverInput, hotSpecDecode: hotJson, hot: hot, cborEnabled: cbor,
                         subscriptionPayload: directSubscriptionPayloads.contains("\(lexiconID)#\(name)")
                     ),
                 ]))
-                registerNewCodable("\(structName).\(current)", "_LexiconObjectNewCodable")
+                registerNewCodable("\(structName).\(current)", "_LexiconObjectNewCodable", cborEnabled: cbor)
             case "token":
                 generateTokenConstant(name, schema)
             case "string" where schema.has("enum"):
-                _ = try generateClosedStringEnum("Defs\(current)", schema["enum"],
-                                                 .tuple([.string("definition"), .string(lexiconID), .string(name)]))
+                _ = try generateClosedStringEnum(
+                    "Defs\(current)",
+                    schema["enum"],
+                    .tuple([.string("definition"), .string(lexiconID), .string(name)]),
+                    cborEnabled: isCborEnabled(name),
+                    hotSpecDecode: isHotJsonSpec(name)
+                )
             case "string" where schema.has("knownValues"):
-                if !generatedTokens.contains(current) { try generateEnumFromKnownValues(current, schema["knownValues"]) }
+                if !generatedTokens.contains(current) {
+                    try generateEnumFromKnownValues(
+                        current,
+                        schema["knownValues"],
+                        cborEnabled: isCborEnabled(name),
+                        hotSpecDecode: isHotJsonSpec(name)
+                    )
+                }
             case "union":
-                try generateEnumForUnionDef(name, schema["refs"]?.arrayValue ?? [], closed: schema["closed"]?.truthyJSON ?? false)
+                try generateEnumForUnionDef(
+                    name,
+                    schema["refs"]?.arrayValue ?? [],
+                    closed: schema["closed"]?.truthyJSON ?? false,
+                    cborEnabled: isCborEnabled(name),
+                    hotSpecDecode: isHotJsonSpec(name)
+                )
             case "string", "bytes", "integer", "boolean", "blob", "cid-link", "unknown", "array":
+                let prevCbor = currentCborEnabled
+                let prevHotJson = currentHotJsonSpec
+                currentCborEnabled = isCborEnabled(name)
+                currentHotJsonSpec = isHotJsonSpec(name)
+                defer {
+                    currentCborEnabled = prevCbor
+                    currentHotJsonSpec = prevHotJson
+                }
                 let swiftType = try determineSwiftType(name, schema, current)
                 enums += "public typealias \(current) = \(swiftType)\n\n"
             default:
@@ -886,19 +1041,23 @@ final class LexiconFileGenerator {
         guard let record = mainDef["record"] else { return "" }
         let schema = record.objectValue ?? JSONObject()
         let hot = isHotDagCbor("main")
+        let cbor = isCborEnabled("main")
+        let hotJson = isHotJsonSpec("main")
         let properties = try generateProperties(
             schema.object("properties") ?? JSONObject(),
             required: schema.strings("required"),
             structName: structName,
             nullable: schema.strings("nullable"),
-            hot: hot
+            hot: hot,
+            cborEnabled: cbor,
+            hotJsonSpec: hotJson
         )
         return try render("record.jinja", [
             "struct_name": .string(structName),
             "properties": Self.list(properties),
             "record_key_literal": .string(Python.jsonDumpsValue(mainDef["key"] ?? .string("any"))),
             "ctx": objectContext(properties, encodesType: true, valueSemantics: true, lenient: true, extraFields: true,
-                                 hot: hot, typeIdentifier: lexiconID),
+                                 hotSpecDecode: hotJson, hot: hot, cborEnabled: cbor, typeIdentifier: lexiconID),
         ])
     }
 
@@ -1168,23 +1327,28 @@ final class LexiconFileGenerator {
         switch mainType {
         case "object":
             let hot = isHotDagCbor("main")
+            let cbor = isCborEnabled("main")
+            let hotJson = isHotJsonSpec("main")
             let properties = try generateProperties(
                 mainDef.object("properties") ?? JSONObject(),
                 required: mainDef.strings("required"),
                 structName: structName,
                 nullable: mainDef.strings("nullable"),
-                hot: hot
+                hot: hot,
+                cborEnabled: cbor,
+                hotJsonSpec: hotJson
             )
             mainProperties = try render("properties.jinja", [
                 "properties": Self.list(properties),
-                "ctx": objectContext(properties, encodesType: false, valueSemantics: true, lenient: false, extraFields: true, hot: hot),
+                "ctx": objectContext(properties, encodesType: false, valueSemantics: true, lenient: false, extraFields: true,
+                                     hotSpecDecode: hotJson, hot: hot, cborEnabled: cbor),
             ])
             conformance = Self.objectConformance
-            registerNewCodable(structName, "_LexiconObjectNewCodable")
+            registerNewCodable(structName, "_LexiconObjectNewCodable", cborEnabled: cbor)
         case "record":
             recordStruct = try generateRecordStruct()
             conformance = Self.objectConformance
-            registerNewCodable(structName, "_LexiconObjectNewCodable")
+            registerNewCodable(structName, "_LexiconObjectNewCodable", cborEnabled: isCborEnabled("main"))
         case "space":
             spaceDeclaration = generateSpaceDeclaration()
         case "permission-set":

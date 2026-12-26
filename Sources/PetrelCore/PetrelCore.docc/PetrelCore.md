@@ -37,7 +37,7 @@ func cidAndArchive(carData: Data) throws {
 spelling. ``CARReader`` checks every block's SHA-256 digest against its CID
 when it opens the archive, and refuses conflicting duplicate blocks.
 
-For generated records, ``PetrelDAGCBOR`` can read and write canonical DAG-CBOR directly on Linux and Apple OS versions 26 and later. Older supported Apple systems use the compatibility path. The wire encoding stays canonical across both paths.
+JSON and direct canonical DAG-CBOR record coding run on the `SIMDSerialization` (`swift-serialization-simd` `0.3.x`) backend. For generated records, ``PetrelDAGCBOR`` reads and writes canonical DAG-CBOR directly on Linux and Apple OS versions 26 and later (older supported Apple systems use the compatibility path, keeping identical canonical wire bytes). To walk or decode repository archives without allocating a `Data` buffer per record, `MSTTraverser.walkRecordBlocks(commitCID:_:)` borrows each record block as a `RawSpan`, which `CARRepository.decodeRecordCBOR(_:)` and `ATProtoData.decodedFromDAGCBOR(_:)` decode in place.
 
 ## Topics
 

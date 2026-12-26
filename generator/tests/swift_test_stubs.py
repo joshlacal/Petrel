@@ -15,6 +15,16 @@ _LEXICON_DECODING_SOURCE = (
     pathlib.Path(__file__).resolve().parents[2]
     / "Sources/Petrel/Core/Types/LexiconDecoding.swift"
 )
+# `KeyedDecodingContainer<LexiconCodingKey>` helpers and the default `toCBORValue()` that
+# generated Foundation decoding calls; split out of `LexiconDecoding.swift`.
+_LEXICON_FOUNDATION_HELPER_SOURCES = [
+    pathlib.Path(__file__).resolve().parents[2] / "Sources/Petrel/Core/Types" / name
+    for name in (
+        "ATProtocolCodable+DefaultCBORValue.swift",
+        "KeyedDecodingContainer+Lexicon.swift",
+        "KeyedDecodingContainer+LexiconLenient.swift",
+    )
+]
 
 # Requires the prelude to declare `OrderedCBORMap` with `adding(key:value:)`.
 CONTAINER_STUB = """
@@ -186,6 +196,7 @@ extension KeyedDecodingContainer {
 # compiled tests exercise the same tag handling Petrel ships.
 CONTAINER_STUB += """
 public enum _PetrelPureDecodeScope {
+    @TaskLocal public static var current: Bool? = nil
     @inline(__always)
     public static func markImpure() {}
 }
@@ -325,13 +336,20 @@ public typealias PetrelJSONCodable = PetrelJSONDecodable & PetrelJSONEncodable
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public protocol _LexiconObjectNewCodable: PetrelJSONCodable {
+    static func _decodeNewCodable(from decoder: inout JSONParserDecoder, hidingTypeTag: Bool) throws(CodingError.Decoding) -> Self
     static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(from decoder: inout D, hidingTypeTag: Bool) throws(CodingError.Decoding) -> Self
     func _encodeNewCodable(to encoder: inout JSONDirectEncoder, withTypeTag typeTag: String?) throws(CodingError.Encoding)
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public extension _LexiconObjectNewCodable {
+    static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(from decoder: inout D, hidingTypeTag _: Bool) throws(CodingError.Decoding) -> Self {
+        try decoder.decode(Self.self)
+    }
     static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> Self {
+        try _decodeNewCodable(from: &decoder, hidingTypeTag: false)
+    }
+    static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> Self {
         try _decodeNewCodable(from: &decoder, hidingTypeTag: false)
     }
     func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
@@ -357,12 +375,26 @@ extension Optional: PetrelJSONDecodable, JSONDecodable where Wrapped: JSONDecoda
 extension Optional: PetrelJSONEncodable, JSONEncodable where Wrapped: JSONEncodable {}
 
 public enum PetrelJSON {
+    public static func encode<T: Encodable>(_ value: T) throws -> Data {
+        try JSONEncoder().encode(value)
+    }
+    public static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+        try JSONDecoder().decode(type, from: data)
+    }
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     public static func decodeNewCodable<T: JSONDecodable>(_ type: T.Type, from _: Data) throws -> T {
         fatalError("stub")
     }
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     public static func encodeNewCodable<T: JSONEncodable>(_ _: T) throws -> Data {
+        Data()
+    }
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    public static func _fastDecodeHook<T: JSONDecodable>(_ type: T.Type, from _: Data) throws -> T {
+        fatalError("stub")
+    }
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    public static func _fastEncodeHook<T: JSONEncodable>(_ _: T) throws -> Data {
         Data()
     }
 }
@@ -580,6 +612,7 @@ public struct JSONDictionaryEncoder {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public struct JSONDirectEncoder {
+    public mutating func encodeNil() throws(CodingError.Encoding) {}
     public mutating func encode<T: CBOREncodable>(_ _: T) throws(CodingError.Encoding) {}
     public mutating func encodeString(_ _: String) throws(CodingError.Encoding) {}
     public mutating func encodeDictionary(
@@ -590,9 +623,11 @@ public struct JSONDirectEncoder {
     }
 }
 
-@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public enum _PetrelNewCodableStrictScope {
     public static var isStrict: Bool { false }
+    public static func withoutStrict<R>(_ body: () throws -> R) rethrows -> R {
+        try body()
+    }
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -819,9 +854,21 @@ public enum _LexiconNewCodableHelpers {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public enum _LexiconUnionNewCoding {
+    public static func decodeFromGeneric<U: JSONDecodable, D: JSONDecoderProtocol & ~Escapable>(
+        _ type: U.Type,
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> U {
+        try decoder.decode(type)
+    }
     public static func decodeMember<T, D: JSONDecoderProtocol & ~Escapable>(
         _ type: T.Type,
         from decoder: inout D
+    ) throws(CodingError.Decoding) -> T {
+        try decoder.decode(type)
+    }
+    public static func decodeMember<T>(
+        _ type: T.Type,
+        from decoder: inout JSONParserDecoder
     ) throws(CodingError.Decoding) -> T {
         try decoder.decode(type)
     }
@@ -873,6 +920,9 @@ public protocol _LexiconObjectCBORCodable: PetrelCBORCodable {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public extension _LexiconObjectCBORCodable {
+    static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(from decoder: inout D, hidingTypeTag _: Bool) throws(CodingError.Decoding) -> Self {
+        try decoder.decode(Self.self)
+    }
     static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> Self {
         try _decodeDAGCBOR(from: &decoder, hidingTypeTag: false)
     }
@@ -920,6 +970,14 @@ public enum PetrelDAGCBOR {
     }
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     public static func encodeNewCodable<T: CBOREncodable>(_ _: T) throws -> Data {
+        Data()
+    }
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    public static func _fastDecodeHook<T: CBORDecodable>(_ type: T.Type, from _: RawSpan) throws -> T {
+        fatalError("stub")
+    }
+    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    public static func _fastEncodeHook<T: CBOREncodable>(_ _: T) throws -> Data {
         Data()
     }
 }
@@ -1055,6 +1113,7 @@ public struct CBORDictionaryEncoder {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public struct CBORDirectEncoder {
+    public mutating func encodeNil() throws(CodingError.Encoding) {}
     public mutating func encode<T: CBOREncodable>(_ _: T) throws(CodingError.Encoding) {}
     public mutating func encodeString(_ _: String) throws(CodingError.Encoding) {}
     public mutating func encodeStructFields(
@@ -1066,6 +1125,10 @@ public struct CBORDirectEncoder {
     }
     public mutating func _beginCanonicalMap(count _: Int, estimatedCapacity _: Int = 0) throws(CodingError.Encoding) {}
     public mutating func _endCanonicalMap() {}
+    public mutating func _beginDynamicCanonicalMap(estimatedCapacity _: Int = 0) throws(CodingError.Encoding) -> Int { 0 }
+    public mutating func _endDynamicCanonicalMap(headerOffset _: Int) throws(CodingError.Encoding) {}
+    public mutating func _abortDynamicCanonicalMap(headerOffset _: Int) {}
+    public mutating func _encodeDynamicMapEntry<T: CBOREncodable>(key _: borrowing String, value _: borrowing T) throws(CodingError.Encoding) {}
     public mutating func _appendPreformattedCBOR(_ _: StaticString) {}
     public mutating func _encodePreformattedCBOR<V>(_ _: StaticString, value _: V) throws(CodingError.Encoding) {}
 }
@@ -1286,6 +1349,12 @@ public enum _LexiconCBORHelpers {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public enum _LexiconUnionCBORCoding {
+    public static func decodeFromGeneric<U: CBORDecodable, D: CBORDecoderProtocol & ~Escapable>(
+        _ type: U.Type,
+        from decoder: inout D
+    ) throws(CodingError.Decoding) -> U {
+        try decoder.decode(type)
+    }
     public static func decodeMember<T, D: CBORDecoderProtocol & ~Escapable>(
         _ type: T.Type,
         from decoder: inout D
@@ -1308,9 +1377,100 @@ public enum _LexiconUnionCBORCoding {
 
 _LEXICON_DECODING_FOUNDATION_ONLY = _LEXICON_DECODING_SOURCE.read_text().split(
     "// MARK: - NewCodable Optional & Cold-Path Decoding Helpers"
-)[0]
+)[0] + "\n".join(source.read_text() for source in _LEXICON_FOUNDATION_HELPER_SOURCES)
 
 CONTAINER_STUB += NEW_CODABLE_STUB + """
+public enum ATProtoNullable<Wrapped: Sendable>: Sendable {
+    case null
+    case value(Wrapped)
+
+    public var value: Wrapped? {
+        switch self {
+        case .null: nil
+        case let .value(value): value
+        }
+    }
+
+    public init(_ value: Wrapped?) {
+        self = value.map { .value($0) } ?? .null
+    }
+}
+
+extension ATProtoNullable: Equatable where Wrapped: Equatable {}
+extension ATProtoNullable: Hashable where Wrapped: Hashable {}
+
+extension ATProtoNullable: Encodable where Wrapped: Encodable {
+    public func encode(to encoder: Encoder) throws {
+        switch self {
+        case .null:
+            var container = encoder.singleValueContainer()
+            try container.encodeNil()
+        case let .value(value):
+            try value.encode(to: encoder)
+        }
+    }
+}
+
+extension ATProtoNullable: Decodable where Wrapped: Decodable {
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if container.decodeNil() {
+            self = .null
+        } else {
+            self = try .value(Wrapped(from: decoder))
+        }
+    }
+}
+
+extension ATProtoNullable where Wrapped: ATProtocolValue {
+    public func toCBORValue() throws -> Any {
+        switch self {
+        case .null: NSNull()
+        case let .value(value): try value.toCBORValue()
+        }
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ATProtoNullable: PetrelJSONDecodable, JSONDecodable where Wrapped: JSONDecodable {
+    public static func decode(
+        from decoder: inout some JSONDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> ATProtoNullable<Wrapped> {
+        if try decoder.decodeNil() { return .null }
+        return try .value(decoder.decode(Wrapped.self))
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ATProtoNullable: PetrelJSONEncodable, JSONEncodable where Wrapped: JSONEncodable {
+    public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+        switch self {
+        case .null: try encoder.encodeNil()
+        case let .value(wrapped): try wrapped.encode(to: &encoder)
+        }
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ATProtoNullable: PetrelCBORDecodable, CBORDecodable where Wrapped: CBORDecodable {
+    public static func decode(
+        from decoder: inout some CBORDecoderProtocol & ~Escapable
+    ) throws(CodingError.Decoding) -> ATProtoNullable<Wrapped> {
+        if try decoder.decodeNil() { return .null }
+        return try .value(decoder.decode(Wrapped.self))
+    }
+}
+
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension ATProtoNullable: PetrelCBOREncodable, CBOREncodable where Wrapped: CBOREncodable {
+    public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        switch self {
+        case .null: try encoder.encodeNil()
+        case let .value(wrapped): try wrapped.encode(to: &encoder)
+        }
+    }
+}
+
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 extension ATProtoData: PetrelJSONCodable, PetrelCBORCodable {
     public static func decode(

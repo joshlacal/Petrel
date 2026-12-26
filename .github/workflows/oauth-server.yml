@@ -25,7 +25,19 @@ name: OAuth server
 'on':
   push:
     branches: [main]
+    paths:
+      - 'Sources/PetrelOAuthServer*/**'
+      - 'Server/**'
+      - 'Package.swift'
+      - 'Package.resolved'
+      - '.github/workflows/oauth-server.yml'
   pull_request:
+    paths:
+      - 'Sources/PetrelOAuthServer*/**'
+      - 'Server/**'
+      - 'Package.swift'
+      - 'Package.resolved'
+      - '.github/workflows/oauth-server.yml'
   schedule:
     - cron: '17 6 * * *'
   workflow_dispatch:
@@ -41,11 +53,12 @@ jobs:
   server-macos:
     name: Server package (macOS)
     if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+    timeout-minutes: 120
     runs-on: xcode-27
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Package.resolved is what default traits resolve
@@ -89,10 +102,11 @@ jobs:
   server-linux:
     name: Server package (Linux, Swift 6.4.2)
     if: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+    timeout-minutes: 120
     runs-on: ubuntu-24.04
     container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install system dependencies
@@ -138,13 +152,14 @@ jobs:
   ts-client-interop:
     name: TypeScript client against Swift and Rust OAuth servers
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    timeout-minutes: 90
     runs-on: ubuntu-24.04
     container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4
     env:
       NODE_VERSION: v22.23.5
       NODE_SHA256: cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install system dependencies
@@ -202,7 +217,7 @@ jobs:
             --commit "$GITHUB_SHA" --log "../ts-rust-interop-transcript-${GITHUB_SHA}.log"
       - name: Keep the interop transcripts
         if: ${{ always() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ts-interop-transcript-${{ github.sha }}
           path: |
@@ -216,13 +231,14 @@ jobs:
     # @atproto/repo: full export, MST root, diff CAR, record proofs. Root package.
     name: TypeScript reference against Petrel-written repositories
     if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    timeout-minutes: 90
     runs-on: ubuntu-24.04
     container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4
     env:
       NODE_VERSION: v22.23.5
       NODE_SHA256: cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install system dependencies
@@ -255,14 +271,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p /tmp/repo-ts-interop
-          cp Tests/PetrelRepoTests/Vectors/repo-ts-interop/package.json /tmp/repo-ts-interop/
-          npm install --prefix /tmp/repo-ts-interop --no-audit --no-fund
+          mkdir -p "$RUNNER_TEMP/repo-ts-interop"
+          cp Tests/PetrelRepoTests/Vectors/repo-ts-interop/package.json \
+            Tests/PetrelRepoTests/Vectors/repo-ts-interop/package-lock.json \
+            "$RUNNER_TEMP/repo-ts-interop/"
+          npm ci --prefix "$RUNNER_TEMP/repo-ts-interop" --ignore-scripts --no-audit --no-fund
       - name: Run the interop test
         shell: bash
         run: |
           set -euo pipefail
           echo "commit under test: ${GITHUB_SHA}"
           node --version
-          export PETREL_TS_INTEROP_DIR=/tmp/repo-ts-interop
+          export PETREL_TS_INTEROP_DIR="$RUNNER_TEMP/repo-ts-interop"
           swift test --filter RepositoryTypeScriptInteropTests

@@ -79,6 +79,10 @@ impl ScopeParameterValues {
         self.slots.insert(key, Slot { values, stated });
     }
 
+    pub(crate) fn remove(&mut self, key: &str) {
+        self.slots.remove(key);
+    }
+
     pub(crate) fn contains(&self, key: &str, value: &str) -> bool {
         self.multiple(key).iter().any(|item| item == value)
     }

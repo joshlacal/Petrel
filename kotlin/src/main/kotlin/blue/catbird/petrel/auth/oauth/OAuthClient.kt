@@ -59,6 +59,38 @@ data class OAuthCallbackOutcome(
 )
 
 /**
+ * Ephemeral P-256 DPoP key stored in the [OAuthClient]'s [DpopKeyStore] for out-of-band token
+ * acquisition flows (such as `org.atgrp.internal.provisionGroup`) prior to [OAuthClient.adoptOAuthSession].
+ */
+data class EphemeralDpopKey(
+    val keyId: String,
+    val jkt: String,
+)
+
+/**
+ * Single-use DPoP proof (without `ath`) and optional confidential client assertion minted for one
+ * HTTP attempt against an OAuth or provisioning endpoint.
+ */
+data class DpopClientAuthMaterial(
+    val dpopProof: String,
+    val clientId: String,
+    val clientAssertionType: String? = null,
+    val clientAssertion: String? = null,
+) {
+    override fun toString(): String =
+        "DpopClientAuthMaterial(clientId=$clientId, hasAssertion=${clientAssertion != null})"
+}
+
+/**
+ * Result of [OAuthClient.adoptOAuthSession].
+ */
+data class AdoptedOAuthSession(
+    val session: OAuthSession,
+    val account: OAuthAccount,
+    val record: OAuthSessionRecord,
+)
+
+/**
  * Production AT Protocol OAuth 2.1 client supporting:
  * - Protected Resource & Authorization Server `.well-known` metadata discovery (refusing redirects & cleartext)
  * - PKCE (`S256`)
@@ -166,6 +198,7 @@ class OAuthClient(
         val sub: String,
         val scope: String,
         val dpop_jkt: String? = null,
+        val member: String? = null,
     )
 
     @Serializable
@@ -662,7 +695,14 @@ class OAuthClient(
             throw OAuthException.Metadata(e)
         }
 
-        val session = buildValidatedSession(tokens, did, clockEpochSeconds(), oldRefresh = null, expectedJkt = flow.dpopJkt)
+        val session = buildValidatedSession(
+            tokens = tokens,
+            did = did,
+            now = clockEpochSeconds(),
+            oldRefresh = null,
+            expectedJkt = flow.dpopJkt,
+            existingMember = null,
+        )
         val account = OAuthAccount(
             did = did,
             handle = identity.handle,
@@ -784,7 +824,14 @@ class OAuthClient(
                     val tokens = decodeTokenResponse(bodyBytes)
                     val subjectDid = DID.parse(tokens.sub).value
                     if (subjectDid != did) throw OAuthException.InvalidResponse()
-                    buildValidatedSession(tokens, did, clockEpochSeconds(), oldRefresh = refreshToken, expectedJkt = current.dpopJkt)
+                    buildValidatedSession(
+                        tokens = tokens,
+                        did = did,
+                        now = clockEpochSeconds(),
+                        oldRefresh = refreshToken,
+                        expectedJkt = current.dpopJkt,
+                        existingMember = current.session.member,
+                    )
                 } catch (t: Throwable) {
                     revokeReturnedBestEffort(server, key, bodyBytes)
                     if (t is OAuthException) throw t else throw OAuthException.InvalidResponse()
@@ -841,6 +888,264 @@ class OAuthClient(
             state.recordSuccess()
             revoked
         }
+    }
+
+    // -----------------------------------------------------------------------
+    // Out-of-Band Session Adoption & Ephemeral DPoP Provisioning Hooks
+    // -----------------------------------------------------------------------
+
+    /**
+     * Generates and persists a fresh P-256 DPoP keypair in the client's [DpopKeyStore].
+     * Callers that do not subsequently pass this key to [adoptOAuthSession] MUST call
+     * [discardEphemeralDpopKey] to erase the key and any cached nonces.
+     */
+    suspend fun createEphemeralDpopKey(): EphemeralDpopKey {
+        val keyId = randomBase64Url(32)
+        val key = keyStore.create(keyId)
+        val jkt = try {
+            key.thumbprint()
+        } catch (e: DpopException) {
+            runCatching { keyStore.delete(keyId) }
+            throw OAuthException.Dpop(e)
+        }
+        return EphemeralDpopKey(keyId = keyId, jkt = jkt)
+    }
+
+    /**
+     * Erases an unused [EphemeralDpopKey] and any cached AS/resource nonces bound to it.
+     */
+    suspend fun discardEphemeralDpopKey(key: EphemeralDpopKey) {
+        asNonces.clearKey(key.jkt)
+        resourceNonces.clearKey(key.jkt)
+        runCatching { keyStore.delete(key.keyId) }
+    }
+
+    /**
+     * Mints a fresh single-use DPoP proof (with NO `ath` claim) and, when configured with a
+     * confidential client authentication strategy (`PrivateKeyJwt` or `Cab`), a fresh client
+     * assertion targeting [assertionAudience]. Public clients receive `clientAssertion = null`
+     * and `clientAssertionType = null`.
+     */
+    suspend fun createEndpointDpopAuth(
+        key: EphemeralDpopKey,
+        method: String,
+        targetUrl: String,
+        assertionAudience: String,
+        nonce: String? = null,
+    ): DpopClientAuthMaterial {
+        val origin = DpopProof.canonicalOrigin(targetUrl, allowFragment = false)
+            ?.takeIf { permitsUrl(it) }
+            ?: throw OAuthException.Metadata(OAuthMetadataException.InvalidOrigin())
+        if (!permitsUrl(origin)) {
+            throw OAuthException.Metadata(OAuthMetadataException.InvalidOrigin())
+        }
+        val signer = boundKey(key.keyId, key.jkt)
+        val proof = try {
+            DpopProof.create(
+                signer = signer,
+                method = method,
+                targetUrl = targetUrl,
+                nowEpochSeconds = clockEpochSeconds(),
+                accessToken = null,
+                nonce = nonce,
+            )
+        } catch (e: DpopException) {
+            throw OAuthException.Dpop(e)
+        }
+        val assertion = buildClientAssertion(assertionAudience, signer)
+        return DpopClientAuthMaterial(
+            dpopProof = proof,
+            clientId = config.clientId,
+            clientAssertionType = if (assertion != null) ASSERTION_TYPE else null,
+            clientAssertion = assertion,
+        )
+    }
+
+    /**
+     * Executes a JSON `POST` authenticated by an ephemeral DPoP proof (no `ath`) and optional
+     * confidential client assertion, automatically handling a single `use_dpop_nonce` retry with
+     * a fresh `jti` and fresh client assertion on the retry attempt.
+     */
+    suspend fun executeDpopProtectedPost(
+        key: EphemeralDpopKey,
+        targetUrl: String,
+        assertionAudience: String,
+        extraHeaders: Map<String, String> = emptyMap(),
+        buildJsonBody: (DpopClientAuthMaterial) -> String,
+    ): Pair<HttpResponse, ByteArray> {
+        val origin = DpopProof.canonicalOrigin(targetUrl, allowFragment = false)
+            ?.takeIf { permitsUrl(it) }
+            ?: throw OAuthException.Metadata(OAuthMetadataException.InvalidOrigin())
+        if (!permitsUrl(origin)) {
+            throw OAuthException.Metadata(OAuthMetadataException.InvalidOrigin())
+        }
+
+        var nonce = asNonces.get(key.jkt, targetUrl)
+        for (attempt in 0..1) {
+            val authMaterial = createEndpointDpopAuth(
+                key = key,
+                method = "POST",
+                targetUrl = targetUrl,
+                assertionAudience = assertionAudience,
+                nonce = nonce,
+            )
+            val bodyJson = buildJsonBody(authMaterial)
+
+            val (resp, bodyBytes) = try {
+                http.preparePost(targetUrl) {
+                    header(HttpHeaders.ContentType, "application/json")
+                    header(HttpHeaders.Accept, "application/json")
+                    header("DPoP", authMaterial.dpopProof)
+                    extraHeaders.forEach { (name, value) ->
+                        if (!name.equals("DPoP", ignoreCase = true) &&
+                            !name.equals(HttpHeaders.ContentType, ignoreCase = true)
+                        ) {
+                            header(name, value)
+                        }
+                    }
+                    setBody(bodyJson)
+                }.execute { it to readBoundedBytes(it, MAX_OAUTH_RESPONSE_BYTES) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                throw OAuthException.Transport("DPoP POST request failed: ${t.message}", t)
+            }
+
+            if (resp.status.value in 300..399) {
+                throw OAuthException.Redirect()
+            }
+            val updatedNonce = runCatching {
+                DpopProof.extractNonceHeader(resp.headers.getAll("DPoP-Nonce").orEmpty())
+            }.getOrNull()
+
+            if (updatedNonce != null) {
+                asNonces.put(key.jkt, targetUrl, updatedNonce)
+                if (attempt == 0 && isUseDpopNonce(resp, bodyBytes)) {
+                    nonce = updatedNonce
+                    continue
+                }
+            }
+            return resp to bodyBytes
+        }
+        error("unreachable")
+    }
+
+    /**
+     * Best-effort RFC 7009 revocation for tokens returned alongside an [EphemeralDpopKey] when
+     * post-issuance verification (e.g. DID-document `#atproto_pds` confirmation) fails.
+     */
+    suspend fun revokeTokenWithEphemeralKeyBestEffort(
+        key: EphemeralDpopKey,
+        pdsUrl: String,
+        tokenResponseBytes: ByteArray,
+        expectedIssuer: String? = null,
+    ) {
+        val signer = runCatching { boundKey(key.keyId, key.jkt) }.getOrNull() ?: return
+        val server = runCatching { discoverPds(pdsUrl, expectedIssuer = expectedIssuer) }.getOrNull() ?: return
+        revokeReturnedBestEffort(server, signer, tokenResponseBytes)
+    }
+
+    /**
+     * Validates and persists an externally obtained, DPoP-bound OAuth token response (for example,
+     * from `org.atgrp.internal.provisionGroup`) under [did].
+     *
+     * Callers MUST verify the target account's DID document (`#atproto_pds == pdsUrl`) before
+     * invoking this method.
+     */
+    suspend fun adoptOAuthSession(
+        did: String,
+        pdsUrl: String,
+        expectedIssuer: String,
+        key: EphemeralDpopKey,
+        tokenResponseBytes: ByteArray,
+        handle: String? = null,
+        authorizationServer: AuthorizationServerMetadata? = null,
+        setAsCurrent: Boolean = true,
+    ): AdoptedOAuthSession {
+        val canonicalDid = try {
+            DID.parse(did).value
+        } catch (_: Exception) {
+            throw OAuthException.InvalidResponse()
+        }
+        val pdsOrigin = DpopProof.canonicalOrigin(pdsUrl, allowFragment = false)
+            ?.takeIf { permitsUrl(it) }
+            ?: throw OAuthException.Metadata(OAuthMetadataException.InvalidOrigin())
+        val issuerOrigin = DpopProof.canonicalOrigin(expectedIssuer, allowFragment = false)
+            ?.takeIf { permitsUrl(it) }
+            ?: throw OAuthException.Metadata(OAuthMetadataException.InvalidOrigin())
+        if (OAuthOriginPolicy.isCanonicalLoopbackOriginOrUrl(issuerOrigin) &&
+            !OAuthOriginPolicy.isCanonicalLoopbackOriginOrUrl(pdsOrigin)
+        ) {
+            throw OAuthException.Metadata(OAuthMetadataException.InvalidOrigin())
+        }
+
+        val validatedAs = authorizationServer?.let { meta ->
+            val server = try {
+                meta.validate(issuerOrigin, authMethod())
+            } catch (e: OAuthMetadataException) {
+                throw OAuthException.Metadata(e)
+            }
+            try {
+                server.validatesResource(pdsOrigin)
+            } catch (e: OAuthMetadataException) {
+                throw OAuthException.Metadata(e)
+            }
+            server
+        }
+
+        // Verify the ephemeral DPoP key still exists in our store and matches the expected thumbprint.
+        boundKey(key.keyId, key.jkt)
+
+        val tokens = decodeTokenResponse(tokenResponseBytes)
+        val tokenSub = try {
+            DID.parse(tokens.sub).value
+        } catch (_: Exception) {
+            throw OAuthException.InvalidResponse()
+        }
+        if (tokenSub != canonicalDid) {
+            throw OAuthException.InvalidResponse()
+        }
+
+        val session = buildValidatedSession(
+            tokens = tokens,
+            did = canonicalDid,
+            now = clockEpochSeconds(),
+            oldRefresh = null,
+            expectedJkt = key.jkt,
+            existingMember = null,
+        )
+        val account = OAuthAccount(
+            did = canonicalDid,
+            handle = handle,
+            pds = pdsOrigin,
+            authorizationServer = validatedAs?.metadata,
+            expectedIssuer = validatedAs?.issuer ?: issuerOrigin,
+        )
+        val record = OAuthSessionRecord(
+            account = account,
+            session = session,
+            dpopKeyId = key.keyId,
+            dpopJkt = key.jkt,
+        )
+
+        val refreshState = refreshStateFor(canonicalDid)
+        refreshState.mutex.withLock {
+            val previous = storage.getSession(canonicalDid)
+            storage.saveSession(record)
+            refreshState.recordSuccess()
+            refreshState.usedRefreshDigests.clear()
+            if (previous != null && previous.dpopKeyId != record.dpopKeyId) {
+                if (previous.dpopJkt != record.dpopJkt) {
+                    asNonces.clearKey(previous.dpopJkt)
+                    resourceNonces.clearKey(previous.dpopJkt)
+                }
+                runCatching { keyStore.delete(previous.dpopKeyId) }
+            }
+        }
+        if (setAsCurrent) {
+            runCatching { storage.saveCurrentDid(canonicalDid) }
+        }
+        return AdoptedOAuthSession(session = session, account = account, record = record)
     }
 
     // -----------------------------------------------------------------------
@@ -1397,6 +1702,7 @@ class OAuthClient(
             now: Long,
             oldRefresh: String?,
             expectedJkt: String,
+            existingMember: String? = null,
         ): OAuthSession {
             if (!tokens.token_type.equals("DPoP", ignoreCase = true) ||
                 !isValidAccessToken(tokens.access_token) ||
@@ -1404,6 +1710,13 @@ class OAuthClient(
                 (tokens.dpop_jkt != null && tokens.dpop_jkt != expectedJkt)
             ) {
                 throw OAuthException.InvalidResponse()
+            }
+            val validatedMember = tokens.member?.let { rawMember ->
+                try {
+                    DID.parse(rawMember).value
+                } catch (_: Exception) {
+                    throw OAuthException.InvalidResponse()
+                }
             }
             val scope = runCatching { ScopeSet.parse(tokens.scope) }.getOrNull()
                 ?: throw OAuthException.InvalidResponse()
@@ -1421,6 +1734,7 @@ class OAuthClient(
                 createdAtEpochSeconds = now,
                 expiresInSeconds = expiresIn,
                 scope = scope.scopeString(),
+                member = validatedMember ?: existingMember,
             )
         }
 

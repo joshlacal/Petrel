@@ -5,7 +5,7 @@ import Petrel
 // lexicon: 1, id: com.example.widget.submitUnion
 
 /// A procedure whose input is a union of refs.
-public enum ComExampleWidgetSubmitUnion {
+public struct ComExampleWidgetSubmitUnion {
     public static let typeIdentifier = "com.example.widget.submitUnion"
     public static let typeNSID = NSID(_validatedNSID: "com.example.widget.submitUnion", authority: "com.example.widget", name: "submitUnion")
 
@@ -25,6 +25,7 @@ public enum ComExampleWidgetSubmitUnion {
             self = .comExampleWidgetNote(value)
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: LexiconCodingKey.self)
             let typeValue = try container.decode(String.self, forKey: "$type")
@@ -42,6 +43,7 @@ public enum ComExampleWidgetSubmitUnion {
             }
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             switch self {
             case let .comExampleWidgetDefsGadget(value):
@@ -96,6 +98,12 @@ public enum ComExampleWidgetSubmitUnion {
         @inline(never)
         @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> InputUnion {
+            try _LexiconUnionNewCoding.decodeFromGeneric(Self.self, from: &decoder)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> InputUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
                     try d.decodeString(_NewCodableTypeTagVisitor())
@@ -104,7 +112,7 @@ public enum ComExampleWidgetSubmitUnion {
                 }
                 if case ._petrelUnknown = tag {
                     return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(ATProtocolUnknown.decode(from: &d))
+                        try .unexpected(d.decode(ATProtocolUnknown.self))
                     }
                 }
                 return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
@@ -125,88 +133,13 @@ public enum ComExampleWidgetSubmitUnion {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .comExampleWidgetDefsGadget(value):
                 try _LexiconUnionNewCoding.encodeMember(value, typeTag: "com.example.widget.defs#gadget", to: &encoder)
             case let .comExampleWidgetNote(value):
                 try _LexiconUnionNewCoding.encodeMember(value, typeTag: "com.example.widget.note", to: &encoder)
-            case let .unexpected(container):
-                try container.encode(to: &encoder)
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> InputUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "InputUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(ATProtocolUnknown.decode(from: &d))
-                    }
-                }
-                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case .comExampleWidgetDefsGadget:
-                        return try .comExampleWidgetDefsGadget(
-                            _LexiconUnionCBORCoding.decodeMember(ComExampleWidgetDefs.Gadget.self, from: &d)
-                        )
-                    case .comExampleWidgetNote:
-                        return try .comExampleWidgetNote(
-                            _LexiconUnionCBORCoding.decodeMember(ComExampleWidgetNote.self, from: &d)
-                        )
-                    case ._petrelUnknown:
-                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "InputUnion: unexpected unknown tag")
-                    }
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> InputUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "InputUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(d.decode(ATProtocolUnknown.self))
-                    }
-                }
-                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case .comExampleWidgetDefsGadget:
-                        return try .comExampleWidgetDefsGadget(
-                            _LexiconUnionCBORCoding.decodeMember(ComExampleWidgetDefs.Gadget.self, from: &d)
-                        )
-                    case .comExampleWidgetNote:
-                        return try .comExampleWidgetNote(
-                            _LexiconUnionCBORCoding.decodeMember(ComExampleWidgetNote.self, from: &d)
-                        )
-                    case ._petrelUnknown:
-                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "InputUnion: unexpected unknown tag")
-                    }
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
-            switch self {
-            case let .comExampleWidgetDefsGadget(value):
-                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "com.example.widget.defs#gadget", to: &encoder)
-            case let .comExampleWidgetNote(value):
-                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "com.example.widget.note", to: &encoder)
             case let .unexpected(container):
                 try container.encode(to: &encoder)
             }
@@ -248,25 +181,6 @@ public enum ComExampleWidgetSubmitUnion {
         public func isEqual(to other: any ATProtocolValue) -> Bool {
             guard let other = other as? InputUnion else { return false }
             return self == other
-        }
-
-        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
-        /// own entries in order (see OrderedCBORMap.unionVariant).
-        public func toCBORValue() throws -> Any {
-            switch self {
-            case let .comExampleWidgetDefsGadget(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "com.example.widget.defs#gadget",
-                    payload: value.toCBORValue()
-                )
-            case let .comExampleWidgetNote(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "com.example.widget.note",
-                    payload: value.toCBORValue()
-                )
-            case let .unexpected(container):
-                return try container.toCBORValue()
-            }
         }
     }
 }
@@ -325,35 +239,21 @@ public extension ATProtoClient.Com.Example.Widget {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ComExampleWidgetSubmitUnion.InputUnion: PetrelJSONCodable, PetrelCBORCodable {}
+extension ComExampleWidgetSubmitUnion.InputUnion: PetrelJSONCodable {}
 
 extension ComExampleWidgetSubmitUnion.InputUnion: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ComExampleWidgetSubmitUnion.InputUnion: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }

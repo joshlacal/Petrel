@@ -1,0 +1,32 @@
+{
+  "lexicon": 1,
+  "id": "org.atgrp.internal.removeFounder",
+  "defs": {
+    "main": {
+      "type": "procedure",
+      "description": "Stop starting groups for someone. The groups they started stay as they are, and a code they used before doesn't admit them again. The host's operators are founders whatever this says. Only the accounts the host names as its operators (HOST_ADMINS) may ask, by service auth.",
+      "input": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "did"
+          ],
+          "properties": {
+            "did": {
+              "type": "string",
+              "format": "did"
+            }
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    }
+  }
+}

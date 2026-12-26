@@ -160,11 +160,12 @@ class IdentifierTests(unittest.TestCase):
             {"main": object_def({"created-at": {"type": "string"}, "default": {"type": "boolean"}}, required=["created-at"])},
         )
         self.assertIn("public let createdAt: String", generated)
-        self.assertIn('case createdAt = "created-at"', generated)
+        self.assertIn('container.decode(String.self, forKey: "created-at")', generated)
+        self.assertIn('try container.encode(self.createdAt, forKey: "created-at")', generated)
         self.assertIn('map.append(key: "created-at", value: createdAtValue)', generated)
         self.assertIn('["$type", "created-at", "default"]', generated)
         self.assertIn("public let `default`: Bool?", generated)
-        self.assertRegex(generated, r"case `default`\n")
+        self.assertIn('try container.encode(value, forKey: "default")', generated)
 
     def test_property_names_that_could_escape_a_literal_are_still_rejected(self):
         for name in ('a"b', "a b", "a\\(b)", "a\nb", ""):
@@ -314,7 +315,7 @@ class ObjectShapeTests(unittest.TestCase):
         self.assertIn("public let bag: [String: ATProtoData]?", generated)
         # An inline object has no name, so it has no static `typeIdentifier` constant.
         meta = generated[generated.index("public struct ViewMeta:"):]
-        meta = meta[: meta.index("private enum CodingKeys")]
+        meta = meta[: meta.index("public struct ViewParts:")]
         self.assertNotIn("static let typeIdentifier", meta)
 
     def test_objects_and_records_keep_undeclared_fields(self):
@@ -365,7 +366,7 @@ class ObjectShapeTests(unittest.TestCase):
             },
         )
         record, detail = generated.split("public struct Detail:", 1)
-        self.assertIn("try container.encode(Self.typeIdentifier, forKey: .typeIdentifier)", record)
+        self.assertIn('try container.encode(Self.typeIdentifier, forKey: "$type")', record)
         self.assertIn('map.append(key: "$type", value: Self.typeIdentifier)', record)
         self.assertNotIn("encode(Self.typeIdentifier", detail)
         self.assertNotIn('key: "$type"', detail)
@@ -383,12 +384,12 @@ class ObjectShapeTests(unittest.TestCase):
         )
         self.assertIn("public let swap: ATProtoNullable<CIDString>?", generated)
         self.assertIn("swap: ATProtoNullable<CIDString>? = nil,", generated)
-        self.assertIn('if try container.decodeNil(forKey: "swap") {', generated)
+        self.assertIn('try container.decodeTriState(ATProtoNullable<CIDString>.self, forKey: "swap")', generated)
         self.assertIn("if let value = self.swap {", generated)
-        self.assertIn("try container.encode(value, forKey: .swap)", generated)
+        self.assertIn('try container.encode(value, forKey: "swap")', generated)
         # Required and nullable stays a plain optional whose key must be present.
         self.assertIn("public let must: String?", generated)
-        self.assertIn('guard container.contains("must") else {', generated)
+        self.assertIn('try container.decodeRequiredNullable(String.self, forKey: "must")', generated)
         # Optional and not nullable: null is rejected in strict mode.
         self.assertIn('try container.decodeIfPresent(String.self, forKey: "may", rejectingNull: strict)', generated)
 

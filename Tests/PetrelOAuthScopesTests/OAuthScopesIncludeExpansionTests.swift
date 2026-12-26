@@ -144,11 +144,14 @@ struct OAuthScopesIncludeExpansionTests {
         {"type":"permission-set","permissions":[
           {"type":"permission","resource":"nonsense","collection":["com.example.calendar.event"]}]}
         """) == [])
-        // `space` is not a resource the permission specification defines.
+    }
+
+    @Test
+    func spaceResourcesExpandWithinAuthority() throws {
         #expect(try compile(auth, """
         {"type":"permission-set","permissions":[
           {"type":"permission","resource":"space","spaceType":"com.example.calendar.group"}]}
-        """) == [])
+        """) == ["space:com.example.calendar.group"])
     }
 
     // MARK: - rpc (:218-443)

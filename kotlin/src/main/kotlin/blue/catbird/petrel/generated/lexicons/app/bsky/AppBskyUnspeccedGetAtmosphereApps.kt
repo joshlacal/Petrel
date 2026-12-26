@@ -25,7 +25,8 @@ object AppBskyUnspeccedGetAtmosphereAppsDefs {
         val logo: URI? = null,/** The app's banner, using its account banner when available. */        @SerialName("banner")
         val banner: URI? = null,        @SerialName("url")
         val url: URI? = null,        @SerialName("category")
-        val category: String? = null,/** The app's optional Bluesky account profile. Omitted when no profile is configured or the profile is unavailable. */        @SerialName("profile")
+        val category: String? = null,/** Hex color (#rrggbb) to show behind the app's avatar. */        @SerialName("overlayColor")
+        val overlayColor: String? = null,/** The app's optional Bluesky account profile. Omitted when no profile is configured or the profile is unavailable. */        @SerialName("profile")
         val profile: AppBskyActorDefsProfileViewDetailed? = null    ) {
         companion object {
             const val TYPE_IDENTIFIER = "app.bsky.unspecced.getAtmosphereApps#appCard"
@@ -34,7 +35,7 @@ object AppBskyUnspeccedGetAtmosphereAppsDefs {
 
 @Serializable
     data class AppBskyUnspeccedGetAtmosphereAppsParameters(
-// Only return apps with this category (exact match). Omit to return all apps.        @SerialName("category")
+// Use 'featured' to return up to 10 featured apps in curated order. Other values match the app card's category exactly. Omit to return all apps.        @SerialName("category")
         val category: String? = null    )
 
     @Serializable

@@ -101,19 +101,6 @@ struct ScopeAdmissionMeaningTests {
 
     // MARK: - The property
 
-    private static let extraScopes = [
-        "rpc:com.example.method?aud=did:web:example.com%23svc%26admin",
-        "rpc:com.example.method?aud=did:web:example.com%23svc%2526admin",
-        "rpc:com.example.method?aud=did:web:example.com%23a%2541",
-        "rpc:com.example.method?aud=did:web:example.com%23aA",
-        "rpc:com.example.method?aud=did:web:localhost%253A8080%23svc",
-        "blob?accept=image/png&accept=image/svg%2Bxml", "blob:image/svg+xml", "blob:IMAGE/PNG",
-        "repo:app.bsky.feed.post", "repo:app.bsky.feed.post?action=create", "repo:*?action=delete",
-        "rpc:app.bsky.feed.getFeed?aud=*", "rpc:*?aud=did:web:api.example.com%23svc",
-        "account:email", "account:email?action=manage", "account:email?action=read&action=manage",
-        "identity:handle", "identity:*", "include:app.example.authBasic",
-    ]
-
     /// What `scope` asks for, as concrete requests for the matchers, with each
     /// wildcard replaced by several things it stands for.
     private static func allowed(_ scope: ATProtoScope, by set: ATProtoScopeSet) -> Bool? {
@@ -146,6 +133,8 @@ struct ScopeAdmissionMeaningTests {
         case let .identity(permission):
             let attributes = permission.attr == .any ? IdentityAttribute.allCases : [permission.attr]
             return attributes.allSatisfy { set.allowsIdentity(.init(attr: $0)) }
+        case let .space(permission):
+            return allowedSpace(permission, by: set)
         case .atproto, .transitionGeneric, .transitionEmail, .transitionChatBsky, .include:
             return nil
         }
@@ -311,6 +300,45 @@ struct ScopeAdmissionMeaningTests {
             guard let include = try? IncludeScope.parse(row.scope) else { continue }
             let permissions = include.expand(row.permissionSet)
             #expect(try include.expandToScopeStrings(row.permissionSet) == permissions.map { try $0.canonicalScopeString() })
+        }
+    }
+}
+
+private extension ScopeAdmissionMeaningTests {
+    static let extraScopes = [
+        "rpc:com.example.method?aud=did:web:example.com%23svc%26admin",
+        "rpc:com.example.method?aud=did:web:example.com%23svc%2526admin",
+        "rpc:com.example.method?aud=did:web:example.com%23a%2541",
+        "rpc:com.example.method?aud=did:web:example.com%23aA",
+        "rpc:com.example.method?aud=did:web:localhost%253A8080%23svc",
+        "blob?accept=image/png&accept=image/svg%2Bxml", "blob:image/svg+xml", "blob:IMAGE/PNG",
+        "repo:app.bsky.feed.post", "repo:app.bsky.feed.post?action=create", "repo:*?action=delete",
+        "rpc:app.bsky.feed.getFeed?aud=*", "rpc:*?aud=did:web:api.example.com%23svc",
+        "account:email", "account:email?action=manage", "account:email?action=read&action=manage",
+        "identity:handle", "identity:*", "include:app.example.authBasic",
+    ]
+
+    static func allowedSpace(_ permission: SpacePermission, by set: ATProtoScopeSet) -> Bool {
+        let types = permission.spaceType == .any ? ["com.example.forum", "com.example.other"] : [permission.spaceType.stringValue]
+        let authorities = permission.authority == .any ? ["did:plc:abc1234567890abcdefghijk", "did:plc:def1234567890abcdefghijk"] : [permission.authority.stringValue]
+        let skeys = permission.skey == .any ? ["default", "other"] : [permission.skey.stringValue]
+        let cols = permission.collection.flatMap { $0 == .any ? ["app.bsky.feed.post", "com.example.sample.record"] : [$0.stringValue] }
+        return types.allSatisfy { spaceType in
+            authorities.allSatisfy { authority in
+                skeys.allSatisfy { skey in
+                    let target = SpaceTarget(spaceType: spaceType, authority: authority, skey: skey)
+                    guard permission.manage.allSatisfy({ set.allowsSpace(target, operation: .manage($0)) }) else { return false }
+                    return permission.action.allSatisfy { action in
+                        switch action {
+                        case .read: set.allowsSpace(target, operation: .read)
+                        case .readSelf: set.allowsSpace(target, operation: .readSelf)
+                        case .create: cols.allSatisfy { set.allowsSpace(target, operation: .create(collection: $0)) }
+                        case .update: cols.allSatisfy { set.allowsSpace(target, operation: .update(collection: $0)) }
+                        case .delete: cols.allSatisfy { set.allowsSpace(target, operation: .delete(collection: $0)) }
+                        }
+                    }
+                }
+            }
         }
     }
 }

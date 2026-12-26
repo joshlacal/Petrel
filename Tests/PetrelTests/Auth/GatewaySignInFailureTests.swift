@@ -196,9 +196,10 @@
             }
         }
 
-        @Test("A gateway host that resolves to nothing is named, and nothing is sent")
+        @Test("A non-exempt gateway host that resolves to nothing is named, and nothing is sent")
         func hostLookupFailed() async throws {
-            try await withGateway(dns: []) { strategy, _ in
+            let nonExemptGatewayURL = try #require(URL(string: "http://localhost:8080"))
+            try await withGateway(gatewayURL: nonExemptGatewayURL, dns: []) { strategy, _ in
                 _ = try await strategy.startOAuthFlow(identifier: "alice.test")
                 let failure = await signInFailure(strategy, callback: "\(Self.callbackBase)?code=\(Self.validCode)")
                 #expect(failure == .hostLookupFailed)

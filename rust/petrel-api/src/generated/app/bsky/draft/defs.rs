@@ -578,6 +578,8 @@ pub struct DraftPost {
     pub text: String,
     /// Self-label values for this post. Effectively content warnings.
     pub labels: Option<DraftPostLabels>,
+    /// The author-selected topic of the post.
+    pub topic: Option<crate::generated::app::bsky::feed::post::Topic>,
     pub embed_images: Option<Vec<DraftEmbedImage>>,
     pub embed_gallery: Option<DraftEmbedGallery>,
     pub embed_videos: Option<Vec<DraftEmbedVideo>>,
@@ -588,12 +590,13 @@ pub struct DraftPost {
 
 impl DraftPost {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.draft.defs#draftPost";
-    pub const DECLARED_FIELDS: &'static [&'static str] = &["text", "labels", "embedImages", "embedGallery", "embedVideos", "embedExternals", "embedRecords"];
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["text", "labels", "topic", "embedImages", "embedGallery", "embedVideos", "embedExternals", "embedRecords"];
 
     pub fn new(text: String) -> Self {
         Self {
             text,
             labels: None,
+            topic: None,
             embed_images: None,
             embed_gallery: None,
             embed_videos: None,
@@ -617,6 +620,13 @@ impl DraftPost {
     pub fn clear_labels(&mut self) {
         self.labels = None;
         petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "labels");
+    }
+
+    /// Clears `topic` and removes any degraded raw `"topic"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_topic(&mut self) {
+        self.topic = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "topic");
     }
 
     /// Clears `embed_images` and removes any degraded raw `"embedImages"`
@@ -660,6 +670,7 @@ impl DraftPost {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("text", &self.text)?;
         writer.optional("labels", &self.labels)?;
+        writer.optional("topic", &self.topic)?;
         writer.optional("embedImages", &self.embed_images)?;
         writer.optional("embedGallery", &self.embed_gallery)?;
         writer.optional("embedVideos", &self.embed_videos)?;
@@ -675,6 +686,7 @@ impl petrel_core::ToValue for DraftPost {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("text", &self.text)?;
         writer.optional("labels", &self.labels)?;
+        writer.optional("topic", &self.topic)?;
         writer.optional("embedImages", &self.embed_images)?;
         writer.optional("embedGallery", &self.embed_gallery)?;
         writer.optional("embedVideos", &self.embed_videos)?;
@@ -691,7 +703,7 @@ impl petrel_core::ToValue for DraftPost {
                 serializer,
             );
         }
-        let len = 1usize + usize::from(self.labels.is_some()) + usize::from(self.embed_images.is_some()) + usize::from(self.embed_gallery.is_some()) + usize::from(self.embed_videos.is_some()) + usize::from(self.embed_externals.is_some()) + usize::from(self.embed_records.is_some());
+        let len = 1usize + usize::from(self.labels.is_some()) + usize::from(self.topic.is_some()) + usize::from(self.embed_images.is_some()) + usize::from(self.embed_gallery.is_some()) + usize::from(self.embed_videos.is_some()) + usize::from(self.embed_externals.is_some()) + usize::from(self.embed_records.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, None)?;
         serde::ser::SerializeMap::end(map)
@@ -712,7 +724,7 @@ impl petrel_core::ToValue for DraftPost {
                 serializer,
             );
         }
-        let len = 2 + usize::from(self.labels.is_some()) + usize::from(self.embed_images.is_some()) + usize::from(self.embed_gallery.is_some()) + usize::from(self.embed_videos.is_some()) + usize::from(self.embed_externals.is_some()) + usize::from(self.embed_records.is_some());
+        let len = 2 + usize::from(self.labels.is_some()) + usize::from(self.topic.is_some()) + usize::from(self.embed_images.is_some()) + usize::from(self.embed_gallery.is_some()) + usize::from(self.embed_videos.is_some()) + usize::from(self.embed_externals.is_some()) + usize::from(self.embed_records.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, Some(type_id))?;
         serde::ser::SerializeMap::end(map)
@@ -735,6 +747,7 @@ impl DraftPost {
         petrel_core::serde_bridge::ser_optional(map, "embedVideos", &self.embed_videos)?;
         petrel_core::serde_bridge::ser_optional(map, "labels", &self.labels)?;
         petrel_core::serde_bridge::ser_field(map, "text", &self.text)?;
+        petrel_core::serde_bridge::ser_optional(map, "topic", &self.topic)?;
         Ok(())
     }
 
@@ -744,6 +757,7 @@ impl DraftPost {
         Ok(Self {
             text: reader.required("text")?,
             labels: reader.optional("labels")?,
+            topic: reader.optional("topic")?,
             embed_images: reader.optional("embedImages")?,
             embed_gallery: reader.optional("embedGallery")?,
             embed_videos: reader.optional("embedVideos")?,
@@ -771,6 +785,7 @@ impl petrel_core::serde_bridge::StreamLenientMap for DraftPost {
         let mut f_4 = None;
         let mut f_5 = None;
         let mut f_6 = None;
+        let mut f_7 = None;
         while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
             state.note_key();
             match &*key {
@@ -789,40 +804,47 @@ impl petrel_core::serde_bridge::StreamLenientMap for DraftPost {
                     seen_mask |= 1_u64 << 1;
                     f_1 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "labels", 1, &mut state)?;
                 }
-                "embedImages" => {
+                "topic" => {
                     if (seen_mask & (1_u64 << 2)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 2;
-                    f_2 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "embedImages", 2, &mut state)?;
+                    f_2 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "topic", 2, &mut state)?;
                 }
-                "embedGallery" => {
+                "embedImages" => {
                     if (seen_mask & (1_u64 << 3)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 3;
-                    f_3 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "embedGallery", 3, &mut state)?;
+                    f_3 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "embedImages", 3, &mut state)?;
                 }
-                "embedVideos" => {
+                "embedGallery" => {
                     if (seen_mask & (1_u64 << 4)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 4;
-                    f_4 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "embedVideos", 4, &mut state)?;
+                    f_4 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "embedGallery", 4, &mut state)?;
                 }
-                "embedExternals" => {
+                "embedVideos" => {
                     if (seen_mask & (1_u64 << 5)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 5;
-                    f_5 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "embedExternals", 5, &mut state)?;
+                    f_5 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "embedVideos", 5, &mut state)?;
                 }
-                "embedRecords" => {
+                "embedExternals" => {
                     if (seen_mask & (1_u64 << 6)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 6;
-                    f_6 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "embedRecords", 6, &mut state)?;
+                    f_6 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "embedExternals", 6, &mut state)?;
+                }
+                "embedRecords" => {
+                    if (seen_mask & (1_u64 << 7)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 7;
+                    f_7 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "embedRecords", 7, &mut state)?;
                 }
                 _ => state.read_unknown(&mut access, key)?,
             }
@@ -837,21 +859,23 @@ impl petrel_core::serde_bridge::StreamLenientMap for DraftPost {
             let mut map = state.into_degraded_map(Self::DECLARED_FIELDS);
             petrel_core::serde_bridge::recover_field(&mut map, "text", f_0.as_ref());
             petrel_core::serde_bridge::recover_field(&mut map, "labels", f_1.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "embedImages", f_2.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "embedGallery", f_3.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "embedVideos", f_4.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "embedExternals", f_5.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "embedRecords", f_6.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "topic", f_2.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "embedImages", f_3.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "embedGallery", f_4.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "embedVideos", f_5.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "embedExternals", f_6.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "embedRecords", f_7.as_ref());
             return Ok(Err(petrel_core::Value::Object(map)));
         }
         Ok(Ok(Self {
             text: f_0.ok_or_else(|| serde::de::Error::missing_field("text"))?,
             labels: f_1,
-            embed_images: f_2,
-            embed_gallery: f_3,
-            embed_videos: f_4,
-            embed_externals: f_5,
-            embed_records: f_6,
+            topic: f_2,
+            embed_images: f_3,
+            embed_gallery: f_4,
+            embed_videos: f_5,
+            embed_externals: f_6,
+            embed_records: f_7,
             extra_data: state.finish_extra(),
         }))
     }

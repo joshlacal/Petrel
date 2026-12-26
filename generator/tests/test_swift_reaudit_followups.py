@@ -211,7 +211,10 @@ class MalformedOptionalFieldTests(unittest.TestCase):
         generated = squash(SwiftCodeGenerator(self.LEXICON).convert())
 
         self.assertIn("var malformedFields: Swift.Set<String> = []", generated)
-        self.assertIn('malformedFields.insert("tags")', generated)
+        self.assertIn(
+            'decodeOptionalStringArrayLenient(forKey: "tags", strict: strict, rejectingNull: true, malformedFields: &malformedFields)',
+            generated,
+        )
         self.assertIn(
             "ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)",
             generated,

@@ -743,7 +743,8 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val handle: Handle,        @SerialName("displayName")
         val displayName: String? = null,        @SerialName("pronouns")
         val pronouns: String? = null,        @SerialName("avatar")
-        val avatar: URI? = null,        @SerialName("associated")
+        val avatar: URI? = null,        @SerialName("banner")
+        val banner: URI? = null,        @SerialName("associated")
         val associated: AppBskyActorDefsProfileAssociated? = null,        @SerialName("viewer")
         val viewer: AppBskyActorDefsViewerState? = null,        @SerialName("labels")
         val labels: List<ComAtprotoLabelDefsLabel>? = null,        @SerialName("createdAt")
@@ -764,7 +765,8 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
         val displayName: String? = null,        @SerialName("pronouns")
         val pronouns: String? = null,        @SerialName("description")
         val description: String? = null,        @SerialName("avatar")
-        val avatar: URI? = null,        @SerialName("associated")
+        val avatar: URI? = null,        @SerialName("banner")
+        val banner: URI? = null,        @SerialName("associated")
         val associated: AppBskyActorDefsProfileAssociated? = null,        @SerialName("indexedAt")
         val indexedAt: ATProtocolDate? = null,        @SerialName("createdAt")
         val createdAt: ATProtocolDate? = null,        @SerialName("viewer")
@@ -1100,7 +1102,8 @@ object AppBskyActorDefsMutedWordTargetSerializer : kotlinx.serialization.KSerial
     @Serializable
     data class AppBskyActorDefsBskyAppStatePref(
         @SerialName("activeProgressGuide")
-        val activeProgressGuide: AppBskyActorDefsBskyAppProgressGuide? = null,/** Indicates if the user is participating in the beta features program. */        @SerialName("isBetaUser")
+        val activeProgressGuide: AppBskyActorDefsBskyAppProgressGuide? = null,/** Hide post view counts in the app. Defaults to false. */        @SerialName("hidePostViewCounts")
+        val hidePostViewCounts: Boolean? = null,/** Indicates if the user is participating in the beta features program. */        @SerialName("isBetaUser")
         val isBetaUser: Boolean? = null,/** An array of tokens which identify nudges (modals, popups, tours, highlight dots) that should be shown to the user. */        @SerialName("queuedNudges")
         val queuedNudges: List<String>? = null,/** Storage for NUXs the user has encountered. */        @SerialName("nuxs")
         val nuxs: List<AppBskyActorDefsNux>? = null    ) {

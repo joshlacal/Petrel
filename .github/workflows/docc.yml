@@ -3,8 +3,11 @@ name: Validate DocC Documentation
 'on':
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
+    paths:
+      - 'Sources/**'
+      - 'Package.swift'
+      - 'Scripts/publish-documentation.sh'
+      - '.github/workflows/docc.yml'
   workflow_dispatch:
 
 permissions:
@@ -17,9 +20,10 @@ concurrency:
 jobs:
   validate-docs:
     name: Validate documentation (read-only)
+    timeout-minutes: 45
     runs-on: xcode-27
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false

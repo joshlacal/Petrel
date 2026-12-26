@@ -60,6 +60,7 @@ pub struct AcceptSignatureRequest {
 pub struct NamedMacRequest {
     label: String,
     request: AcceptSignatureRequest,
+    signature_params: String,
 }
 
 impl NamedMacRequest {
@@ -80,7 +81,16 @@ impl NamedMacRequest {
                 "record MAC was not requested".into(),
             ));
         }
-        sign_record_mac_named(secret, uri, cid, self.keyid(), &self.label)
+        sign_record_mac_named(
+            secret,
+            uri,
+            cid,
+            MacTarget {
+                keyid_did_key: self.keyid(),
+                label: &self.label,
+                sig_params: Some(&self.signature_params),
+            },
+        )
     }
 
     /// Sign a commit response under the selected label.
@@ -97,7 +107,18 @@ impl NamedMacRequest {
                 "commit MAC was not requested".into(),
             ));
         }
-        sign_commit_mac_named(secret, space, repo, rev, data, self.keyid(), &self.label)
+        sign_commit_mac_named(
+            secret,
+            space,
+            repo,
+            rev,
+            data,
+            MacTarget {
+                keyid_did_key: self.keyid(),
+                label: &self.label,
+                sig_params: Some(&self.signature_params),
+            },
+        )
     }
 }
 
@@ -109,11 +130,12 @@ pub fn parse_accept_signature_for_profile(
 ) -> Result<NamedMacRequest> {
     let dict = parse_dictionary(header, DuplicatePolicy::Reject)
         .map_err(|e| SpaceError::InvalidAcceptSignature(e.to_string()))?;
-    let (label, profile, keyid) =
+    let (label, profile, keyid, signature_params) =
         parse_mac_signature_input(&dict, Some(expected), MacHeaderRole::AcceptSignature)?;
     Ok(NamedMacRequest {
         label,
         request: AcceptSignatureRequest { profile, keyid },
+        signature_params,
     })
 }
 
@@ -160,9 +182,16 @@ pub fn format_accept_signature(profile: MacProfile, recipient_did_key: &str) -> 
 pub fn parse_accept_signature(header: &str) -> Result<AcceptSignatureRequest> {
     let dict = parse_dictionary(header, DuplicatePolicy::Reject)
         .map_err(|e| SpaceError::InvalidAcceptSignature(e.to_string()))?;
-    let (_lbl, profile, keyid) =
+    let (_lbl, profile, keyid, _sig_params) =
         parse_mac_signature_input(&dict, None, MacHeaderRole::AcceptSignature)?;
     Ok(AcceptSignatureRequest { profile, keyid })
+}
+
+#[derive(Clone, Copy)]
+struct MacTarget<'a> {
+    keyid_did_key: &'a str,
+    label: &'a str,
+    sig_params: Option<&'a str>,
 }
 
 /// Compute and format `Covered-Signature`, `Signature-Input`, and `Signature` for a commit MAC.
@@ -174,7 +203,18 @@ pub fn sign_commit_mac(
     data: &[u8; 32],
     keyid_did_key: &str,
 ) -> Result<SpaceMacHeaders> {
-    sign_commit_mac_named(shared_secret, space, repo, rev, data, keyid_did_key, "mac")
+    sign_commit_mac_named(
+        shared_secret,
+        space,
+        repo,
+        rev,
+        data,
+        MacTarget {
+            keyid_did_key,
+            label: "mac",
+            sig_params: None,
+        },
+    )
 }
 
 fn sign_commit_mac_named(
@@ -183,11 +223,10 @@ fn sign_commit_mac_named(
     repo: &Did,
     rev: &Tid,
     data: &[u8; 32],
-    keyid_did_key: &str,
-    label: &str,
+    target: MacTarget<'_>,
 ) -> Result<SpaceMacHeaders> {
-    let _ =
-        P256DIDKey::parse(keyid_did_key).map_err(|e| SpaceError::InvalidKemKey(e.to_string()))?;
+    let _ = P256DIDKey::parse(target.keyid_did_key)
+        .map_err(|e| SpaceError::InvalidKemKey(e.to_string()))?;
     let covered_signature = format!(
         "ver=1, repo=\"{}\", space=\"{}\", rev=\"{}\", data=:{}:",
         escape_sf_string(repo.as_str()),
@@ -195,13 +234,7 @@ fn sign_commit_mac_named(
         escape_sf_string(rev.as_str()),
         BASE64_STANDARD.encode(data)
     );
-    sign_mac_common(
-        shared_secret,
-        MacProfile::Commit,
-        covered_signature,
-        keyid_did_key,
-        label,
-    )
+    sign_mac_common(shared_secret, MacProfile::Commit, covered_signature, target)
 }
 
 /// Compute and format `Covered-Signature`, `Signature-Input`, and `Signature` for a record MAC.
@@ -213,31 +246,33 @@ pub fn sign_record_mac(
     cid: &Cid,
     keyid_did_key: &str,
 ) -> Result<SpaceMacHeaders> {
-    sign_record_mac_named(shared_secret, record_uri, cid, keyid_did_key, "mac")
+    sign_record_mac_named(
+        shared_secret,
+        record_uri,
+        cid,
+        MacTarget {
+            keyid_did_key,
+            label: "mac",
+            sig_params: None,
+        },
+    )
 }
 
 fn sign_record_mac_named(
     shared_secret: &[u8; 32],
     record_uri: &AtUri,
     cid: &Cid,
-    keyid_did_key: &str,
-    label: &str,
+    target: MacTarget<'_>,
 ) -> Result<SpaceMacHeaders> {
     validate_space_record_uri(record_uri)?;
-    let _ =
-        P256DIDKey::parse(keyid_did_key).map_err(|e| SpaceError::InvalidKemKey(e.to_string()))?;
+    let _ = P256DIDKey::parse(target.keyid_did_key)
+        .map_err(|e| SpaceError::InvalidKemKey(e.to_string()))?;
     let covered_signature = format!(
         "uri=\"{}\", cid=\"{}\"",
         escape_sf_string(record_uri.as_str()),
         escape_sf_string(&cid.to_string()),
     );
-    sign_mac_common(
-        shared_secret,
-        MacProfile::Record,
-        covered_signature,
-        keyid_did_key,
-        label,
-    )
+    sign_mac_common(shared_secret, MacProfile::Record, covered_signature, target)
 }
 
 /// Verify `Atproto-Space-Commit` (or `Covered-Signature`), `Signature-Input`, and `Signature`
@@ -364,14 +399,18 @@ fn sign_mac_common(
     shared_secret: &[u8; 32],
     profile: MacProfile,
     covered_signature: String,
-    keyid_did_key: &str,
-    label: &str,
+    target: MacTarget<'_>,
 ) -> Result<SpaceMacHeaders> {
-    let p = profile.as_str();
-    let sig_params = format!(
-        "(\"{p}\";sf);keyid=\"{}\";tag=\"{p}\"",
-        escape_sf_string(keyid_did_key)
-    );
+    let sig_params = if let Some(existing) = target.sig_params {
+        existing.to_owned()
+    } else {
+        let p = profile.as_str();
+        format!(
+            "(\"{p}\";sf);keyid=\"{}\";tag=\"{p}\"",
+            escape_sf_string(target.keyid_did_key)
+        )
+    };
+    let label = target.label;
     let signature_input = format!("{label}={sig_params}");
     let base = build_mac_signature_base(profile, &covered_signature, &sig_params);
     let mac = SpaceMAC::authentication_code(base.as_bytes(), shared_secret)
@@ -394,7 +433,7 @@ fn verify_mac_common(
 ) -> Result<(MacProfile, String, SfDictionary)> {
     let input_dict = parse_dictionary(signature_input, DuplicatePolicy::Reject)
         .map_err(|e| SpaceError::InvalidMacHeader(e.to_string()))?;
-    let (label, profile, keyid) = parse_mac_signature_input(
+    let (label, profile, keyid, _sig_params) = parse_mac_signature_input(
         &input_dict,
         Some(expected_profile),
         MacHeaderRole::ResponseSignatureInput,
@@ -478,7 +517,7 @@ fn parse_mac_signature_input(
     dict: &SfDictionary,
     expected_profile: Option<MacProfile>,
     role: MacHeaderRole,
-) -> Result<(String, MacProfile, String)> {
+) -> Result<(String, MacProfile, String, String)> {
     let (label, member) = find_mac_member(dict, expected_profile)?;
     let (items, params) = match member {
         SfMember::InnerList(items, params) => (items, params),
@@ -576,7 +615,7 @@ fn parse_mac_signature_input(
     }
     let keyid =
         keyid.ok_or_else(|| SpaceError::InvalidMacHeader("missing 'keyid' parameter".into()))?;
-    Ok((label, profile, keyid))
+    Ok((label, profile, keyid, member.format()))
 }
 
 fn build_mac_signature_base(

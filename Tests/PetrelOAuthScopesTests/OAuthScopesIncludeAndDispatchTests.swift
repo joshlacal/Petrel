@@ -74,14 +74,16 @@ struct OAuthScopesIncludeAndDispatchTests {
         guard case .include = try ATProtoScope.parse("include:com.example.foo") else { Issue.record("expected .include"); return }
         guard case .repo = try ATProtoScope.parse("repo:com.example.foo") else { Issue.record("expected .repo"); return }
         guard case .rpc = try ATProtoScope.parse("rpc:com.example.method?aud=*") else { Issue.record("expected .rpc"); return }
+        guard case .space = try ATProtoScope.parse("space:com.example.type") else { Issue.record("expected .space"); return }
     }
 
     @Test
-    func spaceIsNotAResource() {
-        // `space` is not defined by the permission specification.
-        #expect(throws: ScopeParseError.unknownPrefix("space:com.example.type")) {
-            try ATProtoScope.parse("space:com.example.type")
+    func spaceIsARecognizedResource() throws {
+        guard case let .space(perm) = try ATProtoScope.parse("space:com.example.type") else {
+            Issue.record("expected .space")
+            return
         }
+        #expect(perm.spaceType == .nsid("com.example.type"))
     }
 
     @Test
@@ -101,7 +103,7 @@ struct OAuthScopesIncludeAndDispatchTests {
     func dispatcherCanonicalScopeStringRoundTripsEveryCase() throws {
         for scope in ["atproto", "transition:email", "transition:generic", "transition:chat.bsky",
                       "account:email", "blob:image/png", "identity:handle", "include:com.example.foo",
-                      "repo:com.example.foo", "rpc:com.example.method?aud=*"] {
+                      "repo:com.example.foo", "rpc:com.example.method?aud=*", "space:com.example.type"] {
             let parsed = try ATProtoScope.parse(scope)
             #expect(try parsed.canonicalScopeString() == scope)
         }

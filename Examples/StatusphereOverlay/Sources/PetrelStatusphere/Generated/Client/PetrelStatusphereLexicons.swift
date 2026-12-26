@@ -6,8 +6,8 @@ import Petrel
 /// decoder registry so they decode eagerly into typed boxes when embedded in core responses.
 /// Call once at app startup, before decoding any responses containing these types.
 public enum PetrelStatusphereLexicons {
+    @_optimize(size)
     public static func register() {
-        ATProtocolUnknown.registerDecoder(forType: "xyz.statusphere.getStatuses#statusView", as: XyzStatusphereGetStatuses.StatusView.self)
         ATProtocolUnknown.registerDecoder(forType: "xyz.statusphere.status", as: XyzStatusphereStatus.self)
     }
 }

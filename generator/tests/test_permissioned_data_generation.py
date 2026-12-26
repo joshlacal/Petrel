@@ -283,13 +283,8 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         ).convert()
         create = generated_struct(generated, "Create", "Delete")
 
-        self.assertIn('if container.contains("rkey") {', create)
         self.assertIn(
-            'guard try !container.decodeNil(forKey: "rkey") else {',
-            create,
-        )
-        self.assertIn(
-            'self.rkey = try container.decode(RecordKey.self, forKey: "rkey")',
+            'self.rkey = try container.decodeServerInputOptional(RecordKey.self, forKey: "rkey")',
             create,
         )
         self.assertNotIn('decodeIfPresent(RecordKey.self, forKey: "rkey")', create)
@@ -304,10 +299,9 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         result = generated_struct(generated, "Result")
 
         self.assertIn(
-            'self.cursor = try container.decodeIfPresent(RecordKey.self, forKey: "cursor", rejectingNull: strict)',
+            'self.cursor = try container.decodeOptionalLenient(RecordKey.self, forKey: "cursor", strict: strict, rejectingNull: true, malformedFields: &malformedFields)',
             result,
         )
-        self.assertIn('_LexiconDecodeDiagnostics.optionalPropertyDegraded("cursor", error)', result)
 
     def test_server_contract_direct_optional_input_is_presence_aware(self):
         generated = SwiftCodeGenerator(
@@ -316,13 +310,8 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         ).convert()
         input_struct = generated_struct(generated, "Input")
 
-        self.assertIn('if container.contains("rkey") {', input_struct)
         self.assertIn(
-            'guard try !container.decodeNil(forKey: "rkey") else {',
-            input_struct,
-        )
-        self.assertIn(
-            'self.rkey = try container.decode(RecordKey.self, forKey: "rkey")',
+            'self.rkey = try container.decodeServerInputOptional(RecordKey.self, forKey: "rkey")',
             input_struct,
         )
         self.assertNotIn('decodeIfPresent(RecordKey.self, forKey: "rkey")', input_struct)
@@ -347,7 +336,7 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         # codegen (`_decodeDAGCBOR` / `_encodeDAGCBOR`, canonical key order).
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "dabb8e7dc4c77bc4d0f36ce69e936744141fb57d1c54816278e2ec933223bf61",
+            "1296dd9abc84e6b6c9ecb9f8d645c56bbb4f0267bffc294ed88bfe1ea431844e",
         )
 
     def test_server_contract_flag_false_preserves_direct_input_bytes(self):
@@ -369,7 +358,7 @@ class PermissionedDataGenerationTests(unittest.TestCase):
         # re-pinned for direct DAG-CBOR codegen (`_decodeDAGCBOR` / `_encodeDAGCBOR`).
         self.assertEqual(
             hashlib.sha256(ordinary.encode("utf-8")).hexdigest(),
-            "23eafa29c7fec80e4f0ec542125bbefc46434f13d67b5312038d3f9d07ca9dc1",
+            "19dc214d9fd0ca053a9be1424b899c370cc7cfe752adcce4655f607573e6a48c",
         )
 
     def test_server_contract_presence_aware_decoders_compile_and_reject_malformed_values(self):

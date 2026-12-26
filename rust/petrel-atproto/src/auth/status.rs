@@ -112,7 +112,8 @@ impl fmt::Display for AccountStatus {
 }
 
 /// Error returned when a server refuses a request due to account hosting status
-/// (`AccountTakedown`, `AccountSuspended`, `AccountDeactivated`, `AccountDeleted`).
+/// (`AccountTakedown`, `RepoTakendown`, `AccountSuspended`, `AccountDeactivated`,
+/// `RepoDeactivated`, `AccountDeleted`).
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub struct AccountStatusError {
     /// Reported hosting status.
@@ -144,13 +145,14 @@ impl AccountStatusError {
         Self { status, message }
     }
 
-    /// Maps an XRPC error wire name (`AccountTakedown`, etc.) to [`AccountStatusError`].
+    /// Maps an XRPC error wire name (`AccountTakedown`, `RepoTakendown`,
+    /// `AccountDeactivated`, `RepoDeactivated`, etc.) to [`AccountStatusError`].
     #[must_use]
     pub fn from_xrpc_error(name: &str, message: Option<&str>) -> Option<Self> {
         let reason = match name {
-            "AccountTakedown" => AccountStatusReason::Takendown,
+            "AccountTakedown" | "RepoTakendown" => AccountStatusReason::Takendown,
             "AccountSuspended" => AccountStatusReason::Suspended,
-            "AccountDeactivated" => AccountStatusReason::Deactivated,
+            "AccountDeactivated" | "RepoDeactivated" => AccountStatusReason::Deactivated,
             "AccountDeleted" => AccountStatusReason::Deleted,
             _ => return None,
         };
@@ -173,3 +175,34 @@ impl AccountStatusError {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, thiserror::Error)]
 #[error("A sign-in code was emailed to this account. Enter it to finish signing in.")]
 pub struct AuthFactorTokenRequiredError;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn recognizes_account_and_repo_hosting_status_errors() {
+        for (wire, expected) in [
+            ("AccountTakedown", AccountStatusReason::Takendown),
+            ("RepoTakendown", AccountStatusReason::Takendown),
+            ("AccountDeactivated", AccountStatusReason::Deactivated),
+            ("RepoDeactivated", AccountStatusReason::Deactivated),
+            ("AccountSuspended", AccountStatusReason::Suspended),
+            ("AccountDeleted", AccountStatusReason::Deleted),
+        ] {
+            let err = AccountStatusError::from_xrpc_error(wire, Some("group paused"))
+                .unwrap_or_else(|| panic!("expected {wire} to map"));
+            assert!(!err.status.is_active);
+            assert_eq!(err.status.reason, Some(expected.clone()));
+            assert_eq!(err.message.as_deref(), Some("group paused"));
+
+            let body = format!(r#"{{"error":"{wire}","message":"host refused"}}"#);
+            let parsed = AccountStatusError::from_xrpc_body(body.as_bytes()).unwrap();
+            assert_eq!(parsed.status.reason, Some(expected));
+        }
+
+        assert!(AccountStatusError::from_xrpc_error("InvalidToken", None).is_none());
+        assert!(AccountStatusError::from_xrpc_error("ExpiredToken", None).is_none());
+    }
+}

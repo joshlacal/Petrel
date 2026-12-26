@@ -1,0 +1,104 @@
+{
+  "lexicon": 1,
+  "id": "org.atgrp.internal.listInviteCodes",
+  "defs": {
+    "main": {
+      "type": "query",
+      "description": "The invite codes this host has made, newest first, a page at a time, with who used each. Only the accounts the host names as its operators (HOST_ADMINS) may ask, by service auth.",
+      "parameters": {
+        "type": "params",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "default": 50,
+            "maximum": 100
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 2048
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "codes"
+          ],
+          "properties": {
+            "codes": {
+              "type": "array",
+              "items": {
+                "type": "ref",
+                "ref": "#inviteCode"
+              }
+            },
+            "cursor": {
+              "type": "string",
+              "description": "Present while there are more."
+            }
+          }
+        }
+      }
+    },
+    "inviteCode": {
+      "type": "object",
+      "required": [
+        "code",
+        "useCount",
+        "disabled",
+        "createdBy",
+        "createdAt",
+        "uses"
+      ],
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "useCount": {
+          "type": "integer",
+          "description": "How many people it admits in all."
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "createdBy": {
+          "type": "string",
+          "format": "did",
+          "description": "The operator who made it."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "datetime"
+        },
+        "uses": {
+          "type": "array",
+          "items": {
+            "type": "ref",
+            "ref": "#use"
+          },
+          "description": "Who used it, first first."
+        }
+      }
+    },
+    "use": {
+      "type": "object",
+      "required": [
+        "usedBy",
+        "usedAt"
+      ],
+      "properties": {
+        "usedBy": {
+          "type": "string",
+          "format": "did"
+        },
+        "usedAt": {
+          "type": "string",
+          "format": "datetime"
+        }
+      }
+    }
+  }
+}

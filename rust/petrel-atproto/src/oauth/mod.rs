@@ -33,11 +33,14 @@ mod resource_auth;
 mod web_crypto_store;
 
 pub use client::{
-    DpopKeyStore, OAuthClient, OAuthConfig, OAuthError, OAuthIdentity, OAuthIdentityError,
-    OAuthIdentityResolver, OAuthStartOptions, OAuthTarget, PendingOAuthFlow,
+    AdoptedOAuthSession, DpopKeyStore, EndpointClientCredentials, OAuthClient, OAuthConfig,
+    OAuthError, OAuthIdentity, OAuthIdentityError, OAuthIdentityResolver, OAuthStartOptions,
+    OAuthTarget, PendingOAuthFlow, ProvisionedDpopKey,
 };
 pub(crate) use dpop::is_refreshable_token_rejection;
-pub use dpop::{DpopError, DpopNonces, dpop_proof, dpop_target};
+pub use dpop::{
+    DpopError, DpopNonces, dpop_nonce_header, dpop_proof, dpop_target, is_dpop_nonce_challenge,
+};
 pub use identity_adapter::OAuthIdentityAdapter;
 pub use metadata::{
     AuthorizationServerMetadata, ClientAuthenticationMethod, MetadataDocument, MetadataError,

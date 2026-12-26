@@ -392,20 +392,20 @@ class ClosedStringEnumGenerationTests(unittest.TestCase):
         self.assertNotIn("An error occurred during the Swift code generation", generated)
         self.assertIn("public let receipt: Receipt", generated)
         self.assertIn(
-            'decodeStrictReference(Receipt.self, from: container, forKey: "receipt", '
+            'container.decodeStrictReference(Receipt.self, forKey: "receipt", '
             'allowedKeys: ["sequence"], expectedTypeIdentifier: '
             '"blue.catbird.mls.finalizeGroupChange#receipt")',
             generated,
         )
         self.assertIn(
-            'decodeStrictReference(Receipt.self, from: container, forKey: '
+            'container.decodeOptionalStrictReference(Receipt.self, forKey: '
             '"optionalStrict", allowedKeys: ["sequence"], expectedTypeIdentifier: '
             '"blue.catbird.mls.finalizeGroupChange#receipt")',
             generated,
         )
         self.assertNotIn('optionalPropertyDegraded("optionalStrict"', generated)
         self.assertIn(
-            'decodeIfPresent(Receipt.self, forKey: "optionalOrdinary", rejectingNull: strict)',
+            'container.decodeIfPresent(Receipt.self, forKey: "optionalOrdinary", rejectingNull: strict)',
             generated,
         )
 

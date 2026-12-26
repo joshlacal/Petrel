@@ -102,6 +102,7 @@ data class OAuthSession(
     val createdAtEpochSeconds: Long,
     val expiresInSeconds: Long,
     val scope: String,
+    val member: String? = null,
 ) {
     val expiresAtEpochSeconds: Long
         get() = (createdAtEpochSeconds + expiresInSeconds).coerceAtLeast(createdAtEpochSeconds)
@@ -112,7 +113,7 @@ data class OAuthSession(
     }
 
     override fun toString(): String =
-        "OAuthSession(did=$did, createdAt=$createdAtEpochSeconds, expiresIn=$expiresInSeconds)"
+        "OAuthSession(did=$did, createdAt=$createdAtEpochSeconds, expiresIn=$expiresInSeconds, member=$member)"
 }
 
 @Serializable

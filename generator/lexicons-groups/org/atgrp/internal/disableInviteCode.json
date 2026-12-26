@@ -1,0 +1,39 @@
+{
+  "lexicon": 1,
+  "id": "org.atgrp.internal.disableInviteCode",
+  "defs": {
+    "main": {
+      "type": "procedure",
+      "description": "Stop an invite code admitting anyone more. The founders it admitted stay founders. Only the accounts the host names as its operators (HOST_ADMINS) may ask, by service auth.",
+      "input": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "code"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "maxLength": 64,
+              "description": "An invite code, as createInviteCode made it. Case and the spaces around it are ignored."
+            }
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "properties": {}
+        }
+      },
+      "errors": [
+        {
+          "name": "InvalidInviteCode",
+          "description": "No such code."
+        }
+      ]
+    }
+  }
+}

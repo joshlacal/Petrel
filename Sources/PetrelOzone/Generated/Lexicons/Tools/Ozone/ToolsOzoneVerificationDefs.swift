@@ -106,6 +106,7 @@ public struct ToolsOzoneVerificationDefs {
             wireTypeTag = _wireTypeTag
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -123,6 +124,7 @@ public struct ToolsOzoneVerificationDefs {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
             strict: Bool,
@@ -135,104 +137,57 @@ public struct ToolsOzoneVerificationDefs {
             handle = try container.decode(Handle.self, forKey: "handle")
             displayName = try container.decode(String.self, forKey: "displayName")
             createdAt = try container.decode(ATProtocolDate.self, forKey: "createdAt")
-            do {
-                revokeReason = try container.decodeIfPresent(String.self, forKey: "revokeReason", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("revokeReason", error)
-                revokeReason = nil
-                malformedFields.insert("revokeReason")
-            }
-            do {
-                revokedAt = try container.decodeIfPresent(ATProtocolDate.self, forKey: "revokedAt", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("revokedAt", error)
-                revokedAt = nil
-                malformedFields.insert("revokedAt")
-            }
-            do {
-                revokedBy = try container.decodeIfPresent(DID.self, forKey: "revokedBy", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("revokedBy", error)
-                revokedBy = nil
-                malformedFields.insert("revokedBy")
-            }
-            do {
-                subjectProfile = try container.decodeIfPresent(VerificationViewSubjectProfileUnion.self, forKey: "subjectProfile", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("subjectProfile", error)
-                subjectProfile = nil
-                malformedFields.insert("subjectProfile")
-            }
-            do {
-                issuerProfile = try container.decodeIfPresent(VerificationViewIssuerProfileUnion.self, forKey: "issuerProfile", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("issuerProfile", error)
-                issuerProfile = nil
-                malformedFields.insert("issuerProfile")
-            }
-            do {
-                subjectRepo = try container.decodeIfPresent(VerificationViewSubjectRepoUnion.self, forKey: "subjectRepo", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("subjectRepo", error)
-                subjectRepo = nil
-                malformedFields.insert("subjectRepo")
-            }
-            do {
-                issuerRepo = try container.decodeIfPresent(VerificationViewIssuerRepoUnion.self, forKey: "issuerRepo", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("issuerRepo", error)
-                issuerRepo = nil
-                malformedFields.insert("issuerRepo")
-            }
+            revokeReason = try container.decodeOptionalLenient(String.self, forKey: "revokeReason", strict: strict, rejectingNull: true, malformedFields: &malformedFields)
+            revokedAt = try container.decodeOptionalLenient(ATProtocolDate.self, forKey: "revokedAt", strict: strict, rejectingNull: true, malformedFields: &malformedFields)
+            revokedBy = try container.decodeOptionalLenient(DID.self, forKey: "revokedBy", strict: strict, rejectingNull: true, malformedFields: &malformedFields)
+            subjectProfile = try container.decodeOptionalLenient(VerificationViewSubjectProfileUnion.self, forKey: "subjectProfile", strict: strict, rejectingNull: true, malformedFields: &malformedFields)
+            issuerProfile = try container.decodeOptionalLenient(VerificationViewIssuerProfileUnion.self, forKey: "issuerProfile", strict: strict, rejectingNull: true, malformedFields: &malformedFields)
+            subjectRepo = try container.decodeOptionalLenient(VerificationViewSubjectRepoUnion.self, forKey: "subjectRepo", strict: strict, rejectingNull: true, malformedFields: &malformedFields)
+            issuerRepo = try container.decodeOptionalLenient(VerificationViewIssuerRepoUnion.self, forKey: "issuerRepo", strict: strict, rejectingNull: true, malformedFields: &malformedFields)
             extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys, keepingMalformed: malformedFields)
             wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(issuer, forKey: .issuer)
-            try container.encode(uri, forKey: .uri)
-            try container.encode(subject, forKey: .subject)
-            try container.encode(handle, forKey: .handle)
-            try container.encode(displayName, forKey: .displayName)
-            try container.encode(createdAt, forKey: .createdAt)
+            var container = encoder.container(keyedBy: LexiconCodingKey.self)
+            try container.encode(issuer, forKey: "issuer")
+            try container.encode(uri, forKey: "uri")
+            try container.encode(subject, forKey: "subject")
+            try container.encode(handle, forKey: "handle")
+            try container.encode(displayName, forKey: "displayName")
+            try container.encode(createdAt, forKey: "createdAt")
             if let value = revokeReason {
-                try container.encode(value, forKey: .revokeReason)
+                try container.encode(value, forKey: "revokeReason")
             }
             if let value = revokedAt {
-                try container.encode(value, forKey: .revokedAt)
+                try container.encode(value, forKey: "revokedAt")
             }
             if let value = revokedBy {
-                try container.encode(value, forKey: .revokedBy)
+                try container.encode(value, forKey: "revokedBy")
             }
             if let value = subjectProfile {
-                try container.encode(value, forKey: .subjectProfile)
+                try container.encode(value, forKey: "subjectProfile")
             }
             if let value = issuerProfile {
-                try container.encode(value, forKey: .issuerProfile)
+                try container.encode(value, forKey: "issuerProfile")
             }
             if let value = subjectRepo {
-                try container.encode(value, forKey: .subjectRepo)
+                try container.encode(value, forKey: "subjectRepo")
             }
             if let value = issuerRepo {
-                try container.encode(value, forKey: .issuerRepo)
+                try container.encode(value, forKey: "issuerRepo")
             }
             if !extraFields.isEmpty {
                 try ATProtoData.encodeExtraFields(extraFields, to: encoder, unlessSet: hasValue(forField:))
             }
             if let tag = typeTag ?? wireTypeTag {
-                try container.encode(tag, forKey: .typeIdentifier)
+                try container.encode(tag, forKey: "$type")
             }
         }
 
@@ -356,337 +311,9 @@ public struct ToolsOzoneVerificationDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
         @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_issuer: DID?
-                var _nc_uri: ATProtocolURI?
-                var _nc_subject: DID?
-                var _nc_handle: Handle?
-                var _nc_displayName: String?
-                var _nc_createdAt: ATProtocolDate?
-                var _nc_revokeReason: String?
-                var _nc_revokedAt: ATProtocolDate?
-                var _nc_revokedBy: DID?
-                var _nc_subjectProfile: VerificationViewSubjectProfileUnion?
-                var _nc_issuerProfile: VerificationViewIssuerProfileUnion?
-                var _nc_subjectRepo: VerificationViewSubjectRepoUnion?
-                var _nc_issuerRepo: VerificationViewIssuerRepoUnion?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                var _ncUnknownKey: String?
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                    if _field == ._petrelUnknown {
-                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
-                    }
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .issuer:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_issuer = try valueDecoder.decode(DID.self)
-                    case .uri:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_uri = try valueDecoder.decode(ATProtocolURI.self)
-                    case .subject:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_subject = try valueDecoder.decode(DID.self)
-                    case .handle:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_handle = try valueDecoder.decode(Handle.self)
-                    case .displayName:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_displayName = try valueDecoder.decode(String.self)
-                    case .createdAt:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .revokeReason:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_revokeReason = try _LexiconNewCodableHelpers.decodeOptionalLenient(String.self, name: "revokeReason", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .revokedAt:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_revokedAt = try _LexiconNewCodableHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "revokedAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .revokedBy:
-                        if (_ncSeen & (1 << 8)) != 0 { return }
-                        _ncSeen |= 1 << 8
-                        _nc_revokedBy = try _LexiconNewCodableHelpers.decodeOptionalLenient(DID.self, name: "revokedBy", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .subjectProfile:
-                        if (_ncSeen & (1 << 9)) != 0 { return }
-                        _ncSeen |= 1 << 9
-                        _nc_subjectProfile = try _LexiconNewCodableHelpers.decodeOptionalLenient(VerificationViewSubjectProfileUnion.self, name: "subjectProfile", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .issuerProfile:
-                        if (_ncSeen & (1 << 10)) != 0 { return }
-                        _ncSeen |= 1 << 10
-                        _nc_issuerProfile = try _LexiconNewCodableHelpers.decodeOptionalLenient(VerificationViewIssuerProfileUnion.self, name: "issuerProfile", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .subjectRepo:
-                        if (_ncSeen & (1 << 11)) != 0 { return }
-                        _ncSeen |= 1 << 11
-                        _nc_subjectRepo = try _LexiconNewCodableHelpers.decodeOptionalLenient(VerificationViewSubjectRepoUnion.self, name: "subjectRepo", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .issuerRepo:
-                        if (_ncSeen & (1 << 12)) != 0 { return }
-                        _ncSeen |= 1 << 12
-                        _nc_issuerRepo = try _LexiconNewCodableHelpers.decodeOptionalLenient(VerificationViewIssuerRepoUnion.self, name: "issuerRepo", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 13)) != 0 { return }
-                            _ncSeen |= 1 << 13
-                            _ncWireTypeTag = _LexiconNewCodableHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData._decodeExtraFieldValue(from: &valueDecoder)
-                        } else {
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-                guard let _nc_issuer else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("issuer", at: structDecoder.codingPath)
-                }
-                guard let _nc_uri else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("uri", at: structDecoder.codingPath)
-                }
-                guard let _nc_subject else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("subject", at: structDecoder.codingPath)
-                }
-                guard let _nc_handle else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("handle", at: structDecoder.codingPath)
-                }
-                guard let _nc_displayName else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("displayName", at: structDecoder.codingPath)
-                }
-                guard let _nc_createdAt else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("createdAt", at: structDecoder.codingPath)
-                }
-                return Self(
-                    issuer: _nc_issuer,
-                    uri: _nc_uri,
-                    subject: _nc_subject,
-                    handle: _nc_handle,
-                    displayName: _nc_displayName,
-                    createdAt: _nc_createdAt,
-                    revokeReason: _nc_revokeReason,
-                    revokedAt: _nc_revokedAt,
-                    revokedBy: _nc_revokedBy,
-                    subjectProfile: _nc_subjectProfile,
-                    issuerProfile: _nc_issuerProfile,
-                    subjectRepo: _nc_subjectRepo,
-                    issuerRepo: _nc_issuerRepo,
-                    extraFields: _ncExtraFields,
-                    _wireTypeTag: _ncWireTypeTag
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public func _encodeNewCodable(
-            to encoder: inout JSONDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                d._reserveCompactCapacity(372)
-                try d._encodePreformatted("\"issuer\":", value: self.issuer)
-                try d._encodePreformatted(",\"uri\":", value: self.uri)
-                try d._encodePreformatted(",\"subject\":", value: self.subject)
-                try d._encodePreformatted(",\"handle\":", value: self.handle)
-                try d._encodePreformatted(",\"displayName\":", value: self.displayName)
-                try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
-                if let value = self.revokeReason {
-                    try d._encodePreformatted(",\"revokeReason\":", value: value)
-                }
-                if let value = self.revokedAt {
-                    try d.encode(field: _NewCodableFields.revokedAt, value: value)
-                }
-                if let value = self.revokedBy {
-                    try d._encodePreformatted(",\"revokedBy\":", value: value)
-                }
-                if let value = self.subjectProfile {
-                    try d.encode(field: _NewCodableFields.subjectProfile, value: value)
-                }
-                if let value = self.issuerProfile {
-                    try d.encode(field: _NewCodableFields.issuerProfile, value: value)
-                }
-                if let value = self.subjectRepo {
-                    try d.encode(field: _NewCodableFields.subjectRepo, value: value)
-                }
-                if let value = self.issuerRepo {
-                    try d.encode(field: _NewCodableFields.issuerRepo, value: value)
-                }
-                if !extraFields.isEmpty {
-                    for (key, value) in extraFields {
-                        if hasValue(forField: key) { continue }
-                        try d.encode(key: key, value: value)
-                    }
-                }
-                if let tag = typeTag ?? wireTypeTag {
-                    try d._encodePreformatted(",\"$type\":", value: tag)
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_issuer: DID?
-                var _nc_uri: ATProtocolURI?
-                var _nc_subject: DID?
-                var _nc_handle: Handle?
-                var _nc_displayName: String?
-                var _nc_createdAt: ATProtocolDate?
-                var _nc_revokeReason: String?
-                var _nc_revokedAt: ATProtocolDate?
-                var _nc_revokedBy: DID?
-                var _nc_subjectProfile: VerificationViewSubjectProfileUnion?
-                var _nc_issuerProfile: VerificationViewIssuerProfileUnion?
-                var _nc_subjectRepo: VerificationViewSubjectRepoUnion?
-                var _nc_issuerRepo: VerificationViewIssuerRepoUnion?
-                var _ncExtraFields: [String: ATProtoData] = [:]
-                var _ncWireTypeTag: String?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                var _ncUnknownKey: String?
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                    if _field == ._petrelUnknown {
-                        _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
-                    }
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .issuer:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_issuer = try valueDecoder.decode(DID.self)
-                    case .uri:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_uri = try valueDecoder.decode(ATProtocolURI.self)
-                    case .subject:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_subject = try valueDecoder.decode(DID.self)
-                    case .handle:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_handle = try valueDecoder.decode(Handle.self)
-                    case .displayName:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_displayName = try valueDecoder.decode(String.self)
-                    case .createdAt:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_createdAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case .revokeReason:
-                        if (_ncSeen & (1 << 6)) != 0 { return }
-                        _ncSeen |= 1 << 6
-                        _nc_revokeReason = try _LexiconCBORHelpers.decodeOptionalLenient(String.self, name: "revokeReason", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .revokedAt:
-                        if (_ncSeen & (1 << 7)) != 0 { return }
-                        _ncSeen |= 1 << 7
-                        _nc_revokedAt = try _LexiconCBORHelpers.decodeOptionalLenient(ATProtocolDate.self, name: "revokedAt", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .revokedBy:
-                        if (_ncSeen & (1 << 8)) != 0 { return }
-                        _ncSeen |= 1 << 8
-                        _nc_revokedBy = try _LexiconCBORHelpers.decodeOptionalLenient(DID.self, name: "revokedBy", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .subjectProfile:
-                        if (_ncSeen & (1 << 9)) != 0 { return }
-                        _ncSeen |= 1 << 9
-                        _nc_subjectProfile = try _LexiconCBORHelpers.decodeOptionalLenient(VerificationViewSubjectProfileUnion.self, name: "subjectProfile", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .issuerProfile:
-                        if (_ncSeen & (1 << 10)) != 0 { return }
-                        _ncSeen |= 1 << 10
-                        _nc_issuerProfile = try _LexiconCBORHelpers.decodeOptionalLenient(VerificationViewIssuerProfileUnion.self, name: "issuerProfile", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .subjectRepo:
-                        if (_ncSeen & (1 << 11)) != 0 { return }
-                        _ncSeen |= 1 << 11
-                        _nc_subjectRepo = try _LexiconCBORHelpers.decodeOptionalLenient(VerificationViewSubjectRepoUnion.self, name: "subjectRepo", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case .issuerRepo:
-                        if (_ncSeen & (1 << 12)) != 0 { return }
-                        _ncSeen |= 1 << 12
-                        _nc_issuerRepo = try _LexiconCBORHelpers.decodeOptionalLenient(VerificationViewIssuerRepoUnion.self, name: "issuerRepo", from: &valueDecoder, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
-                    case ._petrelDollarType:
-                        if !hidingTypeTag {
-                            if (_ncSeen & (1 << 13)) != 0 { return }
-                            _ncSeen |= 1 << 13
-                            _ncWireTypeTag = _LexiconCBORHelpers.decodeWireTypeTag(from: &valueDecoder)
-                        }
-                    case ._petrelUnknown:
-                        guard let _ncKey = _ncUnknownKey else {
-                            throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                        }
-                        if _ncExtraFields.index(forKey: _ncKey) == nil {
-                            _ncExtraFields[_ncKey] = try ATProtoData._decodeExtraFieldValue(from: &valueDecoder)
-                        } else {
-                            _PetrelPureDecodeScope.markImpure()
-                        }
-                    }
-                }
-                guard let _nc_issuer else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("issuer", at: structDecoder.codingPath)
-                }
-                guard let _nc_uri else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("uri", at: structDecoder.codingPath)
-                }
-                guard let _nc_subject else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("subject", at: structDecoder.codingPath)
-                }
-                guard let _nc_handle else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("handle", at: structDecoder.codingPath)
-                }
-                guard let _nc_displayName else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("displayName", at: structDecoder.codingPath)
-                }
-                guard let _nc_createdAt else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("createdAt", at: structDecoder.codingPath)
-                }
-                return Self(
-                    issuer: _nc_issuer,
-                    uri: _nc_uri,
-                    subject: _nc_subject,
-                    handle: _nc_handle,
-                    displayName: _nc_displayName,
-                    createdAt: _nc_createdAt,
-                    revokeReason: _nc_revokeReason,
-                    revokedAt: _nc_revokedAt,
-                    revokedBy: _nc_revokedBy,
-                    subjectProfile: _nc_subjectProfile,
-                    issuerProfile: _nc_issuerProfile,
-                    subjectRepo: _nc_subjectRepo,
-                    issuerRepo: _nc_issuerRepo,
-                    extraFields: _ncExtraFields,
-                    _wireTypeTag: _ncWireTypeTag
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
             hidingTypeTag: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
@@ -708,7 +335,7 @@ public struct ToolsOzoneVerificationDefs {
                 var _ncWireTypeTag: String?
                 var _ncSeen: UInt32 = 0
                 while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .issuer:
                         if (_ncSeen & (1 << 0)) != 0 {
                             try _d._skipUnknownValue(&_c)
@@ -756,87 +383,76 @@ public struct ToolsOzoneVerificationDefs {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 6
-                            _nc_revokeReason = try _LexiconCBORHelpers.decodeOptionalLenientFast(String.self, name: "revokeReason", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_revokeReason = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(String.self, name: "revokeReason", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
                     case .revokedAt:
                         if (_ncSeen & (1 << 7)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 7
-                            _nc_revokedAt = try _LexiconCBORHelpers.decodeOptionalLenientFast(ATProtocolDate.self, name: "revokedAt", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_revokedAt = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(ATProtocolDate.self, name: "revokedAt", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
                     case .revokedBy:
                         if (_ncSeen & (1 << 8)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 8
-                            _nc_revokedBy = try _LexiconCBORHelpers.decodeOptionalLenientFast(DID.self, name: "revokedBy", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_revokedBy = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(DID.self, name: "revokedBy", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
                     case .subjectProfile:
                         if (_ncSeen & (1 << 9)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 9
-                            _nc_subjectProfile = try _LexiconCBORHelpers.decodeOptionalLenientFast(VerificationViewSubjectProfileUnion.self, name: "subjectProfile", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_subjectProfile = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(VerificationViewSubjectProfileUnion.self, name: "subjectProfile", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
                     case .issuerProfile:
                         if (_ncSeen & (1 << 10)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 10
-                            _nc_issuerProfile = try _LexiconCBORHelpers.decodeOptionalLenientFast(VerificationViewIssuerProfileUnion.self, name: "issuerProfile", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_issuerProfile = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(VerificationViewIssuerProfileUnion.self, name: "issuerProfile", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
                     case .subjectRepo:
                         if (_ncSeen & (1 << 11)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 11
-                            _nc_subjectRepo = try _LexiconCBORHelpers.decodeOptionalLenientFast(VerificationViewSubjectRepoUnion.self, name: "subjectRepo", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_subjectRepo = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(VerificationViewSubjectRepoUnion.self, name: "subjectRepo", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
                     case .issuerRepo:
                         if (_ncSeen & (1 << 12)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 12
-                            _nc_issuerRepo = try _LexiconCBORHelpers.decodeOptionalLenientFast(VerificationViewIssuerRepoUnion.self, name: "issuerRepo", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
+                            _nc_issuerRepo = try _LexiconNewCodableHelpers.decodeOptionalLenientFast(VerificationViewIssuerRepoUnion.self, name: "issuerRepo", from: &_d, cursor: &_c, strict: strict, rejectingNull: true, extraFields: &_ncExtraFields)
                         }
                     case ._petrelDollarType:
                         if !hidingTypeTag && (_ncSeen & (1 << 13)) == 0 {
                             _ncSeen |= 1 << 13
-                            _ncWireTypeTag = try _LexiconCBORHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
+                            _ncWireTypeTag = try _LexiconNewCodableHelpers.decodeWireTypeTagFast(from: &_d, cursor: &_c)
                         } else {
                             try _d._skipUnknownValue(&_c)
                         }
                     case ._petrelUnknown:
-                        try _LexiconCBORHelpers.decodeUnknownExtraFieldFast(from: &_d, cursor: &_c, extraFields: &_ncExtraFields)
+                        try _LexiconNewCodableHelpers.decodeUnknownExtraFieldFast(from: &_d, cursor: &_c, extraFields: &_ncExtraFields)
                     }
                     _c.hasMore = try _d._advanceObjectField(&_c)
                 }
-                guard let _nc_issuer else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("issuer", at: _d.codingPath)
-                }
-                guard let _nc_uri else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("uri", at: _d.codingPath)
-                }
-                guard let _nc_subject else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("subject", at: _d.codingPath)
-                }
-                guard let _nc_handle else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("handle", at: _d.codingPath)
-                }
-                guard let _nc_displayName else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("displayName", at: _d.codingPath)
-                }
-                guard let _nc_createdAt else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("createdAt", at: _d.codingPath)
+                if _slowPath((_ncSeen & 0x3F) != 0x3F) {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField(
+                        missingBit: (0x3F & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "issuer\0uri\0subject\0handle\0displayName\0createdAt",
+                        at: _d.codingPath
+                    )
                 }
                 return Self(
-                    issuer: _nc_issuer,
-                    uri: _nc_uri,
-                    subject: _nc_subject,
-                    handle: _nc_handle,
-                    displayName: _nc_displayName,
-                    createdAt: _nc_createdAt,
+                    issuer: _nc_issuer.unsafelyUnwrapped,
+                    uri: _nc_uri.unsafelyUnwrapped,
+                    subject: _nc_subject.unsafelyUnwrapped,
+                    handle: _nc_handle.unsafelyUnwrapped,
+                    displayName: _nc_displayName.unsafelyUnwrapped,
+                    createdAt: _nc_createdAt.unsafelyUnwrapped,
                     revokeReason: _nc_revokeReason,
                     revokedAt: _nc_revokedAt,
                     revokedBy: _nc_revokedBy,
@@ -851,116 +467,50 @@ public struct ToolsOzoneVerificationDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
         @_optimize(size)
-        func _encodeDAGCBORWithExtraFields(
-            to encoder: inout CBORDirectEncoder,
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
-            try encoder.encodeStructFields(count: nil) { d throws(CodingError.Encoding) in
-                try d.encode(field: _NewCodableFields.uri, value: self.uri)
-                if let tag = typeTag ?? wireTypeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: tag)
-                }
-                try d.encode(field: _NewCodableFields.handle, value: self.handle)
-                try d.encode(field: _NewCodableFields.issuer, value: self.issuer)
-                try d.encode(field: _NewCodableFields.subject, value: self.subject)
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                d._reserveCompactCapacity(372)
+                try d._encodePreformatted("\"issuer\":", value: self.issuer)
+                try d._encodePreformatted(",\"uri\":", value: self.uri)
+                try d._encodePreformatted(",\"subject\":", value: self.subject)
+                try d._encodePreformatted(",\"handle\":", value: self.handle)
+                try d._encodePreformatted(",\"displayName\":", value: self.displayName)
                 try d.encode(field: _NewCodableFields.createdAt, value: self.createdAt)
+                if let value = self.revokeReason {
+                    try d._encodePreformatted(",\"revokeReason\":", value: value)
+                }
                 if let value = self.revokedAt {
                     try d.encode(field: _NewCodableFields.revokedAt, value: value)
                 }
                 if let value = self.revokedBy {
-                    try d.encode(field: _NewCodableFields.revokedBy, value: value)
-                }
-                if let value = self.issuerRepo {
-                    try d.encode(field: _NewCodableFields.issuerRepo, value: value)
-                }
-                try d.encode(field: _NewCodableFields.displayName, value: self.displayName)
-                if let value = self.subjectRepo {
-                    try d.encode(field: _NewCodableFields.subjectRepo, value: value)
-                }
-                if let value = self.revokeReason {
-                    try d.encode(field: _NewCodableFields.revokeReason, value: value)
-                }
-                if let value = self.issuerProfile {
-                    try d.encode(field: _NewCodableFields.issuerProfile, value: value)
+                    try d._encodePreformatted(",\"revokedBy\":", value: value)
                 }
                 if let value = self.subjectProfile {
                     try d.encode(field: _NewCodableFields.subjectProfile, value: value)
                 }
-                for (key, value) in extraFields {
-                    if hasValue(forField: key) { continue }
-                    try d.encode(key: key, value: value)
+                if let value = self.issuerProfile {
+                    try d.encode(field: _NewCodableFields.issuerProfile, value: value)
+                }
+                if let value = self.subjectRepo {
+                    try d.encode(field: _NewCodableFields.subjectRepo, value: value)
+                }
+                if let value = self.issuerRepo {
+                    try d.encode(field: _NewCodableFields.issuerRepo, value: value)
+                }
+                if !extraFields.isEmpty {
+                    for (key, value) in extraFields {
+                        if hasValue(forField: key) { continue }
+                        try d.encode(key: key, value: value)
+                    }
+                }
+                if let tag = typeTag ?? wireTypeTag {
+                    try d._encodePreformatted(",\"$type\":", value: tag)
                 }
             }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            if _slowPath(!extraFields.isEmpty) {
-                try _encodeDAGCBORWithExtraFields(to: &encoder, withTypeTag: typeTag)
-                return
-            }
-            let _cborTag = typeTag ?? wireTypeTag
-            var _mapCount = 6
-            _mapCount &+= (_cborTag != nil ? 1 : 0)
-            _mapCount &+= (revokeReason != nil ? 1 : 0)
-            _mapCount &+= (revokedAt != nil ? 1 : 0)
-            _mapCount &+= (revokedBy != nil ? 1 : 0)
-            _mapCount &+= (subjectProfile != nil ? 1 : 0)
-            _mapCount &+= (issuerProfile != nil ? 1 : 0)
-            _mapCount &+= (subjectRepo != nil ? 1 : 0)
-            _mapCount &+= (issuerRepo != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 316)
-            encoder._appendPreformattedCBOR("\u{63}uri")
-            try encoder.encode(uri)
-            if let _cborTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(_cborTag)
-            }
-            encoder._appendPreformattedCBOR("\u{66}handle")
-            try encoder.encode(handle)
-            encoder._appendPreformattedCBOR("\u{66}issuer")
-            try encoder.encode(issuer)
-            encoder._appendPreformattedCBOR("\u{67}subject")
-            try encoder.encode(subject)
-            encoder._appendPreformattedCBOR("\u{69}createdAt")
-            try encoder.encode(createdAt)
-            if let value = revokedAt {
-                encoder._appendPreformattedCBOR("\u{69}revokedAt")
-                try encoder.encode(value)
-            }
-            if let value = revokedBy {
-                encoder._appendPreformattedCBOR("\u{69}revokedBy")
-                try encoder.encode(value)
-            }
-            if let value = issuerRepo {
-                encoder._appendPreformattedCBOR("\u{6a}issuerRepo")
-                try encoder.encode(value)
-            }
-            encoder._appendPreformattedCBOR("\u{6b}displayName")
-            try encoder.encode(displayName)
-            if let value = subjectRepo {
-                encoder._appendPreformattedCBOR("\u{6b}subjectRepo")
-                try encoder.encode(value)
-            }
-            if let value = revokeReason {
-                encoder._appendPreformattedCBOR("\u{6c}revokeReason")
-                try encoder.encode(value)
-            }
-            if let value = issuerProfile {
-                encoder._appendPreformattedCBOR("\u{6d}issuerProfile")
-                try encoder.encode(value)
-            }
-            if let value = subjectProfile {
-                encoder._appendPreformattedCBOR("\u{6e}subjectProfile")
-                try encoder.encode(value)
-            }
-            encoder._endCanonicalMap()
         }
 
         public func hash(into hasher: inout Hasher) {
@@ -1056,58 +606,11 @@ public struct ToolsOzoneVerificationDefs {
             return lhs.extraFields == rhs.extraFields
         }
 
-        public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 13)
-            let issuerValue = try issuer.toCBORValue()
-            map.append(key: "issuer", value: issuerValue)
-            let uriValue = try uri.toCBORValue()
-            map.append(key: "uri", value: uriValue)
-            let subjectValue = try subject.toCBORValue()
-            map.append(key: "subject", value: subjectValue)
-            let handleValue = try handle.toCBORValue()
-            map.append(key: "handle", value: handleValue)
-            let displayNameValue = try displayName.toCBORValue()
-            map.append(key: "displayName", value: displayNameValue)
-            let createdAtValue = try createdAt.toCBORValue()
-            map.append(key: "createdAt", value: createdAtValue)
-            if let value = revokeReason {
-                let revokeReasonValue = try value.toCBORValue()
-                map.append(key: "revokeReason", value: revokeReasonValue)
-            }
-            if let value = revokedAt {
-                let revokedAtValue = try value.toCBORValue()
-                map.append(key: "revokedAt", value: revokedAtValue)
-            }
-            if let value = revokedBy {
-                let revokedByValue = try value.toCBORValue()
-                map.append(key: "revokedBy", value: revokedByValue)
-            }
-            if let value = subjectProfile {
-                let subjectProfileValue = try value.toCBORValue()
-                map.append(key: "subjectProfile", value: subjectProfileValue)
-            }
-            if let value = issuerProfile {
-                let issuerProfileValue = try value.toCBORValue()
-                map.append(key: "issuerProfile", value: issuerProfileValue)
-            }
-            if let value = subjectRepo {
-                let subjectRepoValue = try value.toCBORValue()
-                map.append(key: "subjectRepo", value: subjectRepoValue)
-            }
-            if let value = issuerRepo {
-                let issuerRepoValue = try value.toCBORValue()
-                map.append(key: "issuerRepo", value: issuerRepoValue)
-            }
-            if extraFields.isEmpty, wireTypeTag == nil {
-                return map
-            }
-            return try ATProtoData.addingTypeTag(wireTypeTag, to: ATProtoData.addingExtraFields(extraFields, to: map, unlessSet: hasValue(forField:)))
-        }
-
         private static let knownFieldKeys: Swift.Set<String> = ["$type", "issuer", "uri", "subject", "handle", "displayName", "createdAt", "revokeReason", "revokedAt", "revokedBy", "subjectProfile", "issuerProfile", "subjectRepo", "issuerRepo"]
 
         /// Whether this value writes the wire field `name` itself. An extra field of the
         /// same name (a malformed value kept from decoding) is written only when it is not.
+        @_optimize(size)
         func hasValue(forField name: String) -> Bool {
             switch name {
             case "issuer": return true
@@ -1126,23 +629,6 @@ public struct ToolsOzoneVerificationDefs {
             default: return false
             }
         }
-
-        private enum CodingKeys: String, CodingKey {
-            case typeIdentifier = "$type"
-            case issuer
-            case uri
-            case subject
-            case handle
-            case displayName
-            case createdAt
-            case revokeReason
-            case revokedAt
-            case revokedBy
-            case subjectProfile
-            case issuerProfile
-            case subjectRepo
-            case issuerRepo
-        }
     }
 
     public enum VerificationViewSubjectProfileUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
@@ -1150,6 +636,7 @@ public struct ToolsOzoneVerificationDefs {
         /// re-encode such values unchanged.
         case unexpected(ATProtocolUnknown)
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: LexiconCodingKey.self)
             let typeValue = try container.decode(String.self, forKey: "$type")
@@ -1161,6 +648,7 @@ public struct ToolsOzoneVerificationDefs {
             }
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             switch self {
             case let .unexpected(container):
@@ -1187,51 +675,12 @@ public struct ToolsOzoneVerificationDefs {
         @inline(never)
         @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> VerificationViewSubjectProfileUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "VerificationViewSubjectProfileUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(ATProtocolUnknown.decode(from: &d))
-                    }
-                }
-                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "VerificationViewSubjectProfileUnion: empty union")
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
-            switch self {
-            case let .unexpected(container):
-                try container.encode(to: &encoder)
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> VerificationViewSubjectProfileUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "VerificationViewSubjectProfileUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(ATProtocolUnknown.decode(from: &d))
-                    }
-                }
-                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "VerificationViewSubjectProfileUnion: empty union")
-            }
+            try _LexiconUnionNewCoding.decodeFromGeneric(Self.self, from: &decoder)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @_optimize(size)
-        public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> VerificationViewSubjectProfileUnion {
+        public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> VerificationViewSubjectProfileUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
                     try d.decodeString(_NewCodableTypeTagVisitor())
@@ -1249,7 +698,7 @@ public struct ToolsOzoneVerificationDefs {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @_optimize(size)
-        public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .unexpected(container):
                 try container.encode(to: &encoder)
@@ -1275,15 +724,6 @@ public struct ToolsOzoneVerificationDefs {
             guard let other = other as? VerificationViewSubjectProfileUnion else { return false }
             return self == other
         }
-
-        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
-        /// own entries in order (see OrderedCBORMap.unionVariant).
-        public func toCBORValue() throws -> Any {
-            switch self {
-            case let .unexpected(container):
-                return try container.toCBORValue()
-            }
-        }
     }
 
     public enum VerificationViewIssuerProfileUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
@@ -1291,6 +731,7 @@ public struct ToolsOzoneVerificationDefs {
         /// re-encode such values unchanged.
         case unexpected(ATProtocolUnknown)
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: LexiconCodingKey.self)
             let typeValue = try container.decode(String.self, forKey: "$type")
@@ -1302,6 +743,7 @@ public struct ToolsOzoneVerificationDefs {
             }
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             switch self {
             case let .unexpected(container):
@@ -1328,51 +770,12 @@ public struct ToolsOzoneVerificationDefs {
         @inline(never)
         @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> VerificationViewIssuerProfileUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "VerificationViewIssuerProfileUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(ATProtocolUnknown.decode(from: &d))
-                    }
-                }
-                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "VerificationViewIssuerProfileUnion: empty union")
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
-            switch self {
-            case let .unexpected(container):
-                try container.encode(to: &encoder)
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> VerificationViewIssuerProfileUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "VerificationViewIssuerProfileUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(ATProtocolUnknown.decode(from: &d))
-                    }
-                }
-                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "VerificationViewIssuerProfileUnion: empty union")
-            }
+            try _LexiconUnionNewCoding.decodeFromGeneric(Self.self, from: &decoder)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @_optimize(size)
-        public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> VerificationViewIssuerProfileUnion {
+        public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> VerificationViewIssuerProfileUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
                     try d.decodeString(_NewCodableTypeTagVisitor())
@@ -1390,7 +793,7 @@ public struct ToolsOzoneVerificationDefs {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @_optimize(size)
-        public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
+        public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .unexpected(container):
                 try container.encode(to: &encoder)
@@ -1416,15 +819,6 @@ public struct ToolsOzoneVerificationDefs {
             guard let other = other as? VerificationViewIssuerProfileUnion else { return false }
             return self == other
         }
-
-        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
-        /// own entries in order (see OrderedCBORMap.unionVariant).
-        public func toCBORValue() throws -> Any {
-            switch self {
-            case let .unexpected(container):
-                return try container.toCBORValue()
-            }
-        }
     }
 
     public indirect enum VerificationViewSubjectRepoUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
@@ -1441,6 +835,7 @@ public struct ToolsOzoneVerificationDefs {
             self = .toolsOzoneModerationDefsRepoViewNotFound(value)
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: LexiconCodingKey.self)
             let typeValue = try container.decode(String.self, forKey: "$type")
@@ -1458,6 +853,7 @@ public struct ToolsOzoneVerificationDefs {
             }
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             switch self {
             case let .toolsOzoneModerationDefsRepoViewDetail(value):
@@ -1512,6 +908,12 @@ public struct ToolsOzoneVerificationDefs {
         @inline(never)
         @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> VerificationViewSubjectRepoUnion {
+            try _LexiconUnionNewCoding.decodeFromGeneric(Self.self, from: &decoder)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> VerificationViewSubjectRepoUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
                     try d.decodeString(_NewCodableTypeTagVisitor())
@@ -1520,7 +922,7 @@ public struct ToolsOzoneVerificationDefs {
                 }
                 if case ._petrelUnknown = tag {
                     return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(ATProtocolUnknown.decode(from: &d))
+                        try .unexpected(d.decode(ATProtocolUnknown.self))
                     }
                 }
                 return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
@@ -1541,88 +943,13 @@ public struct ToolsOzoneVerificationDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .toolsOzoneModerationDefsRepoViewDetail(value):
                 try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#repoViewDetail", to: &encoder)
             case let .toolsOzoneModerationDefsRepoViewNotFound(value):
                 try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#repoViewNotFound", to: &encoder)
-            case let .unexpected(container):
-                try container.encode(to: &encoder)
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> VerificationViewSubjectRepoUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "VerificationViewSubjectRepoUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(ATProtocolUnknown.decode(from: &d))
-                    }
-                }
-                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case .toolsOzoneModerationDefsRepoViewDetail:
-                        return try .toolsOzoneModerationDefsRepoViewDetail(
-                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneModerationDefs.RepoViewDetail.self, from: &d)
-                        )
-                    case .toolsOzoneModerationDefsRepoViewNotFound:
-                        return try .toolsOzoneModerationDefsRepoViewNotFound(
-                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneModerationDefs.RepoViewNotFound.self, from: &d)
-                        )
-                    case ._petrelUnknown:
-                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "VerificationViewSubjectRepoUnion: unexpected unknown tag")
-                    }
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> VerificationViewSubjectRepoUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "VerificationViewSubjectRepoUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(d.decode(ATProtocolUnknown.self))
-                    }
-                }
-                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case .toolsOzoneModerationDefsRepoViewDetail:
-                        return try .toolsOzoneModerationDefsRepoViewDetail(
-                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneModerationDefs.RepoViewDetail.self, from: &d)
-                        )
-                    case .toolsOzoneModerationDefsRepoViewNotFound:
-                        return try .toolsOzoneModerationDefsRepoViewNotFound(
-                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneModerationDefs.RepoViewNotFound.self, from: &d)
-                        )
-                    case ._petrelUnknown:
-                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "VerificationViewSubjectRepoUnion: unexpected unknown tag")
-                    }
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
-            switch self {
-            case let .toolsOzoneModerationDefsRepoViewDetail(value):
-                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#repoViewDetail", to: &encoder)
-            case let .toolsOzoneModerationDefsRepoViewNotFound(value):
-                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#repoViewNotFound", to: &encoder)
             case let .unexpected(container):
                 try container.encode(to: &encoder)
             }
@@ -1665,25 +992,6 @@ public struct ToolsOzoneVerificationDefs {
             guard let other = other as? VerificationViewSubjectRepoUnion else { return false }
             return self == other
         }
-
-        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
-        /// own entries in order (see OrderedCBORMap.unionVariant).
-        public func toCBORValue() throws -> Any {
-            switch self {
-            case let .toolsOzoneModerationDefsRepoViewDetail(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#repoViewDetail",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsRepoViewNotFound(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#repoViewNotFound",
-                    payload: value.toCBORValue()
-                )
-            case let .unexpected(container):
-                return try container.toCBORValue()
-            }
-        }
     }
 
     public indirect enum VerificationViewIssuerRepoUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
@@ -1700,6 +1008,7 @@ public struct ToolsOzoneVerificationDefs {
             self = .toolsOzoneModerationDefsRepoViewNotFound(value)
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: LexiconCodingKey.self)
             let typeValue = try container.decode(String.self, forKey: "$type")
@@ -1717,6 +1026,7 @@ public struct ToolsOzoneVerificationDefs {
             }
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             switch self {
             case let .toolsOzoneModerationDefsRepoViewDetail(value):
@@ -1771,6 +1081,12 @@ public struct ToolsOzoneVerificationDefs {
         @inline(never)
         @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> VerificationViewIssuerRepoUnion {
+            try _LexiconUnionNewCoding.decodeFromGeneric(Self.self, from: &decoder)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> VerificationViewIssuerRepoUnion {
             try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
                 guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
                     try d.decodeString(_NewCodableTypeTagVisitor())
@@ -1779,7 +1095,7 @@ public struct ToolsOzoneVerificationDefs {
                 }
                 if case ._petrelUnknown = tag {
                     return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(ATProtocolUnknown.decode(from: &d))
+                        try .unexpected(d.decode(ATProtocolUnknown.self))
                     }
                 }
                 return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
@@ -1800,88 +1116,13 @@ public struct ToolsOzoneVerificationDefs {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .toolsOzoneModerationDefsRepoViewDetail(value):
                 try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#repoViewDetail", to: &encoder)
             case let .toolsOzoneModerationDefsRepoViewNotFound(value):
                 try _LexiconUnionNewCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#repoViewNotFound", to: &encoder)
-            case let .unexpected(container):
-                try container.encode(to: &encoder)
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> VerificationViewIssuerRepoUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "VerificationViewIssuerRepoUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(ATProtocolUnknown.decode(from: &d))
-                    }
-                }
-                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case .toolsOzoneModerationDefsRepoViewDetail:
-                        return try .toolsOzoneModerationDefsRepoViewDetail(
-                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneModerationDefs.RepoViewDetail.self, from: &d)
-                        )
-                    case .toolsOzoneModerationDefsRepoViewNotFound:
-                        return try .toolsOzoneModerationDefsRepoViewNotFound(
-                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneModerationDefs.RepoViewNotFound.self, from: &d)
-                        )
-                    case ._petrelUnknown:
-                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "VerificationViewIssuerRepoUnion: unexpected unknown tag")
-                    }
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func decode(from decoder: inout CBORParserDecoder) throws(CodingError.Decoding) -> VerificationViewIssuerRepoUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "VerificationViewIssuerRepoUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(d.decode(ATProtocolUnknown.self))
-                    }
-                }
-                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case .toolsOzoneModerationDefsRepoViewDetail:
-                        return try .toolsOzoneModerationDefsRepoViewDetail(
-                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneModerationDefs.RepoViewDetail.self, from: &d)
-                        )
-                    case .toolsOzoneModerationDefsRepoViewNotFound:
-                        return try .toolsOzoneModerationDefsRepoViewNotFound(
-                            _LexiconUnionCBORCoding.decodeMember(ToolsOzoneModerationDefs.RepoViewNotFound.self, from: &d)
-                        )
-                    case ._petrelUnknown:
-                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "VerificationViewIssuerRepoUnion: unexpected unknown tag")
-                    }
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
-            switch self {
-            case let .toolsOzoneModerationDefsRepoViewDetail(value):
-                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#repoViewDetail", to: &encoder)
-            case let .toolsOzoneModerationDefsRepoViewNotFound(value):
-                try _LexiconUnionCBORCoding.encodeMember(value, typeTag: "tools.ozone.moderation.defs#repoViewNotFound", to: &encoder)
             case let .unexpected(container):
                 try container.encode(to: &encoder)
             }
@@ -1924,198 +1165,109 @@ public struct ToolsOzoneVerificationDefs {
             guard let other = other as? VerificationViewIssuerRepoUnion else { return false }
             return self == other
         }
-
-        /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
-        /// own entries in order (see OrderedCBORMap.unionVariant).
-        public func toCBORValue() throws -> Any {
-            switch self {
-            case let .toolsOzoneModerationDefsRepoViewDetail(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#repoViewDetail",
-                    payload: value.toCBORValue()
-                )
-            case let .toolsOzoneModerationDefsRepoViewNotFound(value):
-                return try OrderedCBORMap.unionVariant(
-                    typeIdentifier: "tools.ozone.moderation.defs#repoViewNotFound",
-                    payload: value.toCBORValue()
-                )
-            case let .unexpected(container):
-                return try container.toCBORValue()
-            }
-        }
     }
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ToolsOzoneVerificationDefs.VerificationViewSubjectProfileUnion: PetrelJSONCodable, PetrelCBORCodable {}
+extension ToolsOzoneVerificationDefs.VerificationViewSubjectProfileUnion: PetrelJSONCodable {}
 
 extension ToolsOzoneVerificationDefs.VerificationViewSubjectProfileUnion: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ToolsOzoneVerificationDefs.VerificationViewSubjectProfileUnion: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ToolsOzoneVerificationDefs.VerificationViewIssuerProfileUnion: PetrelJSONCodable, PetrelCBORCodable {}
+extension ToolsOzoneVerificationDefs.VerificationViewIssuerProfileUnion: PetrelJSONCodable {}
 
 extension ToolsOzoneVerificationDefs.VerificationViewIssuerProfileUnion: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ToolsOzoneVerificationDefs.VerificationViewIssuerProfileUnion: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ToolsOzoneVerificationDefs.VerificationViewSubjectRepoUnion: PetrelJSONCodable, PetrelCBORCodable {}
+extension ToolsOzoneVerificationDefs.VerificationViewSubjectRepoUnion: PetrelJSONCodable {}
 
 extension ToolsOzoneVerificationDefs.VerificationViewSubjectRepoUnion: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ToolsOzoneVerificationDefs.VerificationViewSubjectRepoUnion: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ToolsOzoneVerificationDefs.VerificationViewIssuerRepoUnion: PetrelJSONCodable, PetrelCBORCodable {}
+extension ToolsOzoneVerificationDefs.VerificationViewIssuerRepoUnion: PetrelJSONCodable {}
 
 extension ToolsOzoneVerificationDefs.VerificationViewIssuerRepoUnion: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ToolsOzoneVerificationDefs.VerificationViewIssuerRepoUnion: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ToolsOzoneVerificationDefs.VerificationView: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension ToolsOzoneVerificationDefs.VerificationView: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneVerificationDefs.VerificationView: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ToolsOzoneVerificationDefs.VerificationView: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }

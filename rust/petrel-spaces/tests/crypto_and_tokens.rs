@@ -1425,6 +1425,89 @@ fn response_mac_accepts_rfc9421_created_and_binds_it_while_accept_signature_reje
 
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
 #[test]
+fn named_mac_requests_echo_alg_and_custom_label() {
+    let (sk, pk_did) = generate_p256_keypair().unwrap();
+    let encap = encapsulate_p256(&pk_did).unwrap();
+    let decap = decapsulate_p256(&sk, &encap.key_share).unwrap();
+    let space = sample_space();
+    let repo = Did::parse("did:plc:ewvi7nxzyoun6zhxrhs64oiz").unwrap();
+    let rev = Tid::parse("3l2aaaaaaaaac").unwrap();
+    let data = [9u8; 32];
+
+    let commit_accept = format!(
+        "sig1=(\"atproto-space-commit\";sf);keyid=\"{}\";tag=\"atproto-space-commit\";alg=\"hmac-sha256\"",
+        encap.key_share
+    );
+    let parsed_commit =
+        petrel_spaces::parse_accept_signature_for_profile(&commit_accept, MacProfile::Commit)
+            .unwrap();
+    let signed_commit = parsed_commit
+        .sign_commit(&decap, &space, &repo, &rev, &data)
+        .unwrap();
+    assert_eq!(signed_commit.signature_input, commit_accept);
+    assert!(signed_commit.signature.starts_with("sig1=:"));
+    let verified_commit = verify_commit_mac(
+        &decap,
+        &signed_commit.covered_signature,
+        &signed_commit.signature_input,
+        &signed_commit.signature,
+    )
+    .unwrap();
+    assert_eq!(verified_commit.keyid, encap.key_share);
+    assert_eq!(verified_commit.data, data);
+
+    let record_uri = AtUri::parse_with_grammar(
+        "at:space/did:web:ds.catbird.blue/blue.catbird.mlsChat/3l2aaaaaaaaaa/did:plc:ewvi7nxzyoun6zhxrhs64oiz/app.bsky.feed.post/3l2aaaaaaaaab",
+        Grammar::RestrictedOrSpace,
+    )
+    .unwrap();
+    let cid = Cid::for_dag_cbor(b"\xa0");
+    let record_accept = format!(
+        "sig2=(\"atproto-space-record\";sf);alg=\"hmac-sha256\";keyid=\"{}\";tag=\"atproto-space-record\"",
+        encap.key_share
+    );
+    let parsed_record =
+        petrel_spaces::parse_accept_signature_for_profile(&record_accept, MacProfile::Record)
+            .unwrap();
+    let signed_record = parsed_record
+        .sign_record(&decap, &record_uri, &cid)
+        .unwrap();
+    assert_eq!(signed_record.signature_input, record_accept);
+    assert!(signed_record.signature.starts_with("sig2=:"));
+    let verified_record = verify_record_mac(
+        &decap,
+        &signed_record.covered_signature,
+        &signed_record.signature_input,
+        &signed_record.signature,
+    )
+    .unwrap();
+    assert_eq!(verified_record.uri.as_str(), record_uri.as_str());
+    assert_eq!(verified_record.cid, cid);
+
+    let no_alg_accept = format!(
+        "sig3=(\"atproto-space-commit\";sf);keyid=\"{}\";tag=\"atproto-space-commit\"",
+        encap.key_share
+    );
+    let parsed_no_alg =
+        petrel_spaces::parse_accept_signature_for_profile(&no_alg_accept, MacProfile::Commit)
+            .unwrap();
+    let signed_no_alg = parsed_no_alg
+        .sign_commit(&decap, &space, &repo, &rev, &data)
+        .unwrap();
+    assert_eq!(signed_no_alg.signature_input, no_alg_accept);
+
+    let bad_alg_accept = format!(
+        "sig1=(\"atproto-space-commit\";sf);keyid=\"{}\";tag=\"atproto-space-commit\";alg=\"hmac-sha512\"",
+        encap.key_share
+    );
+    assert!(
+        petrel_spaces::parse_accept_signature_for_profile(&bad_alg_accept, MacProfile::Commit)
+            .is_err()
+    );
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[test]
 fn star_enforces_frame_order_size_and_record_shape() {
     let space = sample_space();
     let repo = Did::parse("did:plc:ewvi7nxzyoun6zhxrhs64oiz").unwrap();

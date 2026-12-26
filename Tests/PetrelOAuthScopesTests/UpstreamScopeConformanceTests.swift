@@ -25,11 +25,23 @@ struct UpstreamScopeConformanceTests {
 
     @Test("every value parses, or is rejected, as the reference implementation decides")
     func valuesParseAndCanonicaliseAsUpstreamDoes() {
-        for value in corpus.values where !UpstreamScopeDivergence.rejectedValues.contains(value.input) {
+        for value in corpus.values {
+            guard !UpstreamScopeDivergence.rejectedValues.contains(value.input),
+                  !UpstreamScopeDivergence.acceptedValues.contains(value.input)
+            else { continue }
             #expect(
                 canonical(value.input) == value.canonical,
                 "canonical form of \(value.input.debugDescription)"
             )
+        }
+    }
+
+    @Test("the listed space divergences are accepted here and rejected by the pre-Spaces reference fixture")
+    func acceptedSpaceValueDivergencesAreExactlyTheListedOnes() throws {
+        for input in UpstreamScopeDivergence.acceptedValues {
+            let row = try #require(corpus.value(input), "corpus row missing: \(input)")
+            #expect(!row.parses)
+            #expect(canonical(input) == input)
         }
     }
 
@@ -87,12 +99,19 @@ struct UpstreamScopeConformanceTests {
     /// per-value step is `ATProtoScope`; the rest is composed here.
     @Test("whole scope strings normalise as normalizeAtprotoOauthScope does")
     func wholeScopeStringNormalisation() {
-        for row in corpus.strings {
+        for row in corpus.strings where !UpstreamScopeDivergence.acceptedStrings.contains(row.input) {
             let normalized = row.input.split(separator: " ", omittingEmptySubsequences: false)
                 .compactMap { canonical(String($0)) }
                 .sorted()
                 .joined(separator: " ")
             #expect(normalized == row.normalized, "normalisation of \(row.input.debugDescription)")
+        }
+        for input in UpstreamScopeDivergence.acceptedStrings {
+            let normalized = input.split(separator: " ", omittingEmptySubsequences: false)
+                .compactMap { canonical(String($0)) }
+                .sorted()
+                .joined(separator: " ")
+            #expect(normalized == input, "space scope retained in \(input.debugDescription)")
         }
     }
 
@@ -275,7 +294,12 @@ struct UpstreamScopeConformanceTests {
         for row in corpus.includes {
             let expected = try #require(row.scopes, "\(row.name) threw upstream: \(row.threw ?? "")")
             let include = try IncludeScope.parse(row.scope)
-            #expect(try include.expandToScopeStrings(row.permissionSet) == expected, "\(row.name)")
+            if let spaceExpected = UpstreamScopeDivergence.expandedSpaceIncludes[row.name] {
+                #expect(expected.isEmpty, "\(row.name) should drop space upstream")
+                #expect(try include.expandToScopeStrings(row.permissionSet) == spaceExpected, "\(row.name)")
+            } else {
+                #expect(try include.expandToScopeStrings(row.permissionSet) == expected, "\(row.name)")
+            }
         }
     }
 

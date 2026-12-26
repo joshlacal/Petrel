@@ -343,8 +343,6 @@ struct NetworkPerformanceHygieneTests {
     @Test("Finding 2: In-flight DNS resolution cancellation propagates CancellationError promptly")
     func networkServiceCancellationPropagates() async throws {
         try await withSerializedStorageOverrideTest {
-            let service = try NetworkService(baseURL: #require(URL(string: "https://bsky.social")))
-
             let cancellationHost = "cancellation-test.bsky.social"
             let enteredOperation = AsyncBarrier()
             // The lookup stays blocked until the test lets it go, after the caller has already
@@ -365,14 +363,9 @@ struct NetworkPerformanceHygieneTests {
                 NetworkService.dnsResolutionHook = nil
             }
 
+            let targetURL = try #require(URL(string: "https://\(cancellationHost)/xrpc/app.bsky.actor.getProfile"))
             let task = Task {
-                try await service.createURLRequest(
-                    endpoint: "https://\(cancellationHost)/xrpc/app.bsky.actor.getProfile",
-                    method: "GET",
-                    headers: [:],
-                    body: nil,
-                    queryItems: nil
-                )
+                try await NetworkService.validateAndResolveURL(targetURL)
             }
 
             // Wait until the BlockOperation has actually been dequeued and started.
@@ -382,10 +375,10 @@ struct NetworkPerformanceHygieneTests {
             task.cancel()
 
             let completionBarrier = AsyncBarrier()
-            let resultHolder = Mutex<(result: Result<URLRequest, any Error>?, lookupStillBlocked: Bool)>((nil, false))
+            let resultHolder = Mutex<(result: Result<Set<String>, any Error>?, lookupStillBlocked: Bool)>((nil, false))
 
             Task {
-                let result: Result<URLRequest, any Error>
+                let result: Result<Set<String>, any Error>
                 do {
                     result = try .success(await task.value)
                 } catch {

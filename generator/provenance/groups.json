@@ -1,0 +1,412 @@
+{
+  "repository": "https://github.com/bluesky-social/group-host",
+  "tag": "v0.16.0",
+  "commit": "df9a0ee1dd17a94c33bcac2296c4efd9a52478fd",
+  "archive_url": "https://codeload.github.com/bluesky-social/group-host/tar.gz/df9a0ee1dd17a94c33bcac2296c4efd9a52478fd",
+  "namespaces": [
+    "org/atgrp"
+  ],
+  "counts": {
+    "total": 98,
+    "public_spec": 32,
+    "shared_internal_defs": 1,
+    "internal_endpoints": 65
+  },
+  "shared_internal_defs": [
+    "org/atgrp/internal/defs.json"
+  ],
+  "files": [
+    {
+      "path": "org/atgrp/about.json",
+      "sha256": "872af58e90ace9e61e2bafc9bb720c0c1de672eb0742ac7b9d435e2d3a4d0e91"
+    },
+    {
+      "path": "org/atgrp/authManageAdmin.json",
+      "sha256": "e5fa3d101a461515bef2e5a245654f41440b542d43b80cc1cc82fcd9592493ad"
+    },
+    {
+      "path": "org/atgrp/authManageBasic.json",
+      "sha256": "61dcbd54f4eed2905480c01e5074b5a2ba44ad2a561ff57aa854b28c6f48da56"
+    },
+    {
+      "path": "org/atgrp/authManageMembers.json",
+      "sha256": "f4ef2dbe6cecf8fbbcb53b9aac85f29b9bf41b1932caa3a4d33d010f535d3b5f"
+    },
+    {
+      "path": "org/atgrp/authModerate.json",
+      "sha256": "b6c39e30bcccf6f73ff43b80163bf87509a33126149c3a2074b10f0123ff30ff"
+    },
+    {
+      "path": "org/atgrp/authParticipate.json",
+      "sha256": "4ef04b7ef75baf7d72cbbfab37a3379e545094912f42b7bcfcef8746bd717117"
+    },
+    {
+      "path": "org/atgrp/cancelJoinRequest.json",
+      "sha256": "4e60cf038d0b8de53e6d2f35f7567502ebf6e3b425c6bef8fbd8b6181eb517b7"
+    },
+    {
+      "path": "org/atgrp/config.json",
+      "sha256": "59abb29c05d772233868230388cb894e7f83a16694fd71ef0aeb2f0ebffd4cf1"
+    },
+    {
+      "path": "org/atgrp/confirmation.json",
+      "sha256": "1a2cafd7e3059a0bfcb40efea7145b417f1588f02df8df73adeee5bfa5c5b227"
+    },
+    {
+      "path": "org/atgrp/declaration.json",
+      "sha256": "ab509ed1a47764c62e73470a65e5c3811117407aec1dd0cf2447e1df6d821ba5"
+    },
+    {
+      "path": "org/atgrp/defs.json",
+      "sha256": "489d0deab888305375ca3268245f12a2b842967023c2b7071b35080394449398"
+    },
+    {
+      "path": "org/atgrp/denyJoinRequest.json",
+      "sha256": "80957cf403afadc6520b8b27146fd040d9ed77bd14f5576fe0792f2f0af9263d"
+    },
+    {
+      "path": "org/atgrp/inbox.json",
+      "sha256": "b5187e9a87fe56edd434d42e51e2f1df327985b91cda656b59a8bb5e43058682"
+    },
+    {
+      "path": "org/atgrp/internal/activateGroup.json",
+      "sha256": "b92e4fcdf54e4ad0d1fcab66f0237042c750cd4b91dff6d107be478137d089a0"
+    },
+    {
+      "path": "org/atgrp/internal/addFounder.json",
+      "sha256": "ec7234f59715ce8461c43d16477104686b568a87986e7c5d20e5df4cf35cc4fa"
+    },
+    {
+      "path": "org/atgrp/internal/addRecoveryKey.json",
+      "sha256": "222df0d222fd5d11fcfe613eb270ce28706dedebc66d68091de7dcc1c67342a8"
+    },
+    {
+      "path": "org/atgrp/internal/approveAuthorization.json",
+      "sha256": "7efeb0897c8fed74f1869947475607e1d9c372a3fb625a8d29196899b1409cdf"
+    },
+    {
+      "path": "org/atgrp/internal/cancelAccountMove.json",
+      "sha256": "19927f00664f1e788f44be8654919055caa7c542d747443004d3b900fc23b60c"
+    },
+    {
+      "path": "org/atgrp/internal/checkAddress.json",
+      "sha256": "a060e8034d204513ba89bb7dc0bb7210a3008eda7e825851aafee9c821923fa5"
+    },
+    {
+      "path": "org/atgrp/internal/checkGroupHandle.json",
+      "sha256": "b9bee6e7b221773994a8072fb17520d4a05e2718f9998d60a506a4335f8d2ab0"
+    },
+    {
+      "path": "org/atgrp/internal/checkImport.json",
+      "sha256": "c4637e0c572021ba3871fa7ae8c8cab3fcb8ccfb84558ad672e369fa315ffab2"
+    },
+    {
+      "path": "org/atgrp/internal/completeImport.json",
+      "sha256": "b5b5f556aaa981298b278cf412331ad5906a5cb726fa1a89715859a0b704e92e"
+    },
+    {
+      "path": "org/atgrp/internal/createAppPassword.json",
+      "sha256": "aa72332493d2141b3352c221d114c512c906477f8796320445abe0fc4e017a07"
+    },
+    {
+      "path": "org/atgrp/internal/createGroup.json",
+      "sha256": "ab503d1cd57d81f6f46672318dcde8ac0a0519da0a5be12a61b559c7816db4ad"
+    },
+    {
+      "path": "org/atgrp/internal/createInviteCode.json",
+      "sha256": "d912eed12ed93a9f2152cb1ada90bda50b98fac5eafeb025f81c24c325b8b71b"
+    },
+    {
+      "path": "org/atgrp/internal/deactivateGroup.json",
+      "sha256": "a4f2df245d84c6d09a4569db219850dfcd63eb56385d2a27fdf72b6e9ab35862"
+    },
+    {
+      "path": "org/atgrp/internal/declineAuthorization.json",
+      "sha256": "6e6877f0cf6256bde78da47f741ea5e0794181a73ab9b2286bca2c42300d3c97"
+    },
+    {
+      "path": "org/atgrp/internal/declineInvite.json",
+      "sha256": "5ef8870865ac1bccc1a9b8f894ea92c2a41852b58d84213236d5ea8c64d82a68"
+    },
+    {
+      "path": "org/atgrp/internal/defs.json",
+      "sha256": "2095a61331ac1d9f10ac3172886553b0ca398962a7e429237971618068f292f5"
+    },
+    {
+      "path": "org/atgrp/internal/deleteGroup.json",
+      "sha256": "4b2ed372690303559ee2f1a0c14d78a641c0f443d98a4f617b291f5cc8c8db6e"
+    },
+    {
+      "path": "org/atgrp/internal/deleteGroupDomain.json",
+      "sha256": "a6f069a80d143c48e4cd5d9a9ebdb318990bcdb195429b9e28712b4e27f3b96d"
+    },
+    {
+      "path": "org/atgrp/internal/deleteLabelDefinition.json",
+      "sha256": "ad7705ae73ab57696e26059e218eb05450dc258f93e6a31f7c62c96a96c5ecdc"
+    },
+    {
+      "path": "org/atgrp/internal/disableInviteCode.json",
+      "sha256": "eaf65fac3fd1848ef6b67b7a90d5b8d03b38b53b453ad6f3421a18e6e058c9e9"
+    },
+    {
+      "path": "org/atgrp/internal/finishAccountMove.json",
+      "sha256": "d3799abb9fcd0ded7b5615a9a9c42598c3f3d3cdcfffcd55a384b7702dc15fbf"
+    },
+    {
+      "path": "org/atgrp/internal/getAccountMove.json",
+      "sha256": "8a029cb7fe3c0b45bd7b3e11548477284bcce6e9fa8a2f2831539221412181c8"
+    },
+    {
+      "path": "org/atgrp/internal/getActor.json",
+      "sha256": "916b69fd9ee9c2fdf4f89fb5fb3d9788c8f47ac3d1b0206f32f701d2dc680da7"
+    },
+    {
+      "path": "org/atgrp/internal/getActorGroups.json",
+      "sha256": "1bf2217fd609deb182a667d07d3cf407f3924dc2d6baf46a95223a1b8d5291e5"
+    },
+    {
+      "path": "org/atgrp/internal/getActorInvites.json",
+      "sha256": "2ebef1b0c8a719186b18a6051f6555cb2b8c83f3cb1314f240d24fe59d843f8e"
+    },
+    {
+      "path": "org/atgrp/internal/getAuthorization.json",
+      "sha256": "b0caefc3298ce93edcf9730d329b282344e15c6640919de7dc3bcbbd607f3992"
+    },
+    {
+      "path": "org/atgrp/internal/getBrand.json",
+      "sha256": "88b23af85bdf2dcaf277e22d214ffbc3fc7f7c48b2c016e2607b38064df63828"
+    },
+    {
+      "path": "org/atgrp/internal/getGroup.json",
+      "sha256": "e0a923363db88baf4010002042929b808f69bdb2d393e46c0b239e29a2eb62e5"
+    },
+    {
+      "path": "org/atgrp/internal/getGroupAuth.json",
+      "sha256": "7bb9dd88ec53467ba16c72e079807d2640f0b91b272300d1e60a3c9c9d66c5d5"
+    },
+    {
+      "path": "org/atgrp/internal/getJoinRequest.json",
+      "sha256": "3877e4cdf2d5230155d2b7cd9d5fd02f5837d8a43ad713e201da5c387cc290ba"
+    },
+    {
+      "path": "org/atgrp/internal/getLogs.json",
+      "sha256": "d0ee2ffeb11fbc73b5062acc820497fdbfe3888f06a788af8c8c0128a4d70fdd"
+    },
+    {
+      "path": "org/atgrp/internal/getModSubjectBlob.json",
+      "sha256": "8caaa38cd55353054e62249af330bf3efc7aa5572d178a66bd371d9bff2e9725"
+    },
+    {
+      "path": "org/atgrp/internal/getSpaceBlob.json",
+      "sha256": "de778a1da77500ccecd2cf04c82cab42c42d28c43978e551d6e9b612257e4a9f"
+    },
+    {
+      "path": "org/atgrp/internal/getStats.json",
+      "sha256": "374d232bed1cfe6a8ad9fbabddb426521044a4c889a4833c83043273123312e2"
+    },
+    {
+      "path": "org/atgrp/internal/getViewer.json",
+      "sha256": "ebd66d236c0624cf917adda365d0d44d7720615350bcbdb076ebc3ef149f38e1"
+    },
+    {
+      "path": "org/atgrp/internal/importAccount.json",
+      "sha256": "be664a287371549d35e48087855f2aee573133c11b9c2c387320d94dc05ce4c6"
+    },
+    {
+      "path": "org/atgrp/internal/importAccountSpace.json",
+      "sha256": "1ec98e906bbf23e4b28f1215a14659d7b70a02e1cdf28a245bab4f88c88da582"
+    },
+    {
+      "path": "org/atgrp/internal/listAppPasswords.json",
+      "sha256": "4bd2cf870d5434bd4c7964e22c9bd02cbe4d5b59544d17041bac404e524f3776"
+    },
+    {
+      "path": "org/atgrp/internal/listConnectedApps.json",
+      "sha256": "5dfc0293bcc1da18c700dd3e48ecd3b601e63747e898015fc03b045fa436520a"
+    },
+    {
+      "path": "org/atgrp/internal/listFounders.json",
+      "sha256": "326bfc5f59e5a92eadc93ca50a1aeda303dbb795b1c6d8aba7cb99f38a25573f"
+    },
+    {
+      "path": "org/atgrp/internal/listGroupTokens.json",
+      "sha256": "ff30b28c8b557a1253b504e585695a43a741bb6ccc0d6ad1111bd5e85f863403"
+    },
+    {
+      "path": "org/atgrp/internal/listInviteCodes.json",
+      "sha256": "02abc908c3bdc587f29b3595d72310e9a437103473ae440cfd468910e1536e91"
+    },
+    {
+      "path": "org/atgrp/internal/listInvites.json",
+      "sha256": "16125877e99a5380e84d76e2717282e4419ba2121c146ce7da39387e9c8f6995"
+    },
+    {
+      "path": "org/atgrp/internal/listMembers.json",
+      "sha256": "68e7338b0d7ac74c30e3fdd258142e6726775454dfc60fc8d53c09f0c57c8e62"
+    },
+    {
+      "path": "org/atgrp/internal/listRecoveryKeys.json",
+      "sha256": "6cc1f5e3663eaa9588aff9454fc444f490205cd24b71309d8bc137414e522f49"
+    },
+    {
+      "path": "org/atgrp/internal/listSpaceRecords.json",
+      "sha256": "981a6bb941e8e2f57696e1a17f61c56f9411deadc4cbc41ab92b510a179fc777"
+    },
+    {
+      "path": "org/atgrp/internal/migrateActivate.json",
+      "sha256": "84681b628e55d32b20231154299e6d160961b6ad795f71cf35034ccff465f515"
+    },
+    {
+      "path": "org/atgrp/internal/migrateComplete.json",
+      "sha256": "c73589020125f2b331d4801aa7628b755c46fa224a813eed796d23b7622f9ae5"
+    },
+    {
+      "path": "org/atgrp/internal/migrateExport.json",
+      "sha256": "92e2e9b86e75e29d49b280834ba2d4df2f9c3381d67d3cd4578e7d9c1dd3b17b"
+    },
+    {
+      "path": "org/atgrp/internal/migratePrepare.json",
+      "sha256": "0a26ffe656f8e8bf453b0d49a4123cb01664f0a68ddd62a08582cef93be1fe9b"
+    },
+    {
+      "path": "org/atgrp/internal/migrateReceive.json",
+      "sha256": "b5b4cc563155a15138974cd44b157b61bdda3b04eda865f8847d468c89273198"
+    },
+    {
+      "path": "org/atgrp/internal/provisionGroup.json",
+      "sha256": "297fd6b47d38c7f6b249ac448899fd665ae78e4c7d029437c4df35b0bb5ae2d8"
+    },
+    {
+      "path": "org/atgrp/internal/putGroupDomain.json",
+      "sha256": "bada25b5331f184ee73c279f1c562e6ef6d9cc6402165136db2c9527c3109411"
+    },
+    {
+      "path": "org/atgrp/internal/putLabelDefinition.json",
+      "sha256": "a5438a24e278e6f4fe82e40dcadf091e12cbdce79964aa7ae791cb796f30c866"
+    },
+    {
+      "path": "org/atgrp/internal/redeemAdmission.json",
+      "sha256": "9de45018364d5f18e5a528788757c0a0edf7a5e88f411d53d3e283f4e9bdc8ec"
+    },
+    {
+      "path": "org/atgrp/internal/redeemInviteCode.json",
+      "sha256": "cd22e41d229e699bbe108dba6e03a9cc4b0d557b394298e8cf49fe95d1497b57"
+    },
+    {
+      "path": "org/atgrp/internal/removeFounder.json",
+      "sha256": "5918af3a54c847c497161b1634df286ed04a6f8cbf0093bd3815a1a8adc60072"
+    },
+    {
+      "path": "org/atgrp/internal/removeRecoveryKey.json",
+      "sha256": "9fbffe64f611e2350f324be77fba84397dbcc45053db4f64b89afa8cc3f37026"
+    },
+    {
+      "path": "org/atgrp/internal/restoreGroup.json",
+      "sha256": "0f69162c3bd84d53154617eae7ff322b77664d0f00ff5c00b70b6c21861d0fe4"
+    },
+    {
+      "path": "org/atgrp/internal/revokeAppPassword.json",
+      "sha256": "b7782641a46fd242ed16cdcfd5ce614c112fa3801b11368981d27121f8440c06"
+    },
+    {
+      "path": "org/atgrp/internal/revokeConnectedApp.json",
+      "sha256": "d8804703e3365a4a9ebb87b5b86fe58936a29b19ce3bf4d0c75ae63f92b8fb1c"
+    },
+    {
+      "path": "org/atgrp/internal/revokeGroupToken.json",
+      "sha256": "c669f5a37c8ef5ff1058635ce900c3998412c79c6146beda291872047368c42f"
+    },
+    {
+      "path": "org/atgrp/internal/searchActors.json",
+      "sha256": "036ee25bf54f48c6237219c85c7d79be0e3843d9c8b9669d1b4faef0708f58ff"
+    },
+    {
+      "path": "org/atgrp/internal/startAccountMove.json",
+      "sha256": "eb5daa926055a788c2338565b41ae88aa4d4bdf7261483475407195b966a836e"
+    },
+    {
+      "path": "org/atgrp/internal/takeDownGroup.json",
+      "sha256": "175905aff046a83bb18360bd9dbe304a3cfd3947d82b9875394a6de01f3638e2"
+    },
+    {
+      "path": "org/atgrp/internal/updateGroupHandle.json",
+      "sha256": "9cbc315b5542cdcf2d6b1a3d1d603b14774b9c510b5abbb7d5c506fc4e852d5a"
+    },
+    {
+      "path": "org/atgrp/invite.json",
+      "sha256": "79d54f23d5a55f9a91f5ca4030583141704af2da3a6f108aaf85d543312ce101"
+    },
+    {
+      "path": "org/atgrp/labeler.json",
+      "sha256": "c8513bc81206cdd90543689154d3082efe0abf241fad8780410a3ee015716bd4"
+    },
+    {
+      "path": "org/atgrp/leaveGroup.json",
+      "sha256": "c5e1f3ecaab218903f0fa27d5e5db029b13e023409926cf53d348094eca86dd0"
+    },
+    {
+      "path": "org/atgrp/listJoinRequests.json",
+      "sha256": "ab9fe4869bf487e0c1404ef160b82df490b5c75f71461e806afea9e49732f08b"
+    },
+    {
+      "path": "org/atgrp/members.json",
+      "sha256": "0d3deaf737214327c6c0dcd41a96e568ad075d83b9ac086225420409560c9a1d"
+    },
+    {
+      "path": "org/atgrp/membership.json",
+      "sha256": "82c17f2ecf442df1c7477e8d909954304256e1e044bda271c295dfa7cfd1a7a3"
+    },
+    {
+      "path": "org/atgrp/meta.json",
+      "sha256": "f5fb83bec8ba80ef371fe7856854af6d38ebd6ba418a98ac9183bbdabc5ceae9"
+    },
+    {
+      "path": "org/atgrp/mod/defs.json",
+      "sha256": "fc49360335f98030fdcc214e3fe694db8bcf05336b2f0533e284b1ff4abe292f"
+    },
+    {
+      "path": "org/atgrp/mod/querySelfHistory.json",
+      "sha256": "49069c9fe7fcd24edc6ab4839c514868ee1f19fca21cc7b01b443cc053ea6575"
+    },
+    {
+      "path": "org/atgrp/mod/querySubjectHistory.json",
+      "sha256": "0501e0d0e05feda67aaae940d5460914d78c277274b95dcaf6b53ae6ba0e119f"
+    },
+    {
+      "path": "org/atgrp/mod/querySubjects.json",
+      "sha256": "ebd1b2ff208d9e0bfaa153271af1fdbbe4582af270c22e83589db43f126061ff"
+    },
+    {
+      "path": "org/atgrp/mod/submitAppeal.json",
+      "sha256": "949ad7885f45744abe59d1b915364923481f42895d65658a35cc85c5312576ec"
+    },
+    {
+      "path": "org/atgrp/mod/submitReport.json",
+      "sha256": "bb75ca86b68835f5edb4ca89f12d17dbee31faa87174def725d65a96d67a149b"
+    },
+    {
+      "path": "org/atgrp/mod/updateSubject.json",
+      "sha256": "a87f0559b1577f629862fcb570c8825b30651bdb76917c93f2feb20913accb23"
+    },
+    {
+      "path": "org/atgrp/policy.json",
+      "sha256": "89c78250a26d6b04030ef0c736e51ef3e6b7a2d6407157cdae0a40e7587c2652"
+    },
+    {
+      "path": "org/atgrp/requestJoin.json",
+      "sha256": "a8ada5a8330cb15815cd436817c7c9f4733e8ef276440b5e2064227b10e7c47e"
+    },
+    {
+      "path": "org/atgrp/role.json",
+      "sha256": "bf8c8299ddb9b5783972d4fab4d8445b7a9e7f51a91bd4e3f014214f875be275"
+    },
+    {
+      "path": "org/atgrp/rule.json",
+      "sha256": "f88b7678312478aceda03030b4dccf665100c815914d026ae09d1e139b00e84c"
+    },
+    {
+      "path": "org/atgrp/space.json",
+      "sha256": "257978ea33fd7135b671594d2e3ca8afc73fe0fd7091150a0971d77e444bded8"
+    }
+  ]
+}

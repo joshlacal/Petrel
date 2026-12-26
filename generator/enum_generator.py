@@ -51,6 +51,8 @@ class EnumGenerator:
 
         enum_template = self.swift_code_generator.template_manager.env.get_template('unionEnum.jinja')
 
+        cbor_enabled = self.swift_code_generator._current_cbor_enabled
+        hot_spec_decode = self.swift_code_generator._current_hot_json_spec
         enum_code = enum_template.render(
             name=unique_union_name, 
             variants=processed_variants, 
@@ -59,13 +61,15 @@ class EnumGenerator:
             closed=bool(closed),
             inlinable_new_codable=self.swift_code_generator.inlinable_new_codable,
             concrete_new_codable_decode=self.swift_code_generator.concrete_new_codable_decode,
-            hot_spec_decode=self.swift_code_generator.hot_spec_decode,
+            hot_spec_decode=hot_spec_decode,
             hot_dag_cbor=self.swift_code_generator._current_hot_dag_cbor,
+            cbor_enabled=cbor_enabled,
         )
         self.swift_code_generator.enums += enum_code + "\n\n"
         self.swift_code_generator.register_new_codable(
             f"{self.swift_code_generator.struct_name}.{unique_union_name}",
             "PetrelJSONCodable",
+            cbor_enabled=cbor_enabled,
         )
 
     def is_enum_recursive(self, enum_name, variants):
@@ -82,7 +86,14 @@ class EnumGenerator:
         
         return check_recursive(enum_name, set())
 
-    def generate_enum_for_union_def(self, def_name, refs, closed=False):
+    def generate_enum_for_union_def(
+        self,
+        def_name,
+        refs,
+        closed=False,
+        cbor_enabled=None,
+        hot_spec_decode=None,
+    ):
         """Union enum for a named top-level union definition.
 
         Unlike property-level unions (named {Struct}{Prop}Union), refs resolve
@@ -110,6 +121,16 @@ class EnumGenerator:
 
         enum_template = self.swift_code_generator.template_manager.env.get_template('unionEnum.jinja')
 
+        resolved_cbor = (
+            self.swift_code_generator.is_cbor_enabled(def_name)
+            if cbor_enabled is None
+            else bool(cbor_enabled)
+        )
+        resolved_hot_spec = (
+            self.swift_code_generator.is_hot_json_spec(def_name)
+            if hot_spec_decode is None
+            else bool(hot_spec_decode)
+        )
         enum_code = enum_template.render(
             name=unique_union_name,
             variants=processed_variants,
@@ -118,16 +139,26 @@ class EnumGenerator:
             closed=bool(closed),
             inlinable_new_codable=self.swift_code_generator.inlinable_new_codable,
             concrete_new_codable_decode=self.swift_code_generator.concrete_new_codable_decode,
-            hot_spec_decode=self.swift_code_generator.hot_spec_decode,
+            hot_spec_decode=resolved_hot_spec,
             hot_dag_cbor=self.swift_code_generator.is_hot_dag_cbor(def_name),
+            cbor_enabled=resolved_cbor,
         )
         self.swift_code_generator.enums += enum_code + "\n\n"
         self.swift_code_generator.register_new_codable(
             f"{self.swift_code_generator.struct_name}.{unique_union_name}",
             "PetrelJSONCodable",
+            cbor_enabled=resolved_cbor,
         )
 
-    def generate_enum_for_union_array(self, context_struct_name, name, refs, closed=False):
+    def generate_enum_for_union_array(
+        self,
+        context_struct_name,
+        name,
+        refs,
+        closed=False,
+        cbor_enabled=None,
+        hot_spec_decode=None,
+    ):
         unique_union_name = convert_to_camel_case(name)
         
         if unique_union_name in self.swift_code_generator.generated_unions:
@@ -142,6 +173,16 @@ class EnumGenerator:
                 'swift_ref': swift_ref,
                 'camel_case_label': lowercase_first_letter(swift_ref),
             })
+        resolved_cbor = (
+            self.swift_code_generator.is_cbor_enabled(name)
+            if cbor_enabled is None
+            else bool(cbor_enabled)
+        )
+        resolved_hot_spec = (
+            self.swift_code_generator.is_hot_json_spec(name)
+            if hot_spec_decode is None
+            else bool(hot_spec_decode)
+        )
         union_array_template = self.swift_code_generator.template_manager.env.get_template('unionArray.jinja')
         swift_code = union_array_template.render(
             array_name=name,
@@ -151,24 +192,44 @@ class EnumGenerator:
             closed=bool(closed),
             inlinable_new_codable=self.swift_code_generator.inlinable_new_codable,
             concrete_new_codable_decode=self.swift_code_generator.concrete_new_codable_decode,
-            hot_spec_decode=self.swift_code_generator.hot_spec_decode,
+            hot_spec_decode=resolved_hot_spec,
             hot_dag_cbor=self.swift_code_generator.is_hot_dag_cbor(name),
+            cbor_enabled=resolved_cbor,
         )
         self.swift_code_generator.enums += swift_code + "\n\n"
         swift_union_name = self.swift_code_generator.template_manager.env.filters['convertRefToSwift'](unique_union_name)
         self.swift_code_generator.register_new_codable(
             f"{self.swift_code_generator.struct_name}.{swift_union_name}",
             "PetrelJSONCodable",
+            cbor_enabled=resolved_cbor,
         )
         self.swift_code_generator.register_new_codable(
             f"{self.swift_code_generator.struct_name}.{swift_union_name}ForUnionArray",
             "PetrelJSONCodable",
+            cbor_enabled=resolved_cbor,
         )
 
-    def generate_enum_from_known_values(self, enum_name, known_values, descriptions):
+    def generate_enum_from_known_values(
+        self,
+        enum_name,
+        known_values,
+        descriptions,
+        cbor_enabled=None,
+        hot_spec_decode=None,
+    ):
         if enum_name in self.swift_code_generator.generated_tokens:
             return
 
+        resolved_cbor = (
+            self.swift_code_generator._current_cbor_enabled
+            if cbor_enabled is None
+            else bool(cbor_enabled)
+        )
+        resolved_hot_spec = (
+            self.swift_code_generator._current_hot_json_spec
+            if hot_spec_decode is None
+            else bool(hot_spec_decode)
+        )
         template = self.swift_code_generator.template_manager.env.get_template('knownValuesEnum.jinja')
         values_with_descriptions = [(val, descriptions.get(val, '')) for val in known_values]
         enum_code = template.render(
@@ -176,13 +237,15 @@ class EnumGenerator:
             values=values_with_descriptions,
             inlinable_new_codable=self.swift_code_generator.inlinable_new_codable,
             concrete_new_codable_decode=self.swift_code_generator.concrete_new_codable_decode,
-            hot_spec_decode=self.swift_code_generator.hot_spec_decode,
+            hot_spec_decode=resolved_hot_spec,
+            cbor_enabled=resolved_cbor,
         )
         self.swift_code_generator.enums += enum_code + "\n\n"
         self.swift_code_generator.generated_tokens.add(enum_name)
         self.swift_code_generator.register_new_codable(
             f"{self.swift_code_generator.struct_name}.{enum_name}",
             "PetrelJSONCodable",
+            cbor_enabled=resolved_cbor,
         )
 
     @staticmethod
@@ -213,7 +276,14 @@ class EnumGenerator:
                 encoded.append(char)
         return f'"{"".join(encoded)}"'
 
-    def generate_closed_string_enum(self, enum_name, values, identity):
+    def generate_closed_string_enum(
+        self,
+        enum_name,
+        values,
+        identity,
+        cbor_enabled=None,
+        hot_spec_decode=None,
+    ):
         if not isinstance(values, list) or not all(isinstance(value, str) for value in values):
             raise ValueError(f"closed enum '{enum_name}' values must be a list of strings")
         if len(values) != len(set(values)):
@@ -242,12 +312,23 @@ class EnumGenerator:
             }
             for value in values
         ]
+        resolved_cbor = (
+            self.swift_code_generator._current_cbor_enabled
+            if cbor_enabled is None
+            else bool(cbor_enabled)
+        )
+        resolved_hot_spec = (
+            self.swift_code_generator._current_hot_json_spec
+            if hot_spec_decode is None
+            else bool(hot_spec_decode)
+        )
         enum_code = template.render(
             enum_name=enum_name,
             cases=cases,
             inlinable_new_codable=self.swift_code_generator.inlinable_new_codable,
             concrete_new_codable_decode=self.swift_code_generator.concrete_new_codable_decode,
-            hot_spec_decode=self.swift_code_generator.hot_spec_decode,
+            hot_spec_decode=resolved_hot_spec,
+            cbor_enabled=resolved_cbor,
         )
         self.swift_code_generator.enums += enum_code + "\n\n"
         self.swift_code_generator.closed_enums_by_identity[identity] = (enum_name, vocabulary)
@@ -255,5 +336,6 @@ class EnumGenerator:
         self.swift_code_generator.register_new_codable(
             f"{self.swift_code_generator.struct_name}.{enum_name}",
             "PetrelJSONCodable",
+            cbor_enabled=resolved_cbor,
         )
         return enum_name

@@ -101,11 +101,11 @@ class SwiftWarningFreeGenerationTests(unittest.TestCase):
             "wireTypeTag = ATProtoData._decodeTypeTag(from: container, hidingTypeTag: hidingTypeTag)",
             generated,
         )
-        self.assertIn("var container = encoder.container(keyedBy: CodingKeys.self)", generated)
-        self.assertIn("try container.encode(tag, forKey: .typeIdentifier)", generated)
+        self.assertIn("var container = encoder.container(keyedBy: LexiconCodingKey.self)", generated)
+        self.assertIn('try container.encode(tag, forKey: "$type")', generated)
         self.assertIn("let map = OrderedCBORMap()", generated)
         self.assertIn("return lhs.extraFields == rhs.extraFields", generated)
-        self.assertIn('case typeIdentifier = "$type"', generated)
+        self.assertNotIn("private enum CodingKeys", generated)
         self.assertNotIn("var map =", generated)
 
 if __name__ == "__main__":

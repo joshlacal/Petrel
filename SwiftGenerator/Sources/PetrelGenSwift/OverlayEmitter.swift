@@ -75,6 +75,7 @@ public enum OverlayEmitter {
             "/// decoder registry so they decode eagerly into typed boxes when embedded in core responses.",
             "/// Call once at app startup, before decoding any responses containing these types.",
             "public enum \(packageName)Lexicons {",
+            "    @_optimize(size)",
             "    public static func register() {",
         ]
         for (typeKey, swiftType) in registry {

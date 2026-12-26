@@ -42,4 +42,18 @@ public extension ATProtoClient {
         }
         return try await identityResolver.resolveDIDDocument(did, forceRefresh: forceRefresh)
     }
+
+    /// Resolves a DID to its `#atproto_pds` service URL, bypassing any resolver
+    /// cache when `forceRefresh` is `true` and the underlying resolver supports it.
+    func resolveDIDToPDSURL(did: String, forceRefresh: Bool) async throws -> URL {
+        if forceRefresh {
+            if let identityResolver {
+                return try await identityResolver.resolveDIDDocument(did, forceRefresh: true).serviceEndpoint(.pds)
+            }
+            if let cacheBypassing = didResolver as? any CacheBypassingDIDResolving {
+                return try await cacheBypassing.resolveDIDToHandleAndPDSURL(did: did, forceRefresh: true).1
+            }
+        }
+        return try await resolveDIDToPDSURL(did: did)
+    }
 }

@@ -42,12 +42,13 @@ actor AuthManager: AuthStrategy, AuthContinuityProviding {
 
     // MARK: - Properties
 
-    private var activeStrategy: AuthStrategy
-    private let storage: KeychainStorage
-    private let accountManager: AccountManaging
+    var activeStrategy: AuthStrategy
+    let storage: KeychainStorage
+    let accountManager: AccountManaging
     private let networkService: NetworkService
-    private let oauthConfig: OAuthConfig
+    let oauthConfig: OAuthConfig
     private let didResolver: DIDResolving
+    private let accountSelectionMode: AccountSelectionMode
     private var authContinuity: AuthContinuityState
     private var authContinuityObserver: (@Sendable () async -> Void)?
     private var pendingAuthContinuityMutations = 0
@@ -73,13 +74,15 @@ actor AuthManager: AuthStrategy, AuthContinuityProviding {
         accountManager: AccountManaging,
         networkService: NetworkService,
         oauthConfig: OAuthConfig,
-        didResolver: DIDResolving
+        didResolver: DIDResolving,
+        accountSelectionMode: AccountSelectionMode = .persisted
     ) throws {
         self.storage = storage
         self.accountManager = accountManager
         self.networkService = networkService
         self.oauthConfig = oauthConfig
         self.didResolver = didResolver
+        self.accountSelectionMode = accountSelectionMode
         currentMode = mode
         authContinuity = AuthContinuityState(mode: mode.authMode)
 
@@ -557,13 +560,19 @@ actor AuthManager: AuthStrategy, AuthContinuityProviding {
                 return .stable(authContinuity.snapshot)
             }
 
-            // Use the versioned persistent selector rather than AccountManager's
+            // Use the pinned DID directly in pinned mode; otherwise use the
+            // versioned persistent selector rather than AccountManager's
             // separately cached DID. KeychainStorage encloses selector and
             // gateway-session mutations in NetworkService revision signals.
             let did: String?
             let session: String?
             do {
-                did = try await storage.getCurrentDID()
+                switch accountSelectionMode {
+                case let .pinned(pinnedDID):
+                    did = pinnedDID
+                case .persisted:
+                    did = try await storage.getCurrentDID()
+                }
                 if let did, !did.isEmpty {
                     session = try await storage.getGatewaySession(for: did)
                 } else {

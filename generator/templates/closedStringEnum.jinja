@@ -1,3 +1,4 @@
+{%- set cbor_enabled = cbor_enabled if cbor_enabled is defined else true -%}
 /// A Lexicon `enum` string. The Lexicon lists every value, but a newer peer can add one
 /// before this build knows it: such a value decodes as `.unknown` and is written back
 /// unchanged, instead of failing the object that holds it.
@@ -33,11 +34,13 @@ public enum {{ enum_name }}: RawRepresentable, Codable, Hashable, ATProtocolCoda
         }
     }
 
+    @_optimize(size)
     public init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         self = try Self.parse(container.decode(String.self))
     }
 
+    @_optimize(size)
     public func encode(to encoder: Encoder) throws {
         var container = encoder.singleValueContainer()
         try container.encode(rawValue)
@@ -65,26 +68,27 @@ public enum {{ enum_name }}: RawRepresentable, Codable, Hashable, ATProtocolCoda
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     {% if inlinable_new_codable %}@inlinable
     {% endif %}public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ enum_name }} {
         try decoder.decodeString(_NewCodableVisitor())
     }
-    {%- if concrete_new_codable_decode %}
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     {% if inlinable_new_codable %}@inlinable
     {% endif %}public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> {{ enum_name }} {
         try decoder.decodeString(_NewCodableVisitor())
     }
-    {%- endif %}
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     {% if inlinable_new_codable %}@inlinable
     {% endif %}public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
         try encoder.encodeString(rawValue)
     }
+    {%- if cbor_enabled %}
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     {% if inlinable_new_codable %}@inlinable
     {% endif %}public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> {{ enum_name }} {
         try decoder.decodeString(_NewCodableVisitor())
@@ -101,6 +105,7 @@ public enum {{ enum_name }}: RawRepresentable, Codable, Hashable, ATProtocolCoda
     {% endif %}public func encode(to encoder: inout CBORDirectEncoder) throws(CodingError.Encoding) {
         try encoder.encodeString(rawValue)
     }
+    {%- endif %}
 
     /// Values are equal when their wire strings are, so `.unknown` holding a known
     /// value equals that value's case.
@@ -117,6 +122,7 @@ public enum {{ enum_name }}: RawRepresentable, Codable, Hashable, ATProtocolCoda
         return self == otherValue
     }
 
+    @_optimize(size)
     public func toCBORValue() throws -> Any {
         return rawValue
     }

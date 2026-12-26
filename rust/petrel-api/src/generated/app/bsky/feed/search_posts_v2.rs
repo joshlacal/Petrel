@@ -26,6 +26,8 @@ pub struct Parameters {
     pub embedded_at_uris: Option<Vec<petrel_core::AtUri>>,
     /// Include posts tagged with any of these hashtags. Do not include the hash (#) prefix.
     pub hashtags: Option<Vec<String>>,
+    /// Include posts whose declared topic matches any of these values.
+    pub topics: Option<Vec<String>>,
     /// Exclude posts by any of these authors. Handles are resolved to DIDs before searching.
     pub exclude_authors: Option<Vec<petrel_core::AtIdentifier>>,
     /// Exclude posts that mention any of these accounts. Handles are resolved to DIDs before searching.
@@ -79,6 +81,7 @@ impl Parameters {
             urls: None,
             embedded_at_uris: None,
             hashtags: None,
+            topics: None,
             exclude_authors: None,
             exclude_mentions: None,
             exclude_domains: None,
@@ -132,6 +135,9 @@ impl petrel_core::ToQueryParams for Parameters {
         if let Some(items) = &self.hashtags {
             petrel_core::xrpc::push_array_param(out, "hashtags", items);
         }
+        if let Some(items) = &self.topics {
+            petrel_core::xrpc::push_array_param(out, "topics", items);
+        }
         if let Some(items) = &self.exclude_authors {
             petrel_core::xrpc::push_array_param(out, "excludeAuthors", items);
         }
@@ -183,6 +189,7 @@ impl petrel_core::FromQueryParams for Parameters {
             urls: petrel_core::xrpc::pull_optional_array_param(params, "urls")?,
             embedded_at_uris: petrel_core::xrpc::pull_optional_array_param(params, "embeddedAtUris")?,
             hashtags: petrel_core::xrpc::pull_optional_array_param(params, "hashtags")?,
+            topics: petrel_core::xrpc::pull_optional_array_param(params, "topics")?,
             exclude_authors: petrel_core::xrpc::pull_optional_array_param(params, "excludeAuthors")?,
             exclude_mentions: petrel_core::xrpc::pull_optional_array_param(params, "excludeMentions")?,
             exclude_domains: petrel_core::xrpc::pull_optional_array_param(params, "excludeDomains")?,

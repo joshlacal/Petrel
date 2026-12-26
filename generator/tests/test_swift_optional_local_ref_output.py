@@ -45,15 +45,14 @@ class SwiftOptionalLocalRefOutputTests(unittest.TestCase):
         self.assertIn("public struct SequencerReceipt", generated)
         self.assertIn("public let receipt: SequencerReceipt?", generated)
         self.assertIn(
-            'decodeStrictReference(SequencerReceipt.self, from: container, forKey: '
+            'container.decodeOptionalStrictReference(SequencerReceipt.self, forKey: '
             '"receipt", allowedKeys: ["sequencerTerm"], expectedTypeIdentifier: '
             '"blue.catbird.test.receipt#sequencerReceipt")',
             generated,
         )
         self.assertNotIn('optionalPropertyDegraded("receipt"', generated)
         self.assertIn("if let value = self.receipt {", generated)
-        self.assertIn("try container.encode(value, forKey: .receipt)", generated)
-        self.assertIn("case receipt", generated)
+        self.assertIn('try container.encode(value, forKey: "receipt")', generated)
 
     def test_required_security_strict_ref_uses_property_scoped_strict_decode(self):
         lexicon = {
@@ -84,7 +83,7 @@ class SwiftOptionalLocalRefOutputTests(unittest.TestCase):
         generated = SwiftCodeGenerator(lexicon).convert()
         self.assertIn("public let receipt: SequencerReceipt", generated)
         self.assertIn(
-            'decodeStrictReference(SequencerReceipt.self, from: container, forKey: '
+            'container.decodeStrictReference(SequencerReceipt.self, forKey: '
             '"receipt", allowedKeys: [], expectedTypeIdentifier: '
             '"blue.catbird.test.receipt#sequencerReceipt")',
             generated,

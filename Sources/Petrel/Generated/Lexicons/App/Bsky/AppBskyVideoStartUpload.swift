@@ -38,6 +38,7 @@ public struct AppBskyVideoStartUpload {
             self.height = height
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -55,6 +56,7 @@ public struct AppBskyVideoStartUpload {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
             strict: Bool,
@@ -68,25 +70,27 @@ public struct AppBskyVideoStartUpload {
             height = try container.decodeIfPresent(Int.self, forKey: "height", rejectingNull: strict)
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(sizeBytes, forKey: .sizeBytes)
-            try container.encode(mimeType, forKey: .mimeType)
+            var container = encoder.container(keyedBy: LexiconCodingKey.self)
+            try container.encode(sizeBytes, forKey: "sizeBytes")
+            try container.encode(mimeType, forKey: "mimeType")
             if let value = name {
-                try container.encode(value, forKey: .name)
+                try container.encode(value, forKey: "name")
             }
             if let value = durationMs {
-                try container.encode(value, forKey: .durationMs)
+                try container.encode(value, forKey: "durationMs")
             }
             if let value = width {
-                try container.encode(value, forKey: .width)
+                try container.encode(value, forKey: "width")
             }
             if let value = height {
-                try container.encode(value, forKey: .height)
+                try container.encode(value, forKey: "height")
             }
         }
 
@@ -163,78 +167,10 @@ public struct AppBskyVideoStartUpload {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_sizeBytes: Int?
-                var _nc_mimeType: String?
-                var _nc_name: String?
-                var _nc_durationMs: Int?
-                var _nc_width: Int?
-                var _nc_height: Int?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .sizeBytes:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_sizeBytes = try valueDecoder.decode(Int.self)
-                    case .mimeType:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_mimeType = try valueDecoder.decode(String.self)
-                    case .name:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_name = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(String.self, name: "name", from: &valueDecoder, strict: strict)
-                    case .durationMs:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_durationMs = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "durationMs", from: &valueDecoder, strict: strict)
-                    case .width:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_width = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "width", from: &valueDecoder, strict: strict)
-                    case .height:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_height = try _LexiconNewCodableHelpers.decodeOptionalNonNullable(Int.self, name: "height", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_sizeBytes else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("sizeBytes", at: structDecoder.codingPath)
-                }
-                guard let _nc_mimeType else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("mimeType", at: structDecoder.codingPath)
-                }
-                return Self(
-                    sizeBytes: _nc_sizeBytes,
-                    mimeType: _nc_mimeType,
-                    name: _nc_name,
-                    durationMs: _nc_durationMs,
-                    width: _nc_width,
-                    height: _nc_height
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
-            hidingTypeTag: Bool
+            hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
@@ -315,6 +251,7 @@ public struct AppBskyVideoStartUpload {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -340,232 +277,6 @@ public struct AppBskyVideoStartUpload {
                 }
             }
         }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_sizeBytes: Int?
-                var _nc_mimeType: String?
-                var _nc_name: String?
-                var _nc_durationMs: Int?
-                var _nc_width: Int?
-                var _nc_height: Int?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .sizeBytes:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_sizeBytes = try valueDecoder.decode(Int.self)
-                    case .mimeType:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_mimeType = try valueDecoder.decode(String.self)
-                    case .name:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_name = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "name", from: &valueDecoder, strict: strict)
-                    case .durationMs:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_durationMs = try _LexiconCBORHelpers.decodeOptionalNonNullable(Int.self, name: "durationMs", from: &valueDecoder, strict: strict)
-                    case .width:
-                        if (_ncSeen & (1 << 4)) != 0 { return }
-                        _ncSeen |= 1 << 4
-                        _nc_width = try _LexiconCBORHelpers.decodeOptionalNonNullable(Int.self, name: "width", from: &valueDecoder, strict: strict)
-                    case .height:
-                        if (_ncSeen & (1 << 5)) != 0 { return }
-                        _ncSeen |= 1 << 5
-                        _nc_height = try _LexiconCBORHelpers.decodeOptionalNonNullable(Int.self, name: "height", from: &valueDecoder, strict: strict)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_sizeBytes else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("sizeBytes", at: structDecoder.codingPath)
-                }
-                guard let _nc_mimeType else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("mimeType", at: structDecoder.codingPath)
-                }
-                return Self(
-                    sizeBytes: _nc_sizeBytes,
-                    mimeType: _nc_mimeType,
-                    name: _nc_name,
-                    durationMs: _nc_durationMs,
-                    width: _nc_width,
-                    height: _nc_height
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
-                var _nc_sizeBytes: Int?
-                var _nc_mimeType: String?
-                var _nc_name: String?
-                var _nc_durationMs: Int?
-                var _nc_width: Int?
-                var _nc_height: Int?
-                var _ncSeen: UInt32 = 0
-                while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
-                    case .sizeBytes:
-                        if (_ncSeen & (1 << 0)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 0
-                            try _d._decodeField(into: &_nc_sizeBytes)
-                        }
-                    case .mimeType:
-                        if (_ncSeen & (1 << 1)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 1
-                            try _d._decodeField(into: &_nc_mimeType)
-                        }
-                    case .name:
-                        if (_ncSeen & (1 << 2)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 2
-                            _nc_name = try _LexiconCBORHelpers.decodeOptionalNonNullable(String.self, name: "name", from: &_d, strict: strict)
-                        }
-                    case .durationMs:
-                        if (_ncSeen & (1 << 3)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 3
-                            _nc_durationMs = try _LexiconCBORHelpers.decodeOptionalNonNullable(Int.self, name: "durationMs", from: &_d, strict: strict)
-                        }
-                    case .width:
-                        if (_ncSeen & (1 << 4)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 4
-                            _nc_width = try _LexiconCBORHelpers.decodeOptionalNonNullable(Int.self, name: "width", from: &_d, strict: strict)
-                        }
-                    case .height:
-                        if (_ncSeen & (1 << 5)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 5
-                            _nc_height = try _LexiconCBORHelpers.decodeOptionalNonNullable(Int.self, name: "height", from: &_d, strict: strict)
-                        }
-                    case ._petrelDollarType:
-                        try _d._skipUnknownValue(&_c)
-                    case ._petrelUnknown:
-                        try _d._skipUnknownValue(&_c)
-                    }
-                    _c.hasMore = try _d._advanceObjectField(&_c)
-                }
-                if _slowPath((_ncSeen & 0x3) != 0x3) {
-                    try _LexiconCBORHelpers.throwMissingRequiredField(
-                        missingBit: (0x3 & ~_ncSeen).trailingZeroBitCount,
-                        nulSeparatedNames: "sizeBytes\0mimeType",
-                        at: _d.codingPath
-                    )
-                }
-                return Self(
-                    sizeBytes: _nc_sizeBytes.unsafelyUnwrapped,
-                    mimeType: _nc_mimeType.unsafelyUnwrapped,
-                    name: _nc_name,
-                    durationMs: _nc_durationMs,
-                    width: _nc_width,
-                    height: _nc_height
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            var _mapCount = 2
-            _mapCount &+= (typeTag != nil ? 1 : 0)
-            _mapCount &+= (name != nil ? 1 : 0)
-            _mapCount &+= (durationMs != nil ? 1 : 0)
-            _mapCount &+= (width != nil ? 1 : 0)
-            _mapCount &+= (height != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 118)
-            if let value = name {
-                encoder._appendPreformattedCBOR("\u{64}name")
-                try encoder.encode(value)
-            }
-            if let typeTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(typeTag)
-            }
-            if let value = width {
-                encoder._appendPreformattedCBOR("\u{65}width")
-                try encoder.encode(value)
-            }
-            if let value = height {
-                encoder._appendPreformattedCBOR("\u{66}height")
-                try encoder.encode(value)
-            }
-            encoder._appendPreformattedCBOR("\u{68}mimeType")
-            try encoder.encode(mimeType)
-            encoder._appendPreformattedCBOR("\u{69}sizeBytes")
-            try encoder.encode(sizeBytes)
-            if let value = durationMs {
-                encoder._appendPreformattedCBOR("\u{6a}durationMs")
-                try encoder.encode(value)
-            }
-            encoder._endCanonicalMap()
-        }
-
-        public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 6)
-            let sizeBytesValue = try sizeBytes.toCBORValue()
-            map.append(key: "sizeBytes", value: sizeBytesValue)
-            let mimeTypeValue = try mimeType.toCBORValue()
-            map.append(key: "mimeType", value: mimeTypeValue)
-            if let value = name {
-                let nameValue = try value.toCBORValue()
-                map.append(key: "name", value: nameValue)
-            }
-            if let value = durationMs {
-                let durationMsValue = try value.toCBORValue()
-                map.append(key: "durationMs", value: durationMsValue)
-            }
-            if let value = width {
-                let widthValue = try value.toCBORValue()
-                map.append(key: "width", value: widthValue)
-            }
-            if let value = height {
-                let heightValue = try value.toCBORValue()
-                map.append(key: "height", value: heightValue)
-            }
-            return map
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case sizeBytes
-            case mimeType
-            case name
-            case durationMs
-            case width
-            case height
-        }
     }
 
     public struct Output: ATProtocolCodable, _LexiconObjectCodable {
@@ -586,6 +297,7 @@ public struct AppBskyVideoStartUpload {
             self.expiresAt = expiresAt
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -603,6 +315,7 @@ public struct AppBskyVideoStartUpload {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
             strict _: Bool,
@@ -614,16 +327,18 @@ public struct AppBskyVideoStartUpload {
             expiresAt = try container.decode(ATProtocolDate.self, forKey: "expiresAt")
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(jobId, forKey: .jobId)
-            try container.encode(partSizeBytes, forKey: .partSizeBytes)
-            try container.encode(partCount, forKey: .partCount)
-            try container.encode(expiresAt, forKey: .expiresAt)
+            var container = encoder.container(keyedBy: LexiconCodingKey.self)
+            try container.encode(jobId, forKey: "jobId")
+            try container.encode(partSizeBytes, forKey: "partSizeBytes")
+            try container.encode(partCount, forKey: "partCount")
+            try container.encode(expiresAt, forKey: "expiresAt")
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -690,71 +405,10 @@ public struct AppBskyVideoStartUpload {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_jobId: String?
-                var _nc_partSizeBytes: Int?
-                var _nc_partCount: Int?
-                var _nc_expiresAt: ATProtocolDate?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .jobId:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_jobId = try valueDecoder.decode(String.self)
-                    case .partSizeBytes:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_partSizeBytes = try valueDecoder.decode(Int.self)
-                    case .partCount:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_partCount = try valueDecoder.decode(Int.self)
-                    case .expiresAt:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_expiresAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_jobId else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("jobId", at: structDecoder.codingPath)
-                }
-                guard let _nc_partSizeBytes else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("partSizeBytes", at: structDecoder.codingPath)
-                }
-                guard let _nc_partCount else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("partCount", at: structDecoder.codingPath)
-                }
-                guard let _nc_expiresAt else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("expiresAt", at: structDecoder.codingPath)
-                }
-                return Self(
-                    jobId: _nc_jobId,
-                    partSizeBytes: _nc_partSizeBytes,
-                    partCount: _nc_partCount,
-                    expiresAt: _nc_expiresAt
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
-            hidingTypeTag: Bool
+            hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_jobId: String?
@@ -816,6 +470,7 @@ public struct AppBskyVideoStartUpload {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -830,176 +485,6 @@ public struct AppBskyVideoStartUpload {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_jobId: String?
-                var _nc_partSizeBytes: Int?
-                var _nc_partCount: Int?
-                var _nc_expiresAt: ATProtocolDate?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .jobId:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_jobId = try valueDecoder.decode(String.self)
-                    case .partSizeBytes:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_partSizeBytes = try valueDecoder.decode(Int.self)
-                    case .partCount:
-                        if (_ncSeen & (1 << 2)) != 0 { return }
-                        _ncSeen |= 1 << 2
-                        _nc_partCount = try valueDecoder.decode(Int.self)
-                    case .expiresAt:
-                        if (_ncSeen & (1 << 3)) != 0 { return }
-                        _ncSeen |= 1 << 3
-                        _nc_expiresAt = try valueDecoder.decode(ATProtocolDate.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_jobId else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("jobId", at: structDecoder.codingPath)
-                }
-                guard let _nc_partSizeBytes else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("partSizeBytes", at: structDecoder.codingPath)
-                }
-                guard let _nc_partCount else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("partCount", at: structDecoder.codingPath)
-                }
-                guard let _nc_expiresAt else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("expiresAt", at: structDecoder.codingPath)
-                }
-                return Self(
-                    jobId: _nc_jobId,
-                    partSizeBytes: _nc_partSizeBytes,
-                    partCount: _nc_partCount,
-                    expiresAt: _nc_expiresAt
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
-                var _nc_jobId: String?
-                var _nc_partSizeBytes: Int?
-                var _nc_partCount: Int?
-                var _nc_expiresAt: ATProtocolDate?
-                var _ncSeen: UInt32 = 0
-                while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
-                    case .jobId:
-                        if (_ncSeen & (1 << 0)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 0
-                            try _d._decodeField(into: &_nc_jobId)
-                        }
-                    case .partSizeBytes:
-                        if (_ncSeen & (1 << 1)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 1
-                            try _d._decodeField(into: &_nc_partSizeBytes)
-                        }
-                    case .partCount:
-                        if (_ncSeen & (1 << 2)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 2
-                            try _d._decodeField(into: &_nc_partCount)
-                        }
-                    case .expiresAt:
-                        if (_ncSeen & (1 << 3)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 3
-                            _nc_expiresAt = try _d.decode(ATProtocolDate.self)
-                        }
-                    case ._petrelDollarType:
-                        try _d._skipUnknownValue(&_c)
-                    case ._petrelUnknown:
-                        try _d._skipUnknownValue(&_c)
-                    }
-                    _c.hasMore = try _d._advanceObjectField(&_c)
-                }
-                if _slowPath((_ncSeen & 0xF) != 0xF) {
-                    try _LexiconCBORHelpers.throwMissingRequiredField(
-                        missingBit: (0xF & ~_ncSeen).trailingZeroBitCount,
-                        nulSeparatedNames: "jobId\0partSizeBytes\0partCount\0expiresAt",
-                        at: _d.codingPath
-                    )
-                }
-                return Self(
-                    jobId: _nc_jobId.unsafelyUnwrapped,
-                    partSizeBytes: _nc_partSizeBytes.unsafelyUnwrapped,
-                    partCount: _nc_partCount.unsafelyUnwrapped,
-                    expiresAt: _nc_expiresAt.unsafelyUnwrapped
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            var _mapCount = 4
-            _mapCount &+= (typeTag != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 88)
-            if let typeTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(typeTag)
-            }
-            encoder._appendPreformattedCBOR("\u{65}jobId")
-            try encoder.encode(jobId)
-            encoder._appendPreformattedCBOR("\u{69}expiresAt")
-            try encoder.encode(expiresAt)
-            encoder._appendPreformattedCBOR("\u{69}partCount")
-            try encoder.encode(partCount)
-            encoder._appendPreformattedCBOR("\u{6d}partSizeBytes")
-            try encoder.encode(partSizeBytes)
-            encoder._endCanonicalMap()
-        }
-
-        public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 4)
-            let jobIdValue = try jobId.toCBORValue()
-            map.append(key: "jobId", value: jobIdValue)
-            let partSizeBytesValue = try partSizeBytes.toCBORValue()
-            map.append(key: "partSizeBytes", value: partSizeBytesValue)
-            let partCountValue = try partCount.toCBORValue()
-            map.append(key: "partCount", value: partCountValue)
-            let expiresAtValue = try expiresAt.toCBORValue()
-            map.append(key: "expiresAt", value: expiresAtValue)
-            return map
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case jobId
-            case partSizeBytes
-            case partCount
-            case expiresAt
         }
     }
 
@@ -1106,70 +591,42 @@ public extension ATProtoClient.App.Bsky.Video {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension AppBskyVideoStartUpload.Input: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension AppBskyVideoStartUpload.Input: _LexiconObjectNewCodable {}
 
 extension AppBskyVideoStartUpload.Input: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension AppBskyVideoStartUpload.Input: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension AppBskyVideoStartUpload.Output: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension AppBskyVideoStartUpload.Output: _LexiconObjectNewCodable {}
 
 extension AppBskyVideoStartUpload.Output: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension AppBskyVideoStartUpload.Output: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }

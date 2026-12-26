@@ -15,6 +15,7 @@ public enum Message: Codable, Sendable, XRPCSubscriptionMessage {
         case type = "$type"
     }
 
+    @_optimize(size)
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let type = try container.decode(String.self, forKey: .type)
@@ -34,6 +35,7 @@ public enum Message: Codable, Sendable, XRPCSubscriptionMessage {
         }
     }
 
+    @_optimize(size)
     public func encode(to encoder: Encoder) throws {
         switch self {
 {% for variant in variants %}
@@ -74,27 +76,11 @@ public enum Message: Codable, Sendable, XRPCSubscriptionMessage {
     {% else %}@inline(never)
     @_optimize(size)
     {% endif %}public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> Message {
-        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                try d.decodeString(_NewCodableTypeTagVisitor())
-            }) else {
-                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "Message: missing '$type'")
-            }
-            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                switch tag {
-{% for variant in variants %}
-                case .{{ variant.case_name }}:
-                    return .{{ variant.case_name }}(try {% if concrete_new_codable_decode %}d.decode({{ variant.type }}.self){% else %}{{ variant.type }}.decode(from: &d){% endif %})
-{% endfor %}
-                case let ._petrelUnknown(type):
-                    throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "Unknown message type: \(type)")
-                }
-            }
-        }
+        try _LexiconUnionNewCoding.decodeFromGeneric(Self.self, from: &decoder)
     }
-    {%- if concrete_new_codable_decode %}
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     {% if inlinable_new_codable %}@inlinable
     {% endif %}public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> Message {
         try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
@@ -115,9 +101,9 @@ public enum Message: Codable, Sendable, XRPCSubscriptionMessage {
             }
         }
     }
-    {%- endif %}
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     {% if inlinable_new_codable %}@inlinable
     {% endif %}public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
         switch self {
@@ -134,23 +120,7 @@ public enum Message: Codable, Sendable, XRPCSubscriptionMessage {
     {% else %}@inline(never)
     @_optimize(size)
     {% endif %}public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> Message {
-        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                try d.decodeString(_NewCodableTypeTagVisitor())
-            }) else {
-                throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "Message: missing '$type'")
-            }
-            return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                switch tag {
-{% for variant in variants %}
-                case .{{ variant.case_name }}:
-                    return .{{ variant.case_name }}(try {{ variant.type }}.decode(from: &d))
-{% endfor %}
-                case let ._petrelUnknown(type):
-                    throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "Unknown message type: \(type)")
-                }
-            }
-        }
+        try _LexiconUnionCBORCoding.decodeFromGeneric(Self.self, from: &decoder)
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)

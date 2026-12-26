@@ -5,13 +5,14 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)
 SWIFT_WORKFLOW=$ROOT/.github/workflows/swift.yml
 RELEASE_WORKFLOW=$ROOT/.github/workflows/release.yml
+SWIFT_GATE_WORKFLOW=$ROOT/.github/workflows/_swift-gate.yml
 GATE=Scripts/tests/validate-dependency-requirements-gate-test.sh
 CONTRACT=Scripts/tests/validate-dependency-requirements-contract.sh
 
-/usr/bin/ruby - "$SWIFT_WORKFLOW" "$RELEASE_WORKFLOW" "$GATE" "$CONTRACT" <<'RUBY'
+/usr/bin/ruby - "$SWIFT_WORKFLOW" "$RELEASE_WORKFLOW" "$SWIFT_GATE_WORKFLOW" "$GATE" "$CONTRACT" <<'RUBY'
 require "psych"
 
-swift_path, release_path, gate, contract = ARGV
+swift_path, release_path, swift_gate_path, gate, contract = ARGV
 
 def load_workflow(path)
   Psych.safe_load(
@@ -22,54 +23,50 @@ def load_workflow(path)
   )
 end
 
-def verify_coupling(workflow, label, gate, contract, expected_condition)
-  jobs = workflow.fetch("jobs")
-  macos_steps = jobs.fetch("macos").fetch("steps")
-  activation_index = macos_steps.index do |step|
-    step["name"] == "Select and verify stable Xcode"
-  end
-  abort "#{label} stable Xcode activation step is missing" unless activation_index
-  dependency_step = macos_steps.fetch(activation_index + 1)
-  abort "#{label} dependency gate must immediately follow Xcode activation" unless
-    dependency_step["name"] == "Validate bounded dependency requirements"
-  abort "#{label} dependency gate has the wrong event condition" unless
-    dependency_step["if"] == expected_condition
-  expected_run = <<~SH
-    set -euo pipefail
-    /bin/test -x /usr/bin/python3
-    #{gate}
-    #{contract}
-  SH
-  abort "#{label} dependency gate has the wrong fail-closed run body" unless
-    dependency_step["shell"] == "bash" && dependency_step["run"] == expected_run
-
-  gate_occurrences = jobs.transform_values do |job|
-    job.fetch("steps").sum { |step| step.fetch("run", "").scan(gate).length }
-  end
-  contract_occurrences = jobs.transform_values do |job|
-    job.fetch("steps").sum { |step| step.fetch("run", "").scan(contract).length }
-  end
-  abort "#{label} must invoke each dependency script exactly once in macOS" unless
-    gate_occurrences.fetch("macos") == 1 && contract_occurrences.fetch("macos") == 1
-  abort "#{label} dependency scripts leaked into another job" unless
-    gate_occurrences.reject { |job, _| job == "macos" }.values.all?(&:zero?) &&
-      contract_occurrences.reject { |job, _| job == "macos" }.values.all?(&:zero?)
+def verify_caller(workflow, label, expected_mode)
+  caller_job = workflow.fetch("jobs").fetch("swift-gate")
+  abort "#{label} must call ./.github/workflows/_swift-gate.yml" unless
+    caller_job["uses"] == "./.github/workflows/_swift-gate.yml"
+  abort "#{label} must pass dependency-gate-mode=#{expected_mode}" unless
+    caller_job.dig("with", "dependency-gate-mode") == expected_mode
 end
 
-verify_coupling(
-  load_workflow(swift_path),
-  "Swift compatibility",
-  gate,
-  contract,
-  "${{ github.event_name == 'pull_request' }}"
-)
-verify_coupling(
-  load_workflow(release_path),
-  "release",
-  gate,
-  contract,
-  "${{ startsWith(github.ref, 'refs/tags/') }}"
-)
+verify_caller(load_workflow(swift_path), "Swift compatibility", "pull_request")
+verify_caller(load_workflow(release_path), "release", "tag")
+
+gate_workflow = load_workflow(swift_gate_path)
+jobs = gate_workflow.fetch("jobs")
+macos_steps = jobs.fetch("macos").fetch("steps")
+activation_index = macos_steps.index do |step|
+  step["name"] == "Select and verify stable Xcode"
+end
+abort "Reusable Swift gate stable Xcode activation step is missing" unless activation_index
+dependency_step = macos_steps.fetch(activation_index + 1)
+abort "Reusable Swift gate dependency gate must immediately follow Xcode activation" unless
+  dependency_step["name"] == "Validate bounded dependency requirements"
+expected_condition = "${{ (inputs.dependency-gate-mode == 'tag' && startsWith(github.ref, 'refs/tags/')) || (inputs.dependency-gate-mode == 'pull_request' && github.event_name == 'pull_request') }}"
+abort "Reusable Swift gate dependency gate has the wrong event condition" unless
+  dependency_step["if"] == expected_condition
+expected_run = <<~SH
+  set -euo pipefail
+  /bin/test -x /usr/bin/python3
+  #{gate}
+  #{contract}
+SH
+abort "Reusable Swift gate dependency gate has the wrong fail-closed run body" unless
+  dependency_step["shell"] == "bash" && dependency_step["run"] == expected_run
+
+gate_occurrences = jobs.transform_values do |job|
+  job.fetch("steps").sum { |step| step.fetch("run", "").scan(gate).length }
+end
+contract_occurrences = jobs.transform_values do |job|
+  job.fetch("steps").sum { |step| step.fetch("run", "").scan(contract).length }
+end
+abort "Reusable Swift gate must invoke each dependency script exactly once in macOS" unless
+  gate_occurrences.fetch("macos") == 1 && contract_occurrences.fetch("macos") == 1
+abort "Reusable Swift gate dependency scripts leaked into another job" unless
+  gate_occurrences.reject { |job, _| job == "macos" }.values.all?(&:zero?) &&
+    contract_occurrences.reject { |job, _| job == "macos" }.values.all?(&:zero?)
 RUBY
 
 for workflow in \

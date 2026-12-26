@@ -337,7 +337,8 @@ object AppBskyDraftDefsDraftEmbedGalleryItemsUnionSerializer : kotlinx.serializa
     data class AppBskyDraftDefsDraftPost(
 /** The primary post content. It has a higher limit than post contents to allow storing a larger text that can later be refined into smaller posts. */        @SerialName("text")
         val text: String,/** Self-label values for this post. Effectively content warnings. */        @SerialName("labels")
-        val labels: AppBskyDraftDefsDraftPostLabelsUnion? = null,        @SerialName("embedImages")
+        val labels: AppBskyDraftDefsDraftPostLabelsUnion? = null,/** The author-selected topic of the post. */        @SerialName("topic")
+        val topic: AppBskyFeedPostTopic? = null,        @SerialName("embedImages")
         val embedImages: List<AppBskyDraftDefsDraftEmbedImage>? = null,        @SerialName("embedGallery")
         val embedGallery: AppBskyDraftDefsDraftEmbedGallery? = null,        @SerialName("embedVideos")
         val embedVideos: List<AppBskyDraftDefsDraftEmbedVideo>? = null,        @SerialName("embedExternals")

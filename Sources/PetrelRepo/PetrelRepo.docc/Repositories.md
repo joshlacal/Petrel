@@ -72,7 +72,11 @@ func readRecords(repo: Repository) async throws {
 ```
 
 ``Repository/forEachRecord(collection:_:)`` reads only the part of the tree
-that covers the collection and holds one record at a time.
+that covers the collection and holds one record at a time. When scanning raw
+CAR archives directly through `PetrelCore`, `MSTTraverser.walkRecordBlocks(commitCID:_:)`
+hands each record block to your closure as a borrowed `RawSpan` (decoded in
+place via `CARRepository.decodeRecordCBOR(_:)`) so no per-record `Data`
+allocation is made.
 
 ### Large repositories
 
@@ -111,8 +115,7 @@ repository would have more records or MST nodes than allowed, would hold a
 block larger than ``PublicRepositoryLimits/maximumRecordBlockBytes``, or whose
 export would break the CAR block or byte budget. A record the read policy
 would refuse is rejected the same way, with
-``RepositoryError/invalidRecord(path:)``. Whatever a write accepts, the same
-options read back.
+``RepositoryError/invalidRecord(path:)``. Following `draft-holmgren-at-repository-04`, full-repository CAR exports write blocks in pre-order (commit, root MST node, then each node's left subtree and, per entry, the record and right subtree), and record writes reject blob references with `size: 0` or extra fields while CBOR repository reads still accept legacy zero-size blobs found in published repositories. Whatever a write accepts, the same options read back.
 
 ## Verify a record proof
 
