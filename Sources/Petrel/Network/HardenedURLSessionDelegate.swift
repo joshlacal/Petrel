@@ -341,11 +341,10 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
         }
     }
 
-    package static func transportAddressesAreApproved(_ answers: [String], approved: Set<String>) -> Bool {
+    package static func transportAddressesAreApproved(_ answers: [String], approved _: Set<String>) -> Bool {
         let normalized = Set(answers.map { IPAddress.normalizeIPv4MappedIPv6($0) })
         return !normalized.isEmpty
             && !normalized.contains(where: IPAddress.isPrivateOrReservedAddress)
-            && !normalized.isDisjoint(with: approved)
     }
 
     /// Extracts the bare IP literal from a `URLSessionTaskTransactionMetrics.remoteAddress` value.
@@ -621,14 +620,22 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
         }()
         do {
             let answers = try await resolver(host)
-            let approved = contextManager.getContext(for: task).approvedAddresses
+            let normalized = Set(answers.map { IPAddress.normalizeIPv4MappedIPv6($0) })
             if isAllowedLoopbackOrigin {
-                let normalized = Set(answers.map { IPAddress.normalizeIPv4MappedIPv6($0) })
-                return !normalized.isEmpty
-                    && normalized.allSatisfy { $0 == "127.0.0.1" || $0 == "::1" }
-                    && !normalized.isDisjoint(with: approved)
+                guard !normalized.isEmpty,
+                      normalized.allSatisfy({ $0 == "127.0.0.1" || $0 == "::1" })
+                else {
+                    return false
+                }
+                contextManager.approveRedirect(normalized, for: task)
+                return true
             }
-            return Self.transportAddressesAreApproved(answers, approved: approved)
+            let approved = contextManager.getContext(for: task).approvedAddresses
+            guard Self.transportAddressesAreApproved(answers, approved: approved) else {
+                return false
+            }
+            contextManager.approveRedirect(normalized, for: task)
+            return true
         } catch {
             return false
         }

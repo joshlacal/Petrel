@@ -98,6 +98,8 @@ public extension DIDDocument {
 
     /// The account's PDS endpoint, or `nil` when the document has no valid `#atproto_pds` service.
     var pdsEndpoint: URL? { try? serviceEndpoint(.pds) }
+    /// The account's PDS endpoint, accepting loopback origins when `allowLoopback` is `true`.
+    func pdsEndpoint(allowLoopback: Bool) -> URL? { try? serviceEndpoint(.pds, allowLoopback: allowLoopback) }
     /// The `#atproto_labeler` endpoint, or `nil`.
     var labelerEndpoint: URL? { try? serviceEndpoint(.labeler) }
     /// The `#bsky_fg` feed generator endpoint, or `nil`.

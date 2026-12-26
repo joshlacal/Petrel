@@ -257,34 +257,47 @@ public final class URLSessionFirehoseWebSocketSession: FirehoseWebSocketSession,
 public struct URLSessionFirehoseWebSocketFactory: FirehoseWebSocketSessionFactory, @unchecked Sendable {
   private let sessionBox: OwnedURLSessionBox
   private let delegate: HardenedURLSessionDelegate?
+  /// Whether loopback hosts (`localhost`, `127.0.0.1`, `::1`) are permitted.
+  public let allowsLoopback: Bool
   /// Transport settings applied to every connection this factory opens.
   public var options: FirehoseWebSocketOptions
 
   private var session: URLSession { sessionBox.session }
 
-  public init() {
-    self.init(options: FirehoseWebSocketOptions())
+  public init(allowsLoopback: Bool = NetworkService.defaultAllowsLoopback) {
+    self.init(options: FirehoseWebSocketOptions(), allowsLoopback: allowsLoopback)
   }
 
-  public init(session: URLSession) {
+  public init(session: URLSession, allowsLoopback: Bool? = nil) {
     self.sessionBox = OwnedURLSessionBox(session: session, ownsSession: false)
-    self.delegate = session.delegate as? HardenedURLSessionDelegate
+    let delegate = session.delegate as? HardenedURLSessionDelegate
+    self.delegate = delegate
+    self.allowsLoopback = allowsLoopback ?? delegate?.allowsLoopback ?? NetworkService.defaultAllowsLoopback
     self.options = FirehoseWebSocketOptions()
   }
 
-  public init(limits: NetworkResponseLimits) {
-    self.init(options: FirehoseWebSocketOptions(), limits: limits)
+  public init(limits: NetworkResponseLimits, allowsLoopback: Bool = NetworkService.defaultAllowsLoopback) {
+    self.init(options: FirehoseWebSocketOptions(), limits: limits, allowsLoopback: allowsLoopback)
   }
 
   /// Creates a factory with explicit transport settings.
-  public init(options: FirehoseWebSocketOptions, limits: NetworkResponseLimits = .default) {
-    let delegate = HardenedURLSessionDelegate(allowsRedirects: false, limits: limits)
+  public init(
+    options: FirehoseWebSocketOptions,
+    limits: NetworkResponseLimits = .default,
+    allowsLoopback: Bool = NetworkService.defaultAllowsLoopback
+  ) {
+    let delegate = HardenedURLSessionDelegate(
+      allowsRedirects: false,
+      limits: limits,
+      allowsLoopback: allowsLoopback
+    )
     let config = URLSessionConfiguration.ephemeral
     // A quiet stream is healthy, so the request timeout must never be what ends it; liveness
     // is the keep-alive ping's job. (Idle WebSocket tasks have been reported to fail with a
     // timeout after the request interval on some OS releases; current macOS does not do so.)
     config.timeoutIntervalForRequest = Self.idleTimeout
     self.delegate = delegate
+    self.allowsLoopback = allowsLoopback
     self.sessionBox = OwnedURLSessionBox(
       session: URLSession(configuration: config, delegate: delegate, delegateQueue: nil),
       ownsSession: true
@@ -301,7 +314,7 @@ public struct URLSessionFirehoseWebSocketFactory: FirehoseWebSocketSessionFactor
   /// Opens a connection after validating the URL (`wss://`, or `ws://` to loopback), with the
   /// factory's ``options`` and the given `Sec-WebSocket-Protocol` offer.
   public func makeSession(url: URL, subprotocols: [String]) async throws -> any FirehoseWebSocketSession {
-    if !(try await NetworkService.validateURL(url)) {
+    if !(try await NetworkService.validateURL(url, allowLoopback: allowsLoopback)) {
       throw NetworkError.securityViolation
     }
     var request = URLRequest(url: url)
@@ -313,9 +326,13 @@ public struct URLSessionFirehoseWebSocketFactory: FirehoseWebSocketSessionFactor
     }
     let task = session.webSocketTask(with: request)
     let host = url.host?.lowercased() ?? ""
-    let isLocal = host == "localhost" || host == "127.0.0.1" || host == "::1"
+    let isLocal = NetworkService.isLoopbackHost(host)
     if let delegate {
-      let addresses = try await NetworkService.resolveApprovedAddresses(host: host, isLocal: isLocal)
+      let addresses = try await NetworkService.resolveApprovedAddresses(
+        host: host,
+        isLocal: isLocal,
+        allowLoopback: allowsLoopback
+      )
       delegate.contextManager.setApprovedAddresses(addresses, for: task)
     }
     return URLSessionFirehoseWebSocketSession(task: task, delegate: delegate, options: options)

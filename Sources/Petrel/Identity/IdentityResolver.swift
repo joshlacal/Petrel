@@ -67,6 +67,22 @@ public struct ResolvedIdentity: Sendable, Equatable {
     public let handleVerification: HandleVerification
     /// The DID document.
     public let document: DIDDocument
+    /// Whether loopback service endpoints are permitted when reading ``pdsEndpoint``.
+    private let allowsLoopbackEndpoints: Bool
+
+    init(
+        did: DID,
+        handle: Handle,
+        handleVerification: HandleVerification,
+        document: DIDDocument,
+        allowsLoopbackEndpoints: Bool = false
+    ) {
+        self.did = did
+        self.handle = handle
+        self.handleVerification = handleVerification
+        self.document = document
+        self.allowsLoopbackEndpoints = allowsLoopbackEndpoints
+    }
 
     /// Whether ``handle`` was confirmed in both directions.
     public var isHandleVerified: Bool {
@@ -80,7 +96,12 @@ public struct ResolvedIdentity: Sendable, Equatable {
 
     /// The account's PDS endpoint, or `nil` when the document has no valid one.
     public var pdsEndpoint: URL? {
-        document.pdsEndpoint
+        document.pdsEndpoint(allowLoopback: allowsLoopbackEndpoints)
+    }
+
+    /// The account's PDS endpoint, overriding the resolver's loopback setting.
+    public func pdsEndpoint(allowLoopback: Bool) -> URL? {
+        document.pdsEndpoint(allowLoopback: allowLoopback)
     }
 
     /// The account's `#atproto` signing key.
@@ -336,15 +357,28 @@ public actor IdentityResolver: DIDResolving {
         }
         let handle = try validatedHandle(identifier)
         let (did, document) = try await verify(handle: handle, forceRefresh: forceRefresh)
-        return ResolvedIdentity(did: did, handle: handle, handleVerification: .verified, document: document)
+        return ResolvedIdentity(
+            did: did,
+            handle: handle,
+            handleVerification: .verified,
+            document: document,
+            allowsLoopbackEndpoints: options.allowsDevelopmentIdentifiers
+        )
     }
 
     private func resolveIdentity(did: String, forceRefresh: Bool) async throws -> ResolvedIdentity {
         let document = try await resolveDIDDocument(did, forceRefresh: forceRefresh)
         let typedDID = try DID(didString: did)
         let invalid = try Handle(handleString: Handle.invalid)
+        let allowLoopback = options.allowsDevelopmentIdentifiers
         func unverified(_ verification: HandleVerification) -> ResolvedIdentity {
-            ResolvedIdentity(did: typedDID, handle: invalid, handleVerification: verification, document: document)
+            ResolvedIdentity(
+                did: typedDID,
+                handle: invalid,
+                handleVerification: verification,
+                document: document,
+                allowsLoopbackEndpoints: allowLoopback
+            )
         }
         guard let claimed = document.claimedHandle else {
             return unverified(.noHandleClaimed)
@@ -355,7 +389,13 @@ public actor IdentityResolver: DIDResolving {
             guard candidate == did else {
                 return unverified(.resolvesToDifferentDID(candidate))
             }
-            return ResolvedIdentity(did: typedDID, handle: handle, handleVerification: .verified, document: document)
+            return ResolvedIdentity(
+                did: typedDID,
+                handle: handle,
+                handleVerification: .verified,
+                document: document,
+                allowsLoopbackEndpoints: allowLoopback
+            )
         } catch is CancellationError {
             throw CancellationError()
         } catch let error as IdentityError {

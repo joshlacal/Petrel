@@ -79,9 +79,10 @@ public struct JetstreamClientConfiguration: Sendable {
         compression: Bool = false,
         apiKey: String? = nil,
         cursorStorage: any FirehoseCursorStorage? = nil,
-        transport: any JetstreamHTTPTransport = URLSessionJetstreamHTTPTransport(),
-        sessionFactory: any FirehoseWebSocketSessionFactory = URLSessionFirehoseWebSocketFactory(options: .jetstream),
-        backoff: FirehoseBackoffConfiguration = .init()
+        transport: (any JetstreamHTTPTransport)? = nil,
+        sessionFactory: (any FirehoseWebSocketSessionFactory)? = nil,
+        backoff: FirehoseBackoffConfiguration = .init(),
+        allowsLoopback: Bool = NetworkService.defaultAllowsLoopback
     ) {
         self.host = host
         self.mode = mode
@@ -91,8 +92,11 @@ public struct JetstreamClientConfiguration: Sendable {
         self.downloadConcurrency = downloadConcurrency
         self.compression = compression
         self.cursorStorage = cursorStorage
-        self.transport = transport
-        self.sessionFactory = sessionFactory
+        self.transport = transport ?? URLSessionJetstreamHTTPTransport(allowsLoopback: allowsLoopback)
+        self.sessionFactory = sessionFactory ?? URLSessionFirehoseWebSocketFactory(
+            options: .jetstream,
+            allowsLoopback: allowsLoopback
+        )
         self.backoff = backoff
     }
 }

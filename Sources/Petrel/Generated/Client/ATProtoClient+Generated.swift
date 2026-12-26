@@ -132,7 +132,8 @@ public actor ATProtoClient {
     public init(
         baseURL: URL,
         userAgent: String? = nil,
-        didResolver: (any DIDResolving)? = nil
+        didResolver: (any DIDResolving)? = nil,
+        allowsLoopback: Bool = NetworkService.defaultAllowsLoopback
     ) async {
         authMode = .none
         accountSelectionMode = .persisted
@@ -142,7 +143,7 @@ public actor ATProtoClient {
         storage = nil
         oauthConfig = nil
 
-        networkService = NetworkService(baseURL: baseURL)
+        networkService = NetworkService(baseURL: baseURL, allowsLoopback: allowsLoopback)
 
         if let userAgent {
             await networkService.setUserAgent(userAgent)
@@ -169,6 +170,7 @@ public actor ATProtoClient {
     ///   - bskyChatDID: Optional custom Bluesky Chat service DID (default: did:web:api.bsky.chat#bsky_chat).
     ///   - accessGroup: Optional keychain access group used for credential storage.
     ///   - accountSelectionMode: Whether active account selection persists to shared storage or is pinned to one DID (default: `.persisted`).
+    ///   - allowsLoopback: Whether loopback hosts (`localhost`, `127.0.0.1`, `::1`) are permitted (default: ``NetworkService/defaultAllowsLoopback``).
     public init(
         baseURL: URL = ATProtoClient.defaultBaseURL,
         oauthConfig: OAuthConfig,
@@ -179,7 +181,8 @@ public actor ATProtoClient {
         bskyAppViewDID: String = "did:web:api.bsky.app#bsky_appview",
         bskyChatDID: String = "did:web:api.bsky.chat#bsky_chat",
         accessGroup: String? = nil,
-        accountSelectionMode: AccountSelectionMode = .persisted
+        accountSelectionMode: AccountSelectionMode = .persisted,
+        allowsLoopback: Bool = NetworkService.defaultAllowsLoopback
     ) async throws {
         try await self.init(
             baseURL: baseURL, oauthConfig: oauthConfig, namespace: namespace,
@@ -187,7 +190,8 @@ public actor ATProtoClient {
             didResolver: didResolver, bskyAppViewDID: bskyAppViewDID,
             bskyChatDID: bskyChatDID, accessGroup: accessGroup,
             credentialStorage: .platformDefault,
-            accountSelectionMode: accountSelectionMode
+            accountSelectionMode: accountSelectionMode,
+            allowsLoopback: allowsLoopback
         )
     }
 
@@ -204,7 +208,8 @@ public actor ATProtoClient {
         bskyChatDID: String = "did:web:api.bsky.chat#bsky_chat",
         accessGroup: String? = nil,
         credentialStorage: CredentialStorageConfiguration,
-        accountSelectionMode: AccountSelectionMode = .persisted
+        accountSelectionMode: AccountSelectionMode = .persisted,
+        allowsLoopback: Bool = NetworkService.defaultAllowsLoopback
     ) async throws {
         // `.none` has no credentials to manage: reject it before touching storage.
         if case .none = authMode {
@@ -235,18 +240,21 @@ public actor ATProtoClient {
         // For gateway mode, always use the gateway URL as the base URL
         // Otherwise use the provided baseURL (defaults to bsky.social)
         let effectiveBaseURL: URL
+        let effectiveAllowsLoopback: Bool
         if case let .gateway(configuration) = authMode {
             isGatewayMode = true
             let gateway = configuration.gatewayURL
             effectiveBaseURL = gateway
+            effectiveAllowsLoopback = allowsLoopback || configuration.allowsLoopback
             LogManager.logInfo("ATProtoClient - Using gateway URL as base URL: \(gateway)")
         } else {
             isGatewayMode = false
             effectiveBaseURL = baseURL
+            effectiveAllowsLoopback = allowsLoopback
         }
 
         // Initialize network service with the appropriate base URL
-        networkService = NetworkService(baseURL: effectiveBaseURL)
+        networkService = NetworkService(baseURL: effectiveBaseURL, allowsLoopback: effectiveAllowsLoopback)
 
         // Enable gateway mode on network service if using gateway auth
         if isGatewayMode {

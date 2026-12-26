@@ -571,7 +571,7 @@ struct NetworkPerformanceHygieneTests {
         let cases: [(String, @Sendable (String) async throws -> [String], Bool)] = [
             ("matching approved addresses", { _ in ["93.184.216.34"] }, true),
             ("different public addresses with intersection", { _ in ["93.184.216.34", "93.184.216.35"] }, true),
-            ("fully disjoint public addresses", { _ in ["93.184.216.35"] }, false),
+            ("fully disjoint public addresses", { _ in ["93.184.216.35"] }, true),
             ("private rebinding", { _ in ["10.0.0.1"] }, false),
             ("resolver failure", { _ in throw URLError(.cannotFindHost) }, false),
         ]

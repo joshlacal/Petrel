@@ -209,6 +209,8 @@ public actor SpaceCredentialManager {
     private let authorityHostProvider: SpaceAuthorityHostProvider
     private let urlSession: URLSession
     let sessionDelegate: HardenedURLSessionDelegate?
+    /// Whether loopback hosts (`localhost`, `127.0.0.1`, `::1`) are permitted.
+    public let allowsLoopback: Bool
     /// Set only when this manager created `urlSession`; invalidates it when
     /// the manager is released. A caller's session stays the caller's.
     private let ownedSession: OwnedSessionInvalidator?
@@ -231,7 +233,8 @@ public actor SpaceCredentialManager {
         delegationTokenProvider: DelegationTokenProvider? = nil,
         authorKEMKeyProvider: AuthorKEMKeyProvider? = nil,
         authoritySigningKeyProvider: AuthoritySigningKeyProvider? = nil,
-        clientAttestationProvider: ClientAttestationProvider? = nil
+        clientAttestationProvider: ClientAttestationProvider? = nil,
+        allowsLoopback: Bool? = nil
     ) {
         self.init(
             client: client,
@@ -241,7 +244,8 @@ public actor SpaceCredentialManager {
             authorKEMKeyProvider: authorKEMKeyProvider,
             authoritySigningKeyProvider: authoritySigningKeyProvider,
             authorityDIDDocumentFetcher: nil,
-            clientAttestationProvider: clientAttestationProvider
+            clientAttestationProvider: clientAttestationProvider,
+            allowsLoopback: allowsLoopback
         )
     }
 
@@ -253,14 +257,20 @@ public actor SpaceCredentialManager {
         authorKEMKeyProvider: AuthorKEMKeyProvider?,
         authoritySigningKeyProvider: AuthoritySigningKeyProvider?,
         authorityDIDDocumentFetcher: (@Sendable (String) async throws -> DIDDocument)?,
-        clientAttestationProvider: ClientAttestationProvider?
+        clientAttestationProvider: ClientAttestationProvider?,
+        allowsLoopback: Bool?
     ) {
+        let effectiveAllowsLoopback = allowsLoopback ?? client.networkService.allowsLoopback
         self.client = client
+        self.allowsLoopback = effectiveAllowsLoopback
         self.clientAttestationProvider = clientAttestationProvider
         customAuthoritySigningKeyProvider = authoritySigningKeyProvider
         self.authorityDIDDocumentFetcher = authorityDIDDocumentFetcher
         self.authorKEMKeyProvider = authorKEMKeyProvider ?? { repo, _ in
-            let document = try await SpaceHostResolver.fetchDIDDocument(for: repo)
+            let document = try await SpaceHostResolver.fetchDIDDocument(
+                for: repo,
+                allowsLoopback: effectiveAllowsLoopback
+            )
             return try SpaceHostResolver.authorKEMKey(from: document, expectedDID: repo)
         }
         self.authorityHostProvider = authorityHostProvider
@@ -275,7 +285,11 @@ public actor SpaceCredentialManager {
                     config.protocolClasses = testClasses
                 }
             #endif
-            let delegate = HardenedURLSessionDelegate(allowsRedirects: false, limits: .default)
+            let delegate = HardenedURLSessionDelegate(
+                allowsRedirects: false,
+                limits: .default,
+                allowsLoopback: effectiveAllowsLoopback
+            )
             sessionDelegate = delegate
             let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
             self.urlSession = session
@@ -300,7 +314,8 @@ public actor SpaceCredentialManager {
         delegationTokenProvider: DelegationTokenProvider? = nil,
         authorKEMKeyProvider: AuthorKEMKeyProvider? = nil,
         authoritySigningKeyProvider: AuthoritySigningKeyProvider? = nil,
-        clientAttestationProvider: ClientAttestationProvider? = nil
+        clientAttestationProvider: ClientAttestationProvider? = nil,
+        allowsLoopback: Bool? = nil
     ) {
         self.init(
             client: client,
@@ -314,7 +329,8 @@ public actor SpaceCredentialManager {
             authorityDIDDocumentFetcher: { did in
                 try await resolver.fetchDIDDocument(for: did)
             },
-            clientAttestationProvider: clientAttestationProvider
+            clientAttestationProvider: clientAttestationProvider,
+            allowsLoopback: allowsLoopback ?? (client.networkService.allowsLoopback || resolver.allowsLoopback)
         )
     }
 
@@ -423,7 +439,7 @@ public actor SpaceCredentialManager {
         guard Self.isSecureOrLoopback(url) else {
             throw SpaceCredentialError.insecureURL(url.absoluteString)
         }
-        let approvedAddresses = try await NetworkService.validateAndResolveURL(url)
+        let approvedAddresses = try await NetworkService.validateAndResolveURL(url, allowLoopback: allowsLoopback)
         let audience = audience ?? SpaceHTTPSignature.audience(for: url, space: space)
         guard DID.isValidDID(audience) else {
             throw SpaceCredentialError.invalidSpaceRef("invalid space audience DID: \(audience)")
@@ -634,7 +650,7 @@ public actor SpaceCredentialManager {
         guard Self.isSecureOrLoopback(exchangeURL) else {
             throw SpaceCredentialError.insecureURL(exchangeURL.absoluteString)
         }
-        let approvedAddresses = try await NetworkService.validateAndResolveURL(exchangeURL)
+        let approvedAddresses = try await NetworkService.validateAndResolveURL(exchangeURL, allowLoopback: allowsLoopback)
 
         var request = URLRequest(url: exchangeURL)
         request.httpMethod = "POST"
