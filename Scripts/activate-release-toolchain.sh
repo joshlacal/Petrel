@@ -75,6 +75,20 @@ case ${RELEASE_TOOLCHAIN_LANE:-} in
       return 1
     fi
     ;;
+  shipping)
+    if [[ ${RELEASE_TOOLCHAIN_SELECTION:-} != pinned-shipping ||
+          ${RELEASE_EVIDENCE_CLASS:-} != stable-release ||
+          $RELEASE_DEVELOPER_DIR != /Applications/Xcode_27.1.app/Contents/Developer ||
+          $RELEASE_XCODE_VERSION != 27.1 ||
+          $RELEASE_XCODE_BUILD != 27A9275 ||
+          ${RELEASE_IOS_RUNTIME:-} != 27.1 ||
+          ${RELEASE_WATCHOS_RUNTIME:-} != 27.1 ||
+          ${RELEASE_TVOS_RUNTIME:-} != 27.1 ||
+          ${RELEASE_VISIONOS_RUNTIME:-} != 27.1 ]]; then
+      _petrel_release_fail "release toolchain tuple is not an exact sealed lane"
+      return 1
+    fi
+    ;;
   newest-stable)
     if [[ ${RELEASE_TOOLCHAIN_SELECTION:-} != official-runner-inventory ||
           ${RELEASE_EVIDENCE_CLASS:-} != stable-release ||

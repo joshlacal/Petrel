@@ -568,6 +568,50 @@ File.binwrite(path, source.sub(reviewed, '$RELEASE_XCODE_BUILD != 27A266b'))
 RUBY
 expect_failure "$fixture" 'activation minimum Apple toolchain tuple must be exact Xcode 27.0'
 
+fixture=$TMP/shipping-runner
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/_swift-gate.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "          - lane: shipping\n            runner: xcode-27\n"
+abort "shipping runner fixture did not match" unless source.scan(reviewed).length == 1
+File.binwrite(path, source.sub(reviewed, "          - lane: shipping\n            runner: self-hosted\n"))
+RUBY
+expect_failure "$fixture" 'Reusable Swift gate shipping Apple toolchain tuple must be exact Xcode 27.1'
+
+fixture=$TMP/shipping-apple-toolchain-build-drift
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/_swift-gate.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "            xcode-build: '27A9275'\n"
+abort "shipping Apple toolchain fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "            xcode-build: '27A9276'\n"))
+RUBY
+expect_failure "$fixture" 'Reusable Swift gate shipping Apple toolchain tuple must be exact Xcode 27.1'
+
+fixture=$TMP/unquoted-shipping-xcode-build-swift-gate
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/_swift-gate.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+quoted = "            xcode-build: '27A9275'\n"
+abort "quoted shipping Xcode build fixture did not match" unless source.include?(quoted)
+File.binwrite(path, source.sub(quoted, "            xcode-build: 27A9275\n"))
+RUBY
+expect_failure "$fixture" "Reusable Swift gate matrix must source-quote Xcode build identity '27A9275'"
+
+fixture=$TMP/shipping-apple-toolchain-activation-drift
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/Scripts/activate-release-toolchain.sh" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = '$RELEASE_XCODE_BUILD != 27A9275'
+abort "shipping Apple activation fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, '$RELEASE_XCODE_BUILD != 27A9276'))
+RUBY
+expect_failure "$fixture" 'activation shipping Apple toolchain tuple must be exact Xcode 27.1'
+
 fixture=$TMP/newest-stable-test-runner-deleted
 make_fixture "$fixture"
 /usr/bin/ruby - "$fixture/.github/workflows/_swift-gate.yml" <<'RUBY'
