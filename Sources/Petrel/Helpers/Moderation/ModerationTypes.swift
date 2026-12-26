@@ -17,15 +17,20 @@ public struct ModerationOptions: Sendable {
     /// A label value that has no entry here falls back to the built-in table.
     public var labelDefs: [DID: [InterpretedLabelValueDefinition]]
 
+    /// The reference time used for label and muted-word expiry checks.
+    public var now: Date
+
     /// Creates moderation options.
     public init(
         userDid: DID?,
         prefs: ModerationPrefs,
-        labelDefs: [DID: [InterpretedLabelValueDefinition]] = [:]
+        labelDefs: [DID: [InterpretedLabelValueDefinition]] = [:],
+        now: Date = Date()
     ) {
         self.userDid = userDid
         self.prefs = prefs
         self.labelDefs = labelDefs
+        self.now = now
     }
 }
 
