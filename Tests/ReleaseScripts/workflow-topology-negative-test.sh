@@ -498,7 +498,7 @@ anchor = "      - name: Validate exact release tag\n"
 abort "tagged consumer tag guard fixture did not match" unless source.include?(anchor)
 cache_step = <<'YAML'
       - name: Leak cache into clean consumer
-        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: .build/checkouts
           key: leaked

@@ -90,7 +90,7 @@ Formatting across languages and overlays:
 
 ## Release Versioning and Compatibility
 
-Downstream Swift packages consume Petrel using `.upToNextMinor(from: "3.4.0")`. **The minor version component is the API compatibility boundary**:
+Downstream Swift packages consume Petrel using `.upToNextMinor(from: "3.5.0")`. **The minor version component is the API compatibility boundary**:
 
 | Change | Version Bump | Example |
 |---|---|---|
