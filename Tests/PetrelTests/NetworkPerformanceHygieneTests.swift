@@ -248,18 +248,21 @@ struct NetworkPerformanceHygieneTests {
 
     // MARK: - Task 8: HardenedURLSessionDelegate Tests
 
-    // The session-level auth-challenge delegate method (and this parameterless
+    // The task-level auth-challenge delegate method (and this parameterless
     // URLAuthenticationChallenge initializer) only exist on Darwin Foundation.
     #if canImport(Darwin)
-        @Test("HardenedURLSessionDelegate performs default handling for TLS challenge")
+        @Test("HardenedURLSessionDelegate delivers auth challenges to task-level handler without session-level shadowing")
         func hardenedDelegateTLSChallengeDefaultHandling() async throws {
             let delegate = HardenedURLSessionDelegate()
             let session = URLSession(configuration: .ephemeral, delegate: delegate, delegateQueue: nil)
             defer { session.invalidateAndCancel() }
 
+            #expect(!delegate.responds(to: #selector(URLSessionDelegate.urlSession(_:didReceive:completionHandler:))))
+
+            let task = try session.dataTask(with: #require(URL(string: "https://pds.example.com/xrpc/test")))
             let challenge = URLAuthenticationChallenge()
             let flag = Flag()
-            delegate.urlSession(session, didReceive: challenge) { disposition, credential in
+            delegate.urlSession(session, task: task, didReceive: challenge) { disposition, credential in
                 #expect(disposition == .performDefaultHandling)
                 #expect(credential == nil)
                 Task {

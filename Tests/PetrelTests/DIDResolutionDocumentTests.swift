@@ -158,21 +158,34 @@ struct DIDResolutionDocumentTests {
         #expect(document.pdsEndpoint?.absoluteString == "https://first.example.com")
     }
 
-    @Test("A service endpoint must be an https origin, or http on loopback, and nothing more")
+    @Test("A service endpoint must be an https origin, with loopback gated behind allowLoopback")
     func serviceEndpointValidation() throws {
         let accepted = [
             "https://pds.example.com", "https://pds.example.com/", "https://pds.example.com:8443",
-            "http://localhost:2583", "http://127.0.0.1:2583", "HTTPS://pds.example.com",
+            "HTTPS://pds.example.com",
+        ]
+        let loopbackAcceptedWhenEnabled = [
+            "http://localhost:2583", "http://127.0.0.1:2583", "http://[::1]:2583",
+            "https://localhost:2583", "https://127.0.0.1:2583", "https://[::1]:2583",
         ]
         let rejected = [
             "http://pds.example.com", "ftp://pds.example.com", "pds.example.com", "",
             "https://user:pass@pds.example.com", "https://user@pds.example.com",
             "https://pds.example.com/xrpc", "https://pds.example.com?x=1", "https://pds.example.com#frag",
             "https://", "javascript:alert(1)", "file:///etc/passwd",
+            "http://localhost", "http://127.0.0.1", "http://::1", "http://[::1]",
         ]
         for endpoint in accepted {
             let document = try decode(IdentityFixtures.document(did: did, pds: endpoint))
             #expect(document.pdsEndpoint != nil, "\(endpoint)")
+        }
+        for endpoint in loopbackAcceptedWhenEnabled {
+            let document = try decode(IdentityFixtures.document(did: did, pds: endpoint))
+            #expect(document.pdsEndpoint == nil, "\(endpoint)")
+            #expect(throws: IdentityError.invalidServiceEndpoint(did: did, id: "#atproto_pds"), "\(endpoint)") {
+                try document.serviceEndpoint(.pds)
+            }
+            #expect(try document.serviceEndpoint(.pds, allowLoopback: true).absoluteString == endpoint, "\(endpoint)")
         }
         for endpoint in rejected {
             let document = try decode(IdentityFixtures.document(did: did, pds: endpoint, services: [
