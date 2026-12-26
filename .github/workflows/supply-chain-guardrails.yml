@@ -133,6 +133,9 @@ jobs:
           fi
 
           args=()
+          if [[ -f "osv-scanner.toml" ]]; then
+            args+=("--config=osv-scanner.toml")
+          fi
           echo "Scanning ${#lockfiles[@]} discovered lockfile(s) plus ${python_lock}:"
           for lf in "${lockfiles[@]}"; do
             rel="${lf#./}"
