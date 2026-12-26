@@ -197,6 +197,51 @@ actor AccountManager: AccountManaging {
             accountsCache.removeAll()
         }
     }
+    private struct StartupRecoveryChecks {
+        let session: Bool
+        let gateway: Bool
+        let dpop: Bool
+
+        func hasExpectedSession(hasSession: Bool, hasGatewaySession: Bool) -> Bool {
+            if session, gateway {
+                return hasSession || hasGatewaySession
+            }
+            return gateway ? hasGatewaySession : hasSession
+        }
+    }
+
+    private static func startupRecoveryChecks(for authMode: AuthMode?) -> StartupRecoveryChecks? {
+        guard let authMode else {
+            return StartupRecoveryChecks(session: true, gateway: true, dpop: true)
+        }
+        switch authMode {
+        case .gateway:
+            return StartupRecoveryChecks(session: false, gateway: true, dpop: false)
+        case .legacy:
+            return StartupRecoveryChecks(session: true, gateway: false, dpop: false)
+        case .publicOAuth, .cab:
+            return StartupRecoveryChecks(session: true, gateway: false, dpop: true)
+        case .none:
+            return nil
+        }
+    }
+
+    private func probeStartupCredential(
+        enabled: Bool,
+        label: String,
+        operation: () async throws -> Bool
+    ) async -> Bool {
+        guard enabled else { return false }
+        do {
+            return try await operation()
+        } catch {
+            LogManager.logDebug(
+                "AccountManager - Error checking \(label) during startup recovery: \(error)"
+            )
+            return false
+        }
+    }
+
     /// Performs startup recovery to detect and clean up inconsistent authentication states
     /// This method is called during initialization to ensure the authentication state is consistent
     private func performStartupRecovery() async {
@@ -209,86 +254,31 @@ actor AccountManager: AccountManaging {
             "AccountManager - Performing startup recovery for DID: \(LogManager.logDID(did))"
         )
 
-        let checkSession: Bool
-        let checkGatewaySession: Bool
-        let checkDPoPKey: Bool
-        if let authMode {
-            switch authMode {
-            case .gateway:
-                checkSession = false
-                checkGatewaySession = true
-                checkDPoPKey = false
-            case .legacy:
-                checkSession = true
-                checkGatewaySession = false
-                checkDPoPKey = false
-            case .publicOAuth, .cab:
-                checkSession = true
-                checkGatewaySession = false
-                checkDPoPKey = true
-            case .none:
-                LogManager.logDebug("AccountManager - Unauthenticated mode, skipping startup recovery")
-                return
-            }
-        } else {
-            checkSession = true
-            checkGatewaySession = true
-            checkDPoPKey = true
+        guard let checks = Self.startupRecoveryChecks(for: authMode) else {
+            LogManager.logDebug("AccountManager - Unauthenticated mode, skipping startup recovery")
+            return
         }
 
         // Check if the current DID has a corresponding account
         let account = await getAccount(did: did)
-        var hasSession = false
-        var hasGatewaySession = false
-        var hasDPoPKey = false
-
-        // Check for session
-        if checkSession {
-            do {
-                let session = try await storage.getSession(for: did)
-                hasSession = session != nil
-            } catch {
-                LogManager.logDebug(
-                    "AccountManager - Error checking session during startup recovery: \(error)"
-                )
-                hasSession = false
-            }
+        let hasSession = await probeStartupCredential(enabled: checks.session, label: "session") {
+            try await storage.getSession(for: did) != nil
         }
-
-        // Check for gateway session
-        if checkGatewaySession {
-            do {
-                let gatewaySession = try await storage.getGatewaySession(for: did)
-                hasGatewaySession = gatewaySession != nil
-            } catch {
-                LogManager.logDebug(
-                    "AccountManager - Error checking gateway session during startup recovery: \(error)"
-                )
-                hasGatewaySession = false
-            }
+        let hasGatewaySession = await probeStartupCredential(
+            enabled: checks.gateway,
+            label: "gateway session"
+        ) {
+            try await storage.getGatewaySession(for: did) != nil
         }
-
-        // Check for DPoP key
-        if checkDPoPKey {
-            do {
-                hasDPoPKey = try await storage.containsDPoPKey(for: did)
-            } catch {
-                LogManager.logDebug(
-                    "AccountManager - Error checking DPoP key during startup recovery: \(error)"
-                )
-                hasDPoPKey = false
-            }
+        let hasDPoPKey = await probeStartupCredential(enabled: checks.dpop, label: "DPoP key") {
+            try await storage.containsDPoPKey(for: did)
         }
 
         // Analyze the state and take corrective action
-        let hasExpectedSession: Bool
-        if checkSession, checkGatewaySession {
-            hasExpectedSession = hasSession || hasGatewaySession
-        } else if checkGatewaySession {
-            hasExpectedSession = hasGatewaySession
-        } else {
-            hasExpectedSession = hasSession
-        }
+        let hasExpectedSession = checks.hasExpectedSession(
+            hasSession: hasSession,
+            hasGatewaySession: hasGatewaySession
+        )
 
         if account == nil {
             LogManager.logError(
@@ -642,12 +632,32 @@ actor AccountManager: AccountManaging {
         return account
     }
 
+    /// Returns true only when storage confirms the account for `did` is absent.
+    /// Returns false if the account now exists (e.g. a concurrent sign-in just completed)
+    /// or if reading storage failed (fail-closed).
+    private func isAccountConfirmedAbsent(for did: String) async -> Bool {
+        do {
+            return try await storage.getAccount(for: did) == nil
+        } catch {
+            LogManager.logWarning(
+                "AccountManager - Failed to verify account absence for DID \(LogManager.logDID(did)): \(error)"
+            )
+            return false
+        }
+    }
+
     /// Clears inconsistent authentication state for a specific DID
     /// This method aggressively cleans up all traces of a DID that has a currentDID reference but no actual account
     private func clearInconsistentAuthenticationState(for did: String) async {
         guard !selectionMode.isPinned else {
             LogManager.logDebug(
                 "AccountManager - Skipping inconsistent state cleanup in pinned mode for DID: \(LogManager.logDID(did))"
+            )
+            return
+        }
+        guard await isAccountConfirmedAbsent(for: did) else {
+            LogManager.logInfo(
+                "AccountManager - Skipping inconsistent state cleanup for DID \(LogManager.logDID(did)): account now exists or could not be read"
             )
             return
         }
@@ -673,6 +683,15 @@ actor AccountManager: AccountManaging {
             LogManager.logDebug("AccountManager - Cleared currentDID from storage")
         } catch {
             LogManager.logError("AccountManager - Failed to clear currentDID from storage: \(error)")
+        }
+
+        // Re-verify immediately before deleting credentials in case a concurrent sign-in
+        // finished persisting the account while awaiting saveCurrentDID above.
+        guard await isAccountConfirmedAbsent(for: did) else {
+            LogManager.logInfo(
+                "AccountManager - Aborting orphaned session cleanup for DID \(LogManager.logDID(did)): account now exists or could not be read"
+            )
+            return
         }
 
         // Clean up any orphaned session data

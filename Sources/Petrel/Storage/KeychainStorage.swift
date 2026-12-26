@@ -2261,29 +2261,85 @@ public actor KeychainStorage {
     }
     // MARK: - Session Integrity Validation
 
+    private static func sessionChecks(for authMode: AuthMode?) -> (standard: Bool, gateway: Bool)? {
+        guard let authMode else {
+            return (standard: true, gateway: true)
+        }
+        switch authMode {
+        case .gateway:
+            return (standard: false, gateway: true)
+        case .legacy, .publicOAuth, .cab:
+            return (standard: true, gateway: false)
+        case .none:
+            return nil
+        }
+    }
+
+    /// Re-checks storage immediately before deleting an orphaned session.
+    /// Returns `true` if the account is still absent, `false` if a concurrent sign-in
+    /// persisted it, or `nil` if storage could not be read (fail-closed).
+    private func confirmAccountAbsentBeforeOrphanCleanup(for did: String) async -> Bool? {
+        do {
+            return try await getAccount(for: did) == nil
+        } catch {
+            LogManager.logError(
+                "Skipping orphaned session cleanup for DID \(LogManager.logDID(did)): could not re-verify account absence (\(error))"
+            )
+            return nil
+        }
+    }
+
+    private func readSessionPresence(
+        for did: String,
+        checks: (standard: Bool, gateway: Bool)
+    ) async throws -> (session: Bool, gateway: Bool) {
+        let sessionExists = checks.standard ? (try await getSession(for: did) != nil) : false
+        let gatewaySessionExists = checks.gateway ? (try await getGatewaySession(for: did) != nil) : false
+        return (session: sessionExists, gateway: gatewaySessionExists)
+    }
+
+    private func cleanOrphanedSessionIfAccountStillAbsent(
+        for did: String,
+        sessionExists: Bool,
+        result: inout AuthStateValidationResult
+    ) async throws {
+        // Re-read the account immediately before deleting in case a concurrent
+        // sign-in finished persisting it between our initial checks and now.
+        guard let isStillAbsent = await confirmAccountAbsentBeforeOrphanCleanup(for: did) else {
+            result.unreadableStates.append(did)
+            return
+        }
+        guard isStillAbsent else {
+            LogManager.logInfo(
+                "Skipping orphaned session cleanup for DID \(LogManager.logDID(did)): account now exists"
+            )
+            return
+        }
+        if sessionExists {
+            LogManager.logWarning(
+                "Orphaned session detected for DID \(LogManager.logDID(did)): session exists but account missing"
+            )
+            try await deleteSession(for: did)
+            result.cleanedOrphanedSessions.append(did)
+            LogManager.logInfo("Removed orphaned session for DID \(LogManager.logDID(did))")
+        } else {
+            LogManager.logWarning(
+                "Orphaned gateway session detected for DID \(LogManager.logDID(did)): session exists but account missing"
+            )
+            try? await deleteGatewaySession(for: did)
+            result.cleanedOrphanedSessions.append(did)
+            LogManager.logInfo("Removed orphaned gateway session for DID \(LogManager.logDID(did))")
+        }
+    }
+
     /// Validates the integrity of authentication state and fixes inconsistencies.
     /// This method should be called at app startup or in deferred maintenance to detect and repair race condition damage.
     /// - Parameter authMode: Optional authentication mode used to limit session checks to credentials relevant to the mode.
     /// - Returns: A summary of any issues found and fixed
     func validateAndRepairAuthenticationState(authMode: AuthMode? = nil) async -> AuthStateValidationResult {
         var result = AuthStateValidationResult()
-
-        let checksStandardSession: Bool
-        let checksGatewaySession: Bool
-        if let authMode {
-            switch authMode {
-            case .gateway:
-                checksStandardSession = false
-                checksGatewaySession = true
-            case .legacy, .publicOAuth, .cab:
-                checksStandardSession = true
-                checksGatewaySession = false
-            case .none:
-                return result
-            }
-        } else {
-            checksStandardSession = true
-            checksGatewaySession = true
+        guard let checks = Self.sessionChecks(for: authMode) else {
+            return result
         }
 
         do {
@@ -2297,12 +2353,10 @@ public actor KeychainStorage {
                 // rather than repaired — the previous code deleted live sessions when
                 // the account read failed.
                 let accountExists: Bool
-                let sessionExists: Bool
-                let gatewaySessionExists: Bool
+                let sessionPresence: (session: Bool, gateway: Bool)
                 do {
                     accountExists = try await getAccount(for: did) != nil
-                    sessionExists = checksStandardSession ? (try await getSession(for: did) != nil) : false
-                    gatewaySessionExists = checksGatewaySession ? (try await getGatewaySession(for: did) != nil) : false
+                    sessionPresence = try await readSessionPresence(for: did, checks: checks)
                 } catch {
                     LogManager.logError(
                         "Skipping auth-state repair for DID \(LogManager.logDID(did)): stored state could not be read (\(error)). Repair requires proven absence."
@@ -2310,7 +2364,7 @@ public actor KeychainStorage {
                     result.unreadableStates.append(did)
                     continue
                 }
-                let hasAuthSession = sessionExists || gatewaySessionExists
+                let hasAuthSession = sessionPresence.session || sessionPresence.gateway
 
                 if accountExists && !hasAuthSession {
                     LogManager.logWarning(
@@ -2319,7 +2373,7 @@ public actor KeychainStorage {
                     result.inconsistentStates.append(did)
 
                     // Attempt to recover session from temporary/backup locations
-                    if checksStandardSession, try await recoverSessionFromBackup(for: did) {
+                    if checks.standard, try await recoverSessionFromBackup(for: did) {
                         result.recoveredSessions.append(did)
                         LogManager.logInfo(
                             "Successfully recovered session from backup for DID \(LogManager.logDID(did))"
@@ -2333,20 +2387,12 @@ public actor KeychainStorage {
                         )
                         result.requiresReauth.append(did)
                     }
-                } else if !accountExists && sessionExists {
-                    LogManager.logWarning(
-                        "Orphaned session detected for DID \(LogManager.logDID(did)): session exists but account missing"
+                } else if !accountExists && hasAuthSession {
+                    try await cleanOrphanedSessionIfAccountStillAbsent(
+                        for: did,
+                        sessionExists: sessionPresence.session,
+                        result: &result
                     )
-                    try await deleteSession(for: did)
-                    result.cleanedOrphanedSessions.append(did)
-                    LogManager.logInfo("Removed orphaned session for DID \(LogManager.logDID(did))")
-                } else if !accountExists && gatewaySessionExists {
-                    LogManager.logWarning(
-                        "Orphaned gateway session detected for DID \(LogManager.logDID(did)): session exists but account missing"
-                    )
-                    try? await deleteGatewaySession(for: did)
-                    result.cleanedOrphanedSessions.append(did)
-                    LogManager.logInfo("Removed orphaned gateway session for DID \(LogManager.logDID(did))")
                 }
             }
 
