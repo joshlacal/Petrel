@@ -116,6 +116,9 @@ actor AccountManager: AccountManaging {
     /// How this account manager selects and persists its active DID
     private let selectionMode: AccountSelectionMode
 
+    /// Active authentication mode used to scope startup credential recovery
+    private let authMode: AuthMode?
+
     /// The current active DID
     private var currentDID: String?
 
@@ -136,9 +139,15 @@ actor AccountManager: AccountManaging {
     /// - Parameters:
     ///   - storage: The KeychainStorage instance to use for account data.
     ///   - selectionMode: Whether active account selection persists to shared storage or is pinned to one DID.
-    init(storage: KeychainStorage, selectionMode: AccountSelectionMode = .persisted) async {
+    ///   - authMode: Optional authentication mode used to scope startup recovery checks.
+    init(
+        storage: KeychainStorage,
+        selectionMode: AccountSelectionMode = .persisted,
+        authMode: AuthMode? = nil
+    ) async {
         self.storage = storage
         self.selectionMode = selectionMode
+        self.authMode = authMode
         // Register for cross-instance account mutation events
         accountMutationObserverToken = AccountMutationHub.shared.addObserver { [weak self] scopeDID in
             guard let self else { return }
@@ -200,6 +209,35 @@ actor AccountManager: AccountManaging {
             "AccountManager - Performing startup recovery for DID: \(LogManager.logDID(did))"
         )
 
+        if case .none = authMode {
+            LogManager.logDebug("AccountManager - Unauthenticated mode, skipping startup recovery")
+            return
+        }
+
+        let checkSession: Bool
+        let checkGatewaySession: Bool
+        let checkDPoPKey: Bool
+        switch authMode {
+        case .gateway:
+            checkSession = false
+            checkGatewaySession = true
+            checkDPoPKey = false
+        case .legacy:
+            checkSession = true
+            checkGatewaySession = false
+            checkDPoPKey = false
+        case .publicOAuth, .cab:
+            checkSession = true
+            checkGatewaySession = false
+            checkDPoPKey = true
+        case .none:
+            return
+        case nil:
+            checkSession = true
+            checkGatewaySession = true
+            checkDPoPKey = true
+        }
+
         // Check if the current DID has a corresponding account
         let account = await getAccount(did: did)
         var hasSession = false
@@ -207,38 +245,53 @@ actor AccountManager: AccountManaging {
         var hasDPoPKey = false
 
         // Check for session
-        do {
-            let session = try await storage.getSession(for: did)
-            hasSession = session != nil
-        } catch {
-            LogManager.logDebug(
-                "AccountManager - Error checking session during startup recovery: \(error)"
-            )
-            hasSession = false
+        if checkSession {
+            do {
+                let session = try await storage.getSession(for: did)
+                hasSession = session != nil
+            } catch {
+                LogManager.logDebug(
+                    "AccountManager - Error checking session during startup recovery: \(error)"
+                )
+                hasSession = false
+            }
         }
 
         // Check for gateway session
-        do {
-            let gatewaySession = try await storage.getGatewaySession(for: did)
-            hasGatewaySession = gatewaySession != nil
-        } catch {
-            LogManager.logDebug(
-                "AccountManager - Error checking gateway session during startup recovery: \(error)"
-            )
-            hasGatewaySession = false
+        if checkGatewaySession {
+            do {
+                let gatewaySession = try await storage.getGatewaySession(for: did)
+                hasGatewaySession = gatewaySession != nil
+            } catch {
+                LogManager.logDebug(
+                    "AccountManager - Error checking gateway session during startup recovery: \(error)"
+                )
+                hasGatewaySession = false
+            }
         }
 
         // Check for DPoP key
-        do {
-            hasDPoPKey = try await storage.containsDPoPKey(for: did)
-        } catch {
-            LogManager.logDebug(
-                "AccountManager - Error checking DPoP key during startup recovery: \(error)"
-            )
-            hasDPoPKey = false
+        if checkDPoPKey {
+            do {
+                hasDPoPKey = try await storage.containsDPoPKey(for: did)
+            } catch {
+                LogManager.logDebug(
+                    "AccountManager - Error checking DPoP key during startup recovery: \(error)"
+                )
+                hasDPoPKey = false
+            }
         }
 
         // Analyze the state and take corrective action
+        let hasExpectedSession: Bool
+        if checkSession, checkGatewaySession {
+            hasExpectedSession = hasSession || hasGatewaySession
+        } else if checkGatewaySession {
+            hasExpectedSession = hasGatewaySession
+        } else {
+            hasExpectedSession = hasSession
+        }
+
         if account == nil {
             LogManager.logError(
                 "AccountManager - Startup recovery detected inconsistent state: currentDID exists but no account found"
@@ -260,7 +313,7 @@ actor AccountManager: AccountManaging {
             // Clear the inconsistent state
             await clearInconsistentAuthenticationState(for: did)
 
-        } else if !hasSession, !hasGatewaySession {
+        } else if !hasExpectedSession {
             LogManager.logWarning(
                 "AccountManager - Startup recovery detected account without session",
                 category: .authentication
@@ -271,14 +324,14 @@ actor AccountManager: AccountManaging {
                 details: [
                     "did": LogManager.logDID(did),
                     "hasAccount": true,
-                    "hasSession": false,
+                    "hasSession": hasSession,
                     "hasGatewaySession": hasGatewaySession,
                     "hasDPoPKey": hasDPoPKey,
                     "action": "warning_logged",
                 ]
             )
 
-        } else if !hasDPoPKey, hasSession {
+        } else if checkDPoPKey, !hasDPoPKey, hasSession {
             LogManager.logWarning(
                 "AccountManager - Startup recovery detected account without DPoP key",
                 category: .authentication

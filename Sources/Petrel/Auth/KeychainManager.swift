@@ -218,8 +218,31 @@ enum KeychainManager {
         key.hasPrefix("pendingGatewayUpgrade.")
     }
 
+    private static func isSessionOrTempNegativeCacheableKey(_ key: String) -> Bool {
+        key.hasPrefix("session.")
+            || key.hasPrefix("session.pending.")
+            || key.hasPrefix("session.temp.")
+            || key.hasPrefix("session.backup.")
+            || key.hasPrefix("gatewaySession.")
+            || key.hasPrefix("account.temp.")
+            || key.hasPrefix("account.backup.")
+    }
+
     private static func isNegativeCacheableKey(_ key: String) -> Bool {
-        isHotNonceKey(key) || isPendingGatewayUpgradeKey(key)
+        isHotNonceKey(key)
+            || isPendingGatewayUpgradeKey(key)
+            || isSessionOrTempNegativeCacheableKey(key)
+    }
+
+    /// Returns true when `key` is currently recorded as absent in the in-memory negative cache.
+    static func isNegativelyCached(
+        key: String,
+        namespace: String,
+        accessGroup: String? = nil
+    ) -> Bool {
+        guard isNegativeCacheableKey(key) else { return false }
+        let cKey = cacheKey(key: key, namespace: namespace, accessGroup: accessGroup)
+        return negativeCacheState.withLock { $0.contains(cKey) }
     }
 
     private static func cacheKey(key: String, namespace: String, accessGroup: String?) -> String {
@@ -440,7 +463,7 @@ enum KeychainManager {
                 if set.count >= maxNegativeCacheSize { set.removeAll() }
                 _ = set.insert(cKey)
             }
-        } else if isPendingGatewayUpgradeKey(key) {
+        } else if isNegativeCacheableKey(key) {
             negativeCacheState.withLock { _ = $0.remove(cKey) }
         }
 
