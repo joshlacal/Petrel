@@ -1533,9 +1533,12 @@ fi
                         "release-swift|build|--package-path|SwiftGenerator|-c|release",
                         "petrel-gen-swift|--manifest|generator/manifests/petrel-core.json",
                         "petrel-gen-swift|--manifest|generator/manifests/petrel-ozone.json",
+                        "petrel-gen-swift|--manifest|generator/manifests/petrel-groups.json",
+                        "petrel-gen-swift|--manifest|generator/manifests/petrel-groups-internal.json",
                         "petrel-gen-swift|--manifest|Tests/LexiconFixture/lexgen.json",
                         "release-mint|run|--executable|swiftformat|nicklockwood/SwiftFormat@0.61.1|"
-                        "Sources/Petrel/Generated|Sources/PetrelLexicon/Generated|Sources/PetrelOzone/Generated|Tests/LexiconFixture/Generated",
+                        "Sources/Petrel/Generated|Sources/PetrelLexicon/Generated|Sources/PetrelOzone/Generated|"
+                        "Sources/PetrelGroups/Generated|Sources/PetrelGroupsInternal/Generated|Tests/LexiconFixture/Generated",
                     ],
                 )
                 self.assertEqual(
@@ -1880,8 +1883,8 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
         tests_command = '"$PETREL_PYTHON" -m unittest discover -s generator/tests -v'
         regenerate_command = "Scripts/regenerate-generated.sh"
         # Every generated tree: the core package, the Lexicon documents bundled for the
-        # runtime validator, the tools.ozone overlay product and the third-party fixture.
-        trees = "Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Tests/LexiconFixture/Generated"
+        # runtime validator, the tools.ozone and groups overlays, and the third-party fixture.
+        trees = "Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Sources/PetrelGroups/Generated Sources/PetrelGroupsInternal/Generated Tests/LexiconFixture/Generated"
         diff_command = f"git diff --exit-code -- {trees}"
         untracked_command = (
             'test -z "$(git status --porcelain --untracked-files=all -- '

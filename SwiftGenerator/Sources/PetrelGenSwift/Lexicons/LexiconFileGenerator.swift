@@ -16,6 +16,12 @@ final class LexiconFileGenerator {
 
     typealias Recorder = (_ template: String, _ context: TemplateDict, _ output: String) -> Void
 
+    static let petrelPrimitiveTypes: Set<String> = [
+        "ATProtocolDate", "URI", "ATProtocolURI", "SpaceRef", "ATIdentifier",
+        "CIDString", "CID", "DID", "Handle", "NSID", "TID", "RecordKey",
+        "LanguageCodeContainer", "ATProtoLink", "Bytes", "Blob",
+        "ATProtocolUnknown", "ATProtoData",
+    ]
     static let queryEncodableSwiftTypes: Set<String> = [
         "String", "Int", "Bool",
         "CID", "CIDString", "ATProtocolDate", "URI", "ATProtocolURI", "SpaceRef", "ATIdentifier",
@@ -48,6 +54,7 @@ final class LexiconFileGenerator {
     let description: String
     let mainDef: JSONObject
     let structName: String
+    let nestedDefNames: Set<String>
     let hotSpecDecode: Bool
 
     private var currentHotDagCbor = false
@@ -91,6 +98,10 @@ final class LexiconFileGenerator {
         description = SwiftTemplateFilters.pythonStrip("\(top) \(nested)")
         mainDef = defs.object("main") ?? JSONObject()
         structName = Naming.camelCase(lexiconID)
+        nestedDefNames = Set(defs.entries.compactMap { name, value in
+            guard name != "main", value.objectValue != nil else { return nil }
+            return Naming.camelCase(name)
+        })
         let identifier = lexiconID
         if let hotJsonSpecDefs {
             self.hotJsonSpecDefs = hotJsonSpecDefs
@@ -211,6 +222,13 @@ final class LexiconFileGenerator {
 
     // MARK: - Types (TypeConverter)
 
+    private func qualifyPrimitive(_ swiftType: String) -> String {
+        if Self.petrelPrimitiveTypes.contains(swiftType), nestedDefNames.contains(swiftType) {
+            return "Petrel.\(swiftType)"
+        }
+        return swiftType
+    }
+
     func convertRef(_ ref: String) -> String {
         let (nsid, _, rawFragment) = ref.splitFirst(on: "#")
         let fragment = rawFragment.isEmpty ? "main" : rawFragment
@@ -227,9 +245,9 @@ final class LexiconFileGenerator {
         if let target {
             let targetType = target.type
             if targetType == "string", target.has("enum") { return "\(container)Defs\(Naming.camelCase(fragment))" }
-            if targetType == "blob" { return "Blob" }
-            if targetType == "bytes" { return "Bytes" }
-            if targetType == "cid-link" { return "ATProtoLink" }
+            if targetType == "blob" { return qualifyPrimitive("Blob") }
+            if targetType == "bytes" { return qualifyPrimitive("Bytes") }
+            if targetType == "cid-link" { return qualifyPrimitive("ATProtoLink") }
             if fragment == "main", !(targetType.map(Self.namedMainTypes.contains) ?? false) {
                 return "\(Naming.camelCase(nsid.isEmpty ? lexiconID : nsid)).Main"
             }
@@ -252,33 +270,33 @@ final class LexiconFileGenerator {
                 return swiftType
             }
             switch prop.string("format") {
-            case "datetime": return "ATProtocolDate"
-            case "uri": return "URI"
-            case "at-uri": return "ATProtocolURI"
-            case "space-ref": return "SpaceRef"
-            case "at-identifier": return "ATIdentifier"
-            case "cid": return "CIDString"
-            case "did": return "DID"
-            case "handle": return "Handle"
-            case "nsid": return "NSID"
-            case "tid": return "TID"
-            case "record-key": return "RecordKey"
-            case "language": return "LanguageCodeContainer"
+            case "datetime": return qualifyPrimitive("ATProtocolDate")
+            case "uri": return qualifyPrimitive("URI")
+            case "at-uri": return qualifyPrimitive("ATProtocolURI")
+            case "space-ref": return qualifyPrimitive("SpaceRef")
+            case "at-identifier": return qualifyPrimitive("ATIdentifier")
+            case "cid": return qualifyPrimitive("CIDString")
+            case "did": return qualifyPrimitive("DID")
+            case "handle": return qualifyPrimitive("Handle")
+            case "nsid": return qualifyPrimitive("NSID")
+            case "tid": return qualifyPrimitive("TID")
+            case "record-key": return qualifyPrimitive("RecordKey")
+            case "language": return qualifyPrimitive("LanguageCodeContainer")
             default: return "String"
             }
         case "ref":
             return convertRef(prop.string("ref") ?? "")
         case "integer": return "Int"
         case "boolean": return "Bool"
-        case "cid-link": return "ATProtoLink"
-        case "bytes": return "Bytes"
-        case "blob": return "Blob"
+        case "cid-link": return qualifyPrimitive("ATProtoLink")
+        case "bytes": return qualifyPrimitive("Bytes")
+        case "blob": return qualifyPrimitive("Blob")
         case "object":
             if let properties = prop.object("properties"), properties.count > 0 {
                 return try generateInlineObject(structName, name, prop, contextIdentity: contextIdentity)
             }
-            return "[String: ATProtoData]"
-        case "unknown": return "ATProtocolUnknown"
+            return "[String: \(qualifyPrimitive("ATProtoData"))]"
+        case "unknown": return qualifyPrimitive("ATProtocolUnknown")
         case "union":
             try generateEnumForUnion(structName, name, prop["refs"]?.arrayValue ?? [], closed: prop["closed"]?.truthyJSON ?? false)
             return Naming.camelCase(structName) + Naming.camelCase(name) + "Union"

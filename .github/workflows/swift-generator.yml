@@ -5,12 +5,16 @@ name: Swift generator
     branches: [main]
     paths:
       - 'SwiftGenerator/**'
+      - 'Plugins/PetrelLexgen/**'
+      - 'Tests/LexiconFixture/**'
       - 'generator/manifests/**'
       - 'generator/lexicons/**'
       - '.github/workflows/swift-generator.yml'
   pull_request:
     paths:
       - 'SwiftGenerator/**'
+      - 'Plugins/PetrelLexgen/**'
+      - 'Tests/LexiconFixture/**'
       - 'generator/manifests/**'
       - 'generator/lexicons/**'
       - '.github/workflows/swift-generator.yml'
@@ -49,3 +53,37 @@ jobs:
       - name: Test the Swift generator
         shell: bash
         run: swift test --package-path SwiftGenerator
+
+  petrel-lexgen-plugin:
+    name: PetrelLexgen plugin on fixture manifest (Linux)
+    timeout-minutes: 30
+    runs-on: ubuntu-24.04
+    container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Cache SwiftPM checkouts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .build/checkouts
+            SwiftGenerator/.build/checkouts
+            ~/.cache/org.swift.swiftpm
+          key: linux-petrel-lexgen-6.4.2-${{ hashFiles('Package.resolved', 'SwiftGenerator/Package.resolved') }}
+          restore-keys: |
+            linux-petrel-lexgen-6.4.2-
+      - name: Verify pinned Swift
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(swift --version | head -n 1)" = 'Swift version 6.4.2 (swift-6.4.2-RELEASE)'
+      - name: Run petrel-lexgen plugin on fixture manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          swift package --allow-writing-to-package-directory --allow-network-connections all:443 \
+            petrel-lexgen --manifest Tests/LexiconFixture/lexgen.json --verbose
+          test -f Tests/LexiconFixture/Generated/Client/ATProtoClient+LexiconFixture.swift
+          test -f Tests/LexiconFixture/Generated/Client/LexiconFixtureLexicons.swift
+          test -z "$(git status --porcelain --untracked-files=all -- Tests/LexiconFixture/Generated | grep '^??' || true)"

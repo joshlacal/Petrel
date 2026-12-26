@@ -32,8 +32,11 @@ DEFAULT_EXCLUDED_NAMESPACES = ('tools.ozone',)
 
 SWIFT_BACKEND_RETIRED_MESSAGE = (
     "Swift lexicon generation has moved to petrel-gen-swift (SwiftGenerator/). "
-    "Run `swift run --package-path SwiftGenerator petrel-gen-swift --manifest <manifest>` "
-    "for Swift, and use `--language kotlin` or `--language rust` with the Python generator."
+    "For overlay packages, run `swift package --allow-writing-to-package-directory "
+    "--allow-network-connections all:443 petrel-lexgen --manifest <manifest>` "
+    "(or from a Petrel checkout, `swift run --package-path SwiftGenerator "
+    "petrel-gen-swift --manifest <manifest>`). "
+    "Use `--language kotlin` or `--language rust` with the Python generator."
 )
 
 BUNDLED_CORE_LEXICONS_TOKEN = '@petrel/core-lexicons'
@@ -869,7 +872,7 @@ async def run_manifest(
     if overlay and not reference_dirs:
         raise ValueError(f"overlay manifest {manifest_path} must declare lexicons.reference dirs")
 
-    if language in ('swift', 'both'):
+    if language in ('swift', 'both') or (language == 'all' and manifest.get('swift')):
         raise ValueError(SWIFT_BACKEND_RETIRED_MESSAGE)
 
     tasks = []

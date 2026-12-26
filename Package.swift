@@ -454,7 +454,7 @@ let package = Package(
                     ),
                     .allowNetworkConnections(
                         scope: .all(ports: [443]),
-                        reason: "Installs the generator's Python dependencies from PyPI on first use"
+                        reason: "Resolves SwiftGenerator package dependencies on first use"
                     ),
                 ]
             )

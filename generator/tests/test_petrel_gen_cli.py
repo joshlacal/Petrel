@@ -145,13 +145,22 @@ class PetrelGenCLITests(unittest.TestCase):
             encoding="utf-8",
         )
 
-        # Requesting Swift from the retired Python CLI fails cleanly with guidance.
-        swift_code, _, swift_err = self._run_cli(
-            ["generate", "--manifest", "petrel-manifest.json", "--language", "swift"],
-            cwd=project_dir,
-        )
-        self.assertEqual(swift_code, 1)
-        self.assertIn("petrel-gen-swift", swift_err)
+        # Verify scaffolded Makefile and manifest comment point Swift at petrel-lexgen
+        makefile_text = (project_dir / "Makefile").read_text(encoding="utf-8")
+        self.assertIn("petrel-lexgen --manifest $(MANIFEST)", makefile_text)
+        self.assertIn("--language kotlin", makefile_text)
+        self.assertIn("petrel-lexgen", manifest["$comment"])
+
+        # Requesting Swift (explicitly or via default --language all when the
+        # manifest declares a `swift` section) fails closed with guidance.
+        for extra_args in (["--language", "swift"], []):
+            swift_code, _, swift_err = self._run_cli(
+                ["generate", "--manifest", "petrel-manifest.json", *extra_args],
+                cwd=project_dir,
+            )
+            self.assertEqual(swift_code, 1)
+            self.assertIn("petrel-gen-swift", swift_err)
+            self.assertIn("petrel-lexgen", swift_err)
 
         # Generate Kotlin from inside the isolated external directory
         gen_code, _, gen_stderr = self._run_cli(
