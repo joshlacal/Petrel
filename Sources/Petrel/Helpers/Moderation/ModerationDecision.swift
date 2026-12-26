@@ -254,10 +254,7 @@ public struct ModerationDecision: Sendable, Hashable {
         options: ModerationOptions
     ) {
         // Inactive labels carry no moderation meaning.
-        if label.neg == true {
-            return
-        }
-        if let exp = label.exp, exp.date <= options.now {
+        if isInactiveLabel(label, now: options.now) {
             return
         }
 
@@ -285,13 +282,7 @@ public struct ModerationDecision: Sendable, Hashable {
         }
 
         // Skip exact duplicates (same issuer, subject URI, value, and target).
-        if causes.contains(where: { existing in
-            guard let existingLabel = existing.labelCause else { return false }
-            return existingLabel.target == target
-                && existingLabel.label.val == label.val
-                && existingLabel.label.src == label.src
-                && existingLabel.label.uri.uriString() == label.uri.uriString()
-        }) {
+        if hasDuplicateLabel(label, target: target) {
             return
         }
 
@@ -359,5 +350,27 @@ public struct ModerationDecision: Sendable, Hashable {
     /// Whether `value` is syntactically a custom label value: one or more of `a-z` and `-`.
     static func isCustomLabelValue(_ value: String) -> Bool {
         !value.isEmpty && value.utf8.allSatisfy { ($0 >= 0x61 && $0 <= 0x7A) || $0 == 0x2D }
+    }
+}
+
+private extension ModerationDecision {
+    func isInactiveLabel(_ label: ComAtprotoLabelDefs.Label, now: Date) -> Bool {
+        if label.neg == true {
+            return true
+        }
+        if let exp = label.exp, exp.date <= now {
+            return true
+        }
+        return false
+    }
+
+    func hasDuplicateLabel(_ label: ComAtprotoLabelDefs.Label, target: LabelTarget) -> Bool {
+        causes.contains { existing in
+            guard let existingLabel = existing.labelCause else { return false }
+            return existingLabel.target == target
+                && existingLabel.label.val == label.val
+                && existingLabel.label.src == label.src
+                && existingLabel.label.uri.uriString() == label.uri.uriString()
+        }
     }
 }
