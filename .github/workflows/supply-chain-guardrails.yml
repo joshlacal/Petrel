@@ -2,7 +2,8 @@ name: Supply-Chain Guardrails
 
 # Fast Linux validation for GitHub Actions workflows and Rust lockfiles:
 #   1. actionlint against .github/actionlint.yaml
-#   2. 40-character commit SHA pin verification on all workflow actions
+#   2. Scripts/check-workflow-guardrails.py (40-char SHA pins, concurrency,
+#      permissions, timeout-minutes, and persist-credentials: false)
 #   3. cargo-audit against Rust Cargo.lock files
 
 on:
@@ -45,19 +46,8 @@ jobs:
           tar -xzf "$dir/actionlint.tar.gz" -C "$dir" actionlint
           "$dir/actionlint" -config-file .github/actionlint.yaml
 
-      - name: Require SHA-pinned actions
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          files=(.github/workflows/*.yml .github/actions/*/action.yml)
-          unpinned="$(grep -nE '^[[:space:]]*(-[[:space:]]*)?uses:[[:space:]]*[^.[:space:]][^@[:space:]]*@' "${files[@]}" \
-            | grep -vE 'uses:[[:space:]]*[^@[:space:]]+@[0-9a-f]{40}([[:space:]]|$)' || true)"
-          if [[ -n "$unpinned" ]]; then
-            echo "Pin these actions to a full commit SHA (add the version as a comment):" >&2
-            echo "$unpinned" >&2
-            exit 1
-          fi
-          echo "Every action is pinned to a commit SHA"
+      - name: Enforce workflow security guardrails
+        run: python3 Scripts/check-workflow-guardrails.py
 
   cargo-audit:
     name: Rust cargo-audit

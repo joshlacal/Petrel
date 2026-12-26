@@ -125,12 +125,24 @@ java {
     withSourcesJar()
 }
 
-// The standalone SDK build owns publication, including the HTML API reference.
+// The standalone SDK build owns publication, including the HTML API reference,
+// and locks resolved dependency versions for reproducible CI and OSV scanning.
 if (project == rootProject) {
+    dependencyLocking {
+        lockAllConfigurations()
+    }
     apply(plugin = "org.jetbrains.dokka")
     java.withJavadocJar()
     tasks.named<Jar>("javadocJar") {
         from(tasks.named("dokkaGeneratePublicationHtml"))
+    }
+    tasks.register("resolveDependencyLocks") {
+        group = "verification"
+        description = "Resolves all lockable configurations to verify or update gradle.lockfile"
+        notCompatibleWithConfigurationCache("Filters configurations at execution time")
+        doLast {
+            configurations.filter { it.isCanBeResolved }.forEach { it.resolve() }
+        }
     }
 }
 

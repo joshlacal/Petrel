@@ -25,6 +25,21 @@ kotlin {
     }
 }
 
+// Standalone SDK builds place core at rootProject; Android embeds it as :petrel-kotlin.
+if (project == rootProject || findProject(":petrel-kotlin") == null) {
+    dependencyLocking {
+        lockAllConfigurations()
+    }
+    tasks.register("resolveDependencyLocks") {
+        group = "verification"
+        description = "Resolves all lockable configurations to verify or update gradle.lockfile"
+        notCompatibleWithConfigurationCache("Filters configurations at execution time")
+        doLast {
+            configurations.filter { it.isCanBeResolved }.forEach { it.resolve() }
+        }
+    }
+}
+
 tasks.test {
     useJUnitPlatform()
     filter {

@@ -33,6 +33,13 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Verify Gradle lockfiles are up to date
+        working-directory: kotlin
+        run: |
+          set -euo pipefail
+          test -s gradle.lockfile
+          test -s ozone/gradle.lockfile
+          ./gradlew resolveDependencyLocks :petrel-ozone-kotlin:resolveDependencyLocks --no-daemon
       - name: Test & package JAR
         working-directory: kotlin
         run: ./gradlew test jar
