@@ -13,6 +13,23 @@ Petrel provides Swift, Kotlin and Rust SDKs for the AT Protocol. This guide cove
   sources and fails the regenerate-and-format round-trip gate, which looks like
   a generator bug and is not one.
 
+## Local lint & hooks
+
+Install `lefthook` and `mint` once to run Petrel's CI SwiftLint (`Scripts/run-swiftlint.sh`), pinned SwiftFormat `0.61.1`, hygiene (`print()`/`fputs()` and `Scripts/tests/check-app-specific-names.sh`), and Rust (`cargo fmt --check` on `pre-commit`, `cargo clippy -D warnings` on `pre-push`) gates locally:
+
+```bash
+brew install lefthook mint
+mint bootstrap
+lefthook install
+```
+
+Jujutsu (`jj`) does not invoke native git hooks automatically. Run the hooks manually before pushing:
+
+```bash
+lefthook run pre-commit
+lefthook run pre-push
+```
+
 ## Building and testing
 
 To build the library and executables:
