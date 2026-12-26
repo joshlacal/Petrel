@@ -2434,26 +2434,8 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             throw GatewayError.missingSession
         }
         if enforceSettledRecovery {
-            do {
-                if let recovery = try await recoverablePendingCandidate(for: currentAccount.did, bypassCache: true) {
-                    try await attemptRecoveryFromServerFailuresLocked(for: currentAccount.did)
-                    guard let settledSession = try await sessionAfterCandidateRecovery(
-                        for: currentAccount.did,
-                        oldSession: recovery.0.oldSession,
-                        candidateSession: recovery.1
-                    ) else {
-                        logger.warning("prepareAuthenticatedRequestWithContext: candidate recovery did not settle the upgrade, marking session invalid")
-                        throw GatewayError.invalidSession
-                    }
-                    return (currentAccount.did, settledSession)
-                }
-            } catch {
-                if isRetryableCandidateRecoveryError(error) {
-                    logger.warning("prepareAuthenticatedRequestWithContext: candidate recovery encountered retryable error, preserving session continuity: \(error.localizedDescription)")
-                } else {
-                    logger.warning("prepareAuthenticatedRequestWithContext: candidate recovery encountered terminal error: \(error.localizedDescription)")
-                    throw error
-                }
+            if let settledSession = try await recoverSettledGatewaySessionLocked(for: currentAccount.did) {
+                return (currentAccount.did, settledSession)
             }
         } else if try (await recoverablePendingCandidate(for: currentAccount.did, bypassCache: true)) != nil {
             try await attemptRecoveryFromServerFailuresLocked(for: currentAccount.did)
@@ -2470,6 +2452,31 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             "ConfidentialGatewayStrategy - Found gateway session for \(currentAccount.did.prefix(20))..."
         )
         return (currentAccount.did, session)
+    }
+
+    private func recoverSettledGatewaySessionLocked(for did: String) async throws -> String? {
+        do {
+            guard let recovery = try await recoverablePendingCandidate(for: did, bypassCache: true) else {
+                return nil
+            }
+            try await attemptRecoveryFromServerFailuresLocked(for: did)
+            guard let settledSession = try await sessionAfterCandidateRecovery(
+                for: did,
+                oldSession: recovery.0.oldSession,
+                candidateSession: recovery.1
+            ) else {
+                logger.warning("prepareAuthenticatedRequestWithContext: candidate recovery did not settle the upgrade, marking session invalid")
+                throw GatewayError.invalidSession
+            }
+            return settledSession
+        } catch {
+            if isRetryableCandidateRecoveryError(error) {
+                logger.warning("prepareAuthenticatedRequestWithContext: candidate recovery encountered retryable error, preserving session continuity: \(error.localizedDescription)")
+                return nil
+            }
+            logger.warning("prepareAuthenticatedRequestWithContext: candidate recovery encountered terminal error: \(error.localizedDescription)")
+            throw error
+        }
     }
 
     private func saveGatewaySession(_ session: String, for did: String) async throws {

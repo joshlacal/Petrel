@@ -1234,19 +1234,10 @@ actor OAuthCore {
         }
 
         if !skipTokenRefresh {
-            let needsRefresh = activeRefreshTasks[account.did] != nil
-                || (session.refreshToken != nil && session.isExpiringSoon)
-                || session.isExpired
-            if needsRefresh {
-                _ = try await refreshTokenIfNeeded(forceRefresh: false)
-                guard let refreshedAccount = await accountManager.getCurrentAccount(),
-                      let refreshedSession = await loadCachedOrUnpersistedSession(for: refreshedAccount.did)
-                else {
-                    throw AuthError.noActiveAccount
-                }
-                account = refreshedAccount
-                session = refreshedSession
-            }
+            (account, session) = try await refreshSessionIfNeededForRequest(
+                account: account,
+                session: session
+            )
         }
 
         guard let requestURL = request.url,
@@ -1257,14 +1248,12 @@ actor OAuthCore {
 
         var req = request
         let isTokenEndpoint = account.authorizationServerMetadata?.tokenEndpoint == requestURL.absoluteString
-        if !isTokenEndpoint {
-            guard requestOrigin == OAuthOrigin.canonical(of: account.pdsURL) else {
-                LogManager.logError(
-                    "OAuthCore - Refused to attach access token: request origin does not match account PDS",
-                    category: .authentication
-                )
-                throw NetworkError.securityViolation
-            }
+        if !isTokenEndpoint, requestOrigin != OAuthOrigin.canonical(of: account.pdsURL) {
+            LogManager.logError(
+                "OAuthCore - Refused to attach access token: request origin does not match account PDS",
+                category: .authentication
+            )
+            throw NetworkError.securityViolation
         }
         let type: DPoPProofType = isTokenEndpoint ? .tokenRequest : .resourceAccess
 
@@ -1283,6 +1272,25 @@ actor OAuthCore {
         }
 
         return (req, AuthContext(did: account.did, jkt: thumbprint))
+    }
+
+    private func refreshSessionIfNeededForRequest(
+        account: Account,
+        session: Session
+    ) async throws -> (Account, Session) {
+        let needsRefresh = activeRefreshTasks[account.did] != nil
+            || (session.refreshToken != nil && session.isExpiringSoon)
+            || session.isExpired
+        guard needsRefresh else {
+            return (account, session)
+        }
+        _ = try await refreshTokenIfNeeded(forceRefresh: false)
+        guard let refreshedAccount = await accountManager.getCurrentAccount(),
+              let refreshedSession = await loadCachedOrUnpersistedSession(for: refreshedAccount.did)
+        else {
+            throw AuthError.noActiveAccount
+        }
+        return (refreshedAccount, refreshedSession)
     }
 
     private func loadCachedOrUnpersistedSession(for did: String) async -> Session? {

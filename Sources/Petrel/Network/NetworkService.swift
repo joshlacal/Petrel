@@ -1686,25 +1686,18 @@ public actor NetworkService: NetworkServiceProtocol {
         let scopedLimits = Self.scopedResponseLimits
         let initialDestinationGeneration = exactAuthDestinationGeneration
         let initialBaseURL = baseURL
-        var boundAuthDID: String?
+        let initialActiveDID = await authProvider?.currentAuthenticatedAccountDID()
+        var boundAuthDID = initialActiveDID
 
         var retryCount = 0
 
         while retryCount < maxRetries {
             if retryCount > 0 {
                 let currentActiveDID = await authProvider?.currentAuthenticatedAccountDID()
-                let didDrifted: Bool
-                if let currentActiveDID {
-                    didDrifted = currentActiveDID != boundAuthDID
-                } else if boundAuthDID != nil, authProvider is any AuthStrategy {
-                    didDrifted = true
-                } else {
-                    didDrifted = false
-                }
                 guard exactAuthDestinationGeneration == initialDestinationGeneration,
                       baseURL == initialBaseURL,
                       determineSecurityPolicy(for: requestURL) == policy,
-                      !didDrifted
+                      currentActiveDID == initialActiveDID
                 else {
                     LogManager.logError(
                         "Network Service - Aborting retry \(retryCount)/\(maxRetries) due to destination or account drift for \(LogManager.sanitizeURLForLogging(requestURL))"
@@ -1736,7 +1729,26 @@ public actor NetworkService: NetworkServiceProtocol {
                 throw NetworkError.authenticationRequired
             }
             if retryCount == 0 {
-                boundAuthDID = authedCtx?.did
+                if let attachedDID = authedCtx?.did {
+                    if let expectedDID = boundAuthDID, attachedDID != expectedDID {
+                        LogManager.logError(
+                            "Network Service - Aborting request after credential preparation due to account drift for \(LogManager.sanitizeURLForLogging(requestURL))"
+                        )
+                        throw NetworkError.authenticationRequired
+                    }
+                    boundAuthDID = attachedDID
+                } else {
+                    if case .authenticated = policy, boundAuthDID != nil {
+                        let postAttachActiveDID = await authProvider?.currentAuthenticatedAccountDID()
+                        guard postAttachActiveDID == initialActiveDID else {
+                            LogManager.logError(
+                                "Network Service - Aborting request after credential preparation due to account drift for \(LogManager.sanitizeURLForLogging(requestURL))"
+                            )
+                            throw NetworkError.authenticationRequired
+                        }
+                    }
+                    boundAuthDID = nil
+                }
             } else if authedCtx?.did != boundAuthDID {
                 LogManager.logError(
                     "Network Service - Aborting retry \(retryCount)/\(maxRetries): credential DID changed mid-flight for \(LogManager.sanitizeURLForLogging(requestURL))"
@@ -2092,18 +2104,9 @@ public actor NetworkService: NetworkServiceProtocol {
                         LogManager.logInfo(
                             "Network Service - Attempting standard token refresh/handling for 401 on \(LogManager.sanitizeURLForLogging(url))."
                         )
-                        let currentActiveDID = await authProvider.currentAuthenticatedAccountDID()
-                        let didDrifted: Bool
-                        if let currentActiveDID {
-                            didDrifted = currentActiveDID != boundAuthDID
-                        } else if boundAuthDID != nil, authProvider is any AuthStrategy {
-                            didDrifted = true
-                        } else {
-                            didDrifted = false
-                        }
                         guard exactAuthDestinationGeneration == initialDestinationGeneration,
                               baseURL == initialBaseURL,
-                              !didDrifted
+                              await authProvider.currentAuthenticatedAccountDID() == initialActiveDID
                         else {
                             throw NetworkError.authenticationRequired
                         }

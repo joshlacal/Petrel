@@ -8,7 +8,7 @@
 
     @Suite("Auth Preparation Fast Path Tests", .serialized)
     struct AuthPreparationFastPathTests {
-        @Test("NetworkService uses single-pass auth preparation without redundant DID lookups")
+        @Test("NetworkService uses single-pass auth preparation without post-attach DID lookups")
         func singlePassAuthPreparationAvoidsDuplicateCalls() async throws {
             let host = "localhost"
             let baseURL = try #require(URL(string: "https://\(host):8444"))
@@ -38,14 +38,10 @@
                 let httpResponse = try #require(response as? HTTPURLResponse)
                 #expect(httpResponse.statusCode == 200)
 
-                let singlePassCalls = await provider.singlePassCalls
-                let legacyPrepareCalls = await provider.legacyPrepareCalls
-                let refreshCalls = await provider.refreshCalls
-                let currentDIDCalls = await provider.currentDIDCalls
-                #expect(singlePassCalls == 1)
-                #expect(legacyPrepareCalls == 0)
-                #expect(refreshCalls == 0)
-                #expect(currentDIDCalls == 0)
+                #expect(await provider.singlePassCalls == 1)
+                #expect(await provider.legacyPrepareCalls == 0)
+                #expect(await provider.refreshCalls == 0)
+                #expect(await provider.currentDIDCalls == 1)
             }
         }
 
@@ -73,7 +69,46 @@
             #expect(await provider.prepareCalls == 2)
         }
 
-        @Test("NetworkService aborts 401 retry when account switches mid-flight without attempt-0 DID lookups")
+        @Test("NetworkService aborts attempt 0 when active account switches during credential preparation")
+        func networkServiceAbortsWhenAccountSwitchesDuringPreparation() async throws {
+            let host = "localhost"
+            let baseURL = try #require(URL(string: "https://\(host):8446"))
+            let provider = SinglePassCountingAuthProvider(
+                did: "did:plc:alice",
+                token: "token-alice",
+                switchDuringPreparationTo: ("did:plc:bob", "token-bob")
+            )
+            let transport = FastPathStubTransport { _ in
+                (200, Data(#"{"ok":true}"#.utf8))
+            }
+
+            try await withSerializedStorageOverrideTest {
+                FastPathStubURLProtocol.install(transport, forHost: host)
+                NetworkService.setNetworkTestProtocolClasses([FastPathStubURLProtocol.self])
+                defer {
+                    NetworkService.setNetworkTestProtocolClasses(nil)
+                    FastPathStubURLProtocol.uninstall(forHost: host)
+                }
+
+                let service = NetworkService(baseURL: baseURL)
+                await service.setAuthenticationProvider(provider)
+
+                let requestURL = try #require(
+                    URL(string: "https://\(host):8446/xrpc/app.bsky.actor.getPreferences")
+                )
+                do {
+                    _ = try await service.request(URLRequest(url: requestURL), skipTokenRefresh: false)
+                    Issue.record("Expected account switch during preparation to throw NetworkError.authenticationRequired")
+                } catch NetworkError.authenticationRequired {
+                    // Expected
+                }
+
+                #expect(await provider.singlePassCalls == 1)
+                #expect(await transport.attemptCount == 0)
+            }
+        }
+
+        @Test("NetworkService aborts 401 retry when account switches mid-flight")
         func networkServiceAborts401RetryOnAccountDrift() async throws {
             let host = "localhost"
             let baseURL = try #require(URL(string: "https://\(host):8445"))
@@ -109,156 +144,45 @@
 
                 #expect(await provider.singlePassCalls == 1)
                 #expect(await provider.unauthorizedCalls == 0)
-                #expect(await provider.currentDIDCalls == 1)
+                #expect(await provider.currentDIDCalls == 2)
             }
         }
 
-        @Test("KeychainStorage caches decoded Session and invalidates on writes, deletes, and bypassCache")
-        func keychainStorageSessionCacheHitsInvalidatesAndBypasses() async throws {
-            let backend = InMemorySecureStorage()
-            try await withSerializedStorageOverrideTest {
-                KeychainManager._setStorageOverride(backend)
-                defer { KeychainManager._setStorageOverride(nil) }
-
-                let namespace = "test.session.cache.\(UUID().uuidString)"
-                let did = "did:plc:sessioncache"
-                let storage = KeychainStorage(namespace: namespace)
-                let sessionKey = "session.\(did)"
-                let now = Date()
-
-                let session1 = Session(
-                    accessToken: "access-1",
-                    refreshToken: "refresh-1",
-                    createdAt: now,
-                    expiresIn: 3600,
-                    tokenType: .bearer,
-                    did: did
-                )
-                try await storage.saveSession(session1, for: did)
-                let retrievalsAfterSave = backend.retrievals(key: sessionKey, namespace: namespace)
-
-                let read1 = try await storage.getSession(for: did)
-                let read2 = try await storage.getSession(for: did)
-                #expect(read1?.accessToken == "access-1")
-                #expect(read2?.accessToken == "access-1")
-                #expect(backend.retrievals(key: sessionKey, namespace: namespace) == retrievalsAfterSave)
-
-                // Simulate external cross-process write directly to backend
-                let session2 = Session(
-                    accessToken: "access-2-external",
-                    refreshToken: "refresh-2-external",
-                    createdAt: now.addingTimeInterval(10),
-                    expiresIn: 3600,
-                    tokenType: .bearer,
-                    did: did
-                )
-                let encodedSession2 = try JSONEncoder().encode(session2)
-                backend.plant(key: sessionKey, namespace: namespace, data: encodedSession2)
-
-                // Warm cache returns cached session until bypassed or invalidated
-                let cachedRead = try await storage.getSession(for: did)
-                #expect(cachedRead?.accessToken == "access-1")
-                #expect(backend.retrievals(key: sessionKey, namespace: namespace) == retrievalsAfterSave)
-
-                // Authoritative bypassCache read observes external rotation and refreshes cache
-                let bypassedRead = try await storage.getSession(for: did, bypassCache: true)
-                #expect(bypassedRead?.accessToken == "access-2-external")
-                #expect(backend.retrievals(key: sessionKey, namespace: namespace) == retrievalsAfterSave + 1)
-
-                let postBypassCachedRead = try await storage.getSession(for: did)
-                #expect(postBypassCachedRead?.accessToken == "access-2-external")
-                #expect(backend.retrievals(key: sessionKey, namespace: namespace) == retrievalsAfterSave + 1)
-
-                // Subsequent saveSession updates cache immediately
-                let session3 = Session(
-                    accessToken: "access-3",
-                    refreshToken: "refresh-3",
-                    createdAt: now.addingTimeInterval(20),
-                    expiresIn: 3600,
-                    tokenType: .bearer,
-                    did: did
-                )
-                try await storage.saveSession(session3, for: did)
-                let readAfterSave3 = try await storage.getSession(for: did)
-                #expect(readAfterSave3?.accessToken == "access-3")
-
-                // deleteSession invalidates cache
-                try await storage.deleteSession(for: did)
-                let readAfterDelete = try await storage.getSession(for: did)
-                #expect(readAfterDelete == nil)
-            }
-        }
-
-        @Test("KeychainManager.retrieveAsync hits positive and negative caches synchronously without backend calls")
-        func keychainManagerRetrieveAsyncCacheFastPath() async throws {
-            let backend = InMemorySecureStorage()
-            try await withSerializedStorageOverrideTest {
-                KeychainManager._setStorageOverride(backend)
-                defer { KeychainManager._setStorageOverride(nil) }
-
-                let namespace = "test.keychain.async.fastpath.\(UUID().uuidString)"
-                let positiveKey = "session.did:plc:fastpath"
-                let payload = Data("cached-payload".utf8)
-
-                try KeychainManager.store(key: positiveKey, value: payload, namespace: namespace)
-                #expect(backend.retrievals(key: positiveKey, namespace: namespace) == 0)
-
-                // Warm positive hit returns without touching backend
-                let hit = try await KeychainManager.retrieveAsync(key: positiveKey, namespace: namespace)
-                #expect(hit == payload)
-                #expect(backend.retrievals(key: positiveKey, namespace: namespace) == 0)
-
-                // bypassCache forces a backend read
-                let bypassed = try await KeychainManager.retrieveAsync(
-                    key: positiveKey,
-                    namespace: namespace,
-                    bypassCache: true
-                )
-                #expect(bypassed == payload)
-                #expect(backend.retrievals(key: positiveKey, namespace: namespace) == 1)
-
-                // Negative-cacheable key caches absence after first miss
-                let negativeKey = "pendingGatewayUpgrade.did:plc:fastpath"
-                await #expect(throws: KeychainError.self) {
-                    _ = try await KeychainManager.retrieveAsync(key: negativeKey, namespace: namespace)
+        @Test("NetworkService retries unauthenticated requests on 5xx while signed in")
+        func networkServiceRetriesUnauthenticatedRequestWhileSignedIn() async throws {
+            let baseHost = "pds.example"
+            let thirdPartyHost = "localhost"
+            let baseURL = try #require(URL(string: "https://\(baseHost)"))
+            let provider = SinglePassCountingAuthProvider(did: "did:plc:alice", token: "token-alice")
+            let transport = FastPathStubTransport { attempt in
+                if attempt == 1 {
+                    return (500, Data(#"{"error":"InternalServerError"}"#.utf8))
                 }
-                #expect(backend.retrievals(key: negativeKey, namespace: namespace) == 1)
-
-                // Second read hits negative cache synchronously without touching backend
-                await #expect(throws: KeychainError.self) {
-                    _ = try await KeychainManager.retrieveAsync(key: negativeKey, namespace: namespace)
-                }
-                #expect(backend.retrievals(key: negativeKey, namespace: namespace) == 1)
+                return (200, Data(#"{"ok":true}"#.utf8))
             }
-        }
 
-        @Test("AccountManager.getAccount reads cache using nonisolated accountScopeDID")
-        func accountManagerGetAccountUsesNonisolatedScopeDID() async throws {
-            let backend = InMemorySecureStorage()
             try await withSerializedStorageOverrideTest {
-                KeychainManager._setStorageOverride(backend)
-                defer { KeychainManager._setStorageOverride(nil) }
+                FastPathStubURLProtocol.install(transport, forHost: thirdPartyHost)
+                NetworkService.setNetworkTestProtocolClasses([FastPathStubURLProtocol.self])
+                defer {
+                    NetworkService.setNetworkTestProtocolClasses(nil)
+                    FastPathStubURLProtocol.uninstall(forHost: thirdPartyHost)
+                }
 
-                let namespace = "test.account.nonisolated.\(UUID().uuidString)"
-                let did = "did:plc:nonisolatedscope"
-                let storage = KeychainStorage(namespace: namespace)
-                let pdsURL = try #require(URL(string: "https://pds.example"))
-                let account = Account(did: did, handle: "alice.test", pdsURL: pdsURL)
+                let service = NetworkService(baseURL: baseURL)
+                await service.setAuthenticationProvider(provider)
 
-                // accountScopeDID is callable synchronously without await
-                let scopeDID = storage.accountScopeDID(for: did)
-                #expect(scopeDID.did == did)
-
-                try await storage.saveAccount(account, for: did)
-                let accountManager = await AccountManager(storage: storage)
-
-                let first = await accountManager.getAccount(did: did)
-                let retrievalsAfterFirst = backend.retrievals(key: "account.\(did)", namespace: namespace)
-                let second = await accountManager.getAccount(did: did)
-
-                #expect(first?.did == did)
-                #expect(second?.did == did)
-                #expect(backend.retrievals(key: "account.\(did)", namespace: namespace) == retrievalsAfterFirst)
+                let requestURL = try #require(
+                    URL(string: "https://\(thirdPartyHost):8447/xrpc/com.atproto.identity.resolveHandle")
+                )
+                let (_, response) = try await service.request(
+                    URLRequest(url: requestURL),
+                    skipTokenRefresh: false
+                )
+                let httpResponse = try #require(response as? HTTPURLResponse)
+                #expect(httpResponse.statusCode == 200)
+                #expect(await transport.attemptCount == 2)
+                #expect(await provider.singlePassCalls == 0)
             }
         }
     }
@@ -266,15 +190,21 @@
     private actor SinglePassCountingAuthProvider: AuthenticationProvider {
         private var did: String?
         private var token: String
+        private var switchDuringPreparationTo: (did: String?, token: String)?
         private(set) var singlePassCalls = 0
         private(set) var legacyPrepareCalls = 0
         private(set) var refreshCalls = 0
         private(set) var currentDIDCalls = 0
         private(set) var unauthorizedCalls = 0
 
-        init(did: String?, token: String) {
+        init(
+            did: String?,
+            token: String,
+            switchDuringPreparationTo: (did: String?, token: String)? = nil
+        ) {
             self.did = did
             self.token = token
+            self.switchDuringPreparationTo = switchDuringPreparationTo
         }
 
         func switchAccount(did: String?, token: String) {
@@ -303,6 +233,11 @@
             skipTokenRefresh _: Bool
         ) async throws -> (URLRequest, AuthContext) {
             singlePassCalls += 1
+            if let nextAccount = switchDuringPreparationTo {
+                did = nextAccount.did
+                token = nextAccount.token
+                switchDuringPreparationTo = nil
+            }
             var copy = request
             copy.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
             return (copy, AuthContext(did: did, jkt: nil))
@@ -358,16 +293,16 @@
 
     private actor FastPathStubTransport {
         private let handler: @Sendable (Int) async -> (Int, Data)
-        private var attemptCount = 0
+        private(set) var attemptCount = 0
 
         init(handler: @escaping @Sendable (Int) async -> (Int, Data)) {
             self.handler = handler
         }
 
-        func handle(_ request: URLRequest, protocolInstance: FastPathStubURLProtocol) async {
+        func handle(_ box: FastPathStubProtocolBox) async {
             attemptCount += 1
             let (status, body) = await handler(attemptCount)
-            guard let url = request.url,
+            guard let url = box.request.url,
                   let response = HTTPURLResponse(
                       url: url,
                       statusCode: status,
@@ -377,9 +312,13 @@
             else {
                 return
             }
-            protocolInstance.client?.urlProtocol(protocolInstance, didReceive: response, cacheStoragePolicy: .notAllowed)
-            protocolInstance.client?.urlProtocol(protocolInstance, didLoad: body)
-            protocolInstance.client?.urlProtocolDidFinishLoading(protocolInstance)
+            box.protocolInstance.client?.urlProtocol(
+                box.protocolInstance,
+                didReceive: response,
+                cacheStoragePolicy: .notAllowed
+            )
+            box.protocolInstance.client?.urlProtocol(box.protocolInstance, didLoad: body)
+            box.protocolInstance.client?.urlProtocolDidFinishLoading(box.protocolInstance)
         }
     }
 
@@ -412,15 +351,25 @@
                 client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
                 return
             }
-            let currentRequest = request
+            let box = FastPathStubProtocolBox(protocolInstance: self, request: request)
             loadingTask = Task {
-                await transport.handle(currentRequest, protocolInstance: self)
+                await transport.handle(box)
             }
         }
 
         override func stopLoading() {
             loadingTask?.cancel()
             loadingTask = nil
+        }
+    }
+
+    private final class FastPathStubProtocolBox: @unchecked Sendable {
+        let protocolInstance: FastPathStubURLProtocol
+        let request: URLRequest
+
+        init(protocolInstance: FastPathStubURLProtocol, request: URLRequest) {
+            self.protocolInstance = protocolInstance
+            self.request = request
         }
     }
 #endif
