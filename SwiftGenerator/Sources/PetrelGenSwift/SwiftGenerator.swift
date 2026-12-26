@@ -12,7 +12,10 @@ public struct SwiftGenerator {
 
     var swiftOptions: JSONObject { lexicons.manifest.swift ?? JSONObject() }
 
-    /// `concrete_new_codable_decode` (default true), as `normalize_concrete_new_codable_decode`.
+    /// Default `swift.output` path declared in the manifest, if present.
+    public var swiftOutputDirectory: String? { swiftOptions["output"]?.stringValue }
+
+    /// `concrete_new_codable_decode` (default true).
     var concreteDecode: Bool { swiftOptions["concrete_new_codable_decode"]?.boolValue ?? true }
 
     private func computeCborReachable() -> Set<String> {
@@ -91,15 +94,10 @@ public struct SwiftGenerator {
         return (output, "\(typeName).swift", content)
     }
 
-    /// One template call made while generating a lexicon file, for comparing against renders
-    /// recorded from the Python generator.
-    public typealias RenderObserver = (_ lexiconID: String, _ template: String, _ context: TemplateDict, _ output: String) -> Void
-
-    /// The per-lexicon files (`Lexicons/<Namespace>/<Type>.swift`), as `SwiftCodeGenerator.convert()`
-    /// returns them: no header yet and not yet formatted. Mirrors
-    /// `generate_swift_from_lexicons_recursive`: every emitted and referenced definition is
-    /// registered with the cycle detector first, then each emitted lexicon is converted in order.
-    public func lexiconBodies(templatesDirectory: String, observe: RenderObserver? = nil) throws -> [(id: String, path: String, body: String)] {
+    /// The per-lexicon files (`Lexicons/<Namespace>/<Type>.swift`), without the generated header
+    /// and not yet formatted. Every emitted and referenced definition is registered with the
+    /// cycle detector first, then each emitted lexicon is converted in order.
+    public func lexiconBodies(templatesDirectory: String? = nil) throws -> [(id: String, path: String, body: String)] {
         let cycles = CycleDetector()
         for document in lexicons.emit + lexicons.reference {
             for (name, schema) in document.definitions.entries {
@@ -137,7 +135,7 @@ public struct SwiftGenerator {
             throw LexiconModelError.invalidManifest("swift.inlinable_new_codable: only \"none\" and \"all\" are supported by the Swift generator so far")
         }
 
-        let templates = SwiftTemplates(templatesDirectory: templatesDirectory)
+        let templates = templatesDirectory.map(SwiftTemplates.init(templatesDirectory:)) ?? SwiftTemplates()
         var bodies: [(id: String, path: String, body: String)] = []
         var paths: Set<String> = []
         for document in lexicons.emit {
@@ -157,9 +155,6 @@ public struct SwiftGenerator {
                 hotJsonSpecDefs: hotJsonSpec,
                 options: options
             )
-            if let observe {
-                generator.recorder = { template, context, output in observe(id, template, context, output) }
-            }
             var body = try generator.convert()
             if lexicons.manifest.kind == .overlay, let range = body.range(of: "import Foundation") {
                 // Overlay files compile in a separate module and need the core import.
@@ -172,13 +167,13 @@ public struct SwiftGenerator {
             bodies.append((id, path, body))
         }
         if !overrides.isEmpty {
-            throw LexiconModelError.invalidManifest("swift.property_type_overrides names lexicons this manifest does not emit: \(Python.sorted(overrides.keys))")
+            throw LexiconModelError.invalidManifest("swift.property_type_overrides names lexicons this manifest does not emit: \(overrides.keys.sortedUTF8())")
         }
         return bodies
     }
 
     /// The per-lexicon files with the generated header, each accepted by swift-syntax.
-    public func lexiconFiles(templatesDirectory: String) throws -> [(path: String, content: String)] {
+    public func lexiconFiles(templatesDirectory: String? = nil) throws -> [(path: String, content: String)] {
         try lexiconBodies(templatesDirectory: templatesDirectory).map { _, path, body in
             let content = SwiftSource.withHeader(body)
             try SwiftSource.parse(content, path: path)

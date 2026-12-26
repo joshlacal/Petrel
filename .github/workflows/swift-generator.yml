@@ -1,22 +1,18 @@
-name: Swift generator parity
+name: Swift generator
 
 'on':
   push:
     branches: [main]
     paths:
-      - 'generator/**'
-      - 'Sources/PetrelLexgen/**'
       - 'SwiftGenerator/**'
-      - 'lexicons/**'
-      - 'run.py'
+      - 'generator/manifests/**'
+      - 'generator/lexicons/**'
       - '.github/workflows/swift-generator.yml'
   pull_request:
     paths:
-      - 'generator/**'
-      - 'Sources/PetrelLexgen/**'
       - 'SwiftGenerator/**'
-      - 'lexicons/**'
-      - 'run.py'
+      - 'generator/manifests/**'
+      - 'generator/lexicons/**'
       - '.github/workflows/swift-generator.yml'
 
 permissions:
@@ -27,9 +23,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  compare:
-    name: Swift generator matches Python (Linux)
-    timeout-minutes: 45
+  test:
+    name: Swift generator tests (Linux)
+    timeout-minutes: 30
     runs-on: ubuntu-24.04
     container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4
     steps:
@@ -45,32 +41,6 @@ jobs:
           key: linux-swift-generator-6.4.2-${{ hashFiles('SwiftGenerator/Package.resolved', 'SwiftGenerator/Package.swift') }}
           restore-keys: |
             linux-swift-generator-6.4.2-
-      - name: Install Python
-        # Same retry as the Linux job in swift.yml: the container resolver is sometimes
-        # not ready when the job starts, and `apt-get update` exits 0 even when every
-        # index fetch failed.
-        run: |
-          for attempt in 1 2 3 4 5 6; do
-            if apt-get update && apt-get install -y python3 python3-venv; then
-              exit 0
-            fi
-            echo "apt attempt ${attempt} failed; retrying in $((attempt * 15))s"
-            if [ "${attempt}" -eq 2 ]; then
-              echo "switching the container resolver to public DNS"
-              printf "nameserver 1.1.1.1\nnameserver 8.8.8.8\n" > /etc/resolv.conf
-            fi
-            sleep $((attempt * 15))
-          done
-          echo "apt-get could not install Python after 6 attempts" >&2
-          exit 1
-      - name: Install the locked generator requirements
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 -m venv "$RUNNER_TEMP/generator-venv"
-          "$RUNNER_TEMP/generator-venv/bin/pip" install --require-hashes --only-binary :all: \
-            -r generator/requirements-release.lock
-          printf '%s\n' "$RUNNER_TEMP/generator-venv/bin" >> "$GITHUB_PATH"
       - name: Verify pinned Swift
         shell: bash
         run: |
@@ -79,11 +49,3 @@ jobs:
       - name: Test the Swift generator
         shell: bash
         run: swift test --package-path SwiftGenerator
-      # Raw output, before SwiftFormat, for every language each manifest declares.
-      # Neither run writes to the committed generated trees.
-      - name: Compare with the Python generator (core)
-        shell: bash
-        run: SwiftGenerator/Scripts/compare-with-python.sh generator/manifests/petrel-core.json
-      - name: Compare with the Python generator (Ozone overlay)
-        shell: bash
-        run: SwiftGenerator/Scripts/compare-with-python.sh generator/manifests/petrel-ozone.json

@@ -175,7 +175,7 @@ final class LexiconFileGenerator {
             if ref.hasPrefix("#") {
                 name = String(ref.dropFirst())
             } else {
-                let (nsid, separator, fragment) = partition(ref, "#")
+                let (nsid, separator, fragment) = ref.splitFirst(on: "#")
                 if nsid != lexiconID { return nil }
                 name = separator ? fragment : "main"
             }
@@ -212,7 +212,7 @@ final class LexiconFileGenerator {
     // MARK: - Types (TypeConverter)
 
     func convertRef(_ ref: String) -> String {
-        let (nsid, _, rawFragment) = partition(ref, "#")
+        let (nsid, _, rawFragment) = ref.splitFirst(on: "#")
         let fragment = rawFragment.isEmpty ? "main" : rawFragment
         let isLocal = nsid.isEmpty || nsid == lexiconID
         let target: JSONObject?
@@ -542,8 +542,8 @@ final class LexiconFileGenerator {
             var typeIdentifierLiteral = TemplateValue.none
             if strictDecode.truthy {
                 let (keys, qualified) = try resolveStrictRefContract(prop.string("ref") ?? "")
-                allowedKeysLiteral = .string(keys.map { Python.jsonDumps($0) }.joined(separator: ", "))
-                typeIdentifierLiteral = .string(Python.jsonDumps(qualified))
+                allowedKeysLiteral = .string(keys.map { $0.jsonEscaped() }.joined(separator: ", "))
+                typeIdentifierLiteral = .string(qualified.jsonEscaped())
             }
 
             let base = Naming.camelCase(lexiconID)
@@ -697,7 +697,7 @@ final class LexiconFileGenerator {
     }
 
     private func resolveStrictRefContract(_ ref: String) throws -> ([String], String) {
-        let (nsid, separator, fragment) = partition(ref, "#")
+        let (nsid, separator, fragment) = ref.splitFirst(on: "#")
         let schema: JSONObject?
         let qualified: String
         if nsid.isEmpty || nsid == lexiconID {
@@ -718,7 +718,7 @@ final class LexiconFileGenerator {
         guard let properties = objectSchema?.object("properties") else {
             throw failure("strict reference '\(qualified)' has no canonical object properties")
         }
-        return (Python.sorted(properties.entries.map(\.key)), qualified)
+        return (properties.entries.map(\.key).sortedUTF8(), qualified)
     }
 
     // MARK: - XRPC structs
@@ -778,7 +778,7 @@ final class LexiconFileGenerator {
     private func checkQueryParameterEncodable(_ prop: TemplateDict, _ schema: JSONObject) throws {
         let leaf = schema.type == "array" ? (schema.object("items") ?? JSONObject()) : schema
         if leaf.type == "string", leaf.has("enum") { return }
-        let leafType = Python.strip(prop.text("type"), characters: ["[", "]", "?"])
+        let leafType = prop.text("type").trimming(scalars: ["[", "]", "?"])
         guard Self.queryEncodableSwiftTypes.contains(leafType) else {
             throw failure("query parameter '\(prop.text("name"))' is a \(prop.text("type")), which Parametrizable.asQueryItems() cannot encode")
         }
@@ -1055,7 +1055,7 @@ final class LexiconFileGenerator {
         return try render("record.jinja", [
             "struct_name": .string(structName),
             "properties": Self.list(properties),
-            "record_key_literal": .string(Python.jsonDumpsValue(mainDef["key"] ?? .string("any"))),
+            "record_key_literal": .string((mainDef["key"] ?? .string("any")).jsonEncoded()),
             "ctx": objectContext(properties, encodesType: true, valueSemantics: true, lenient: true, extraFields: true,
                                  hotSpecDecode: hotJson, hot: hot, cborEnabled: cbor, typeIdentifier: lexiconID),
         ])
@@ -1064,7 +1064,7 @@ final class LexiconFileGenerator {
     private func generatePermissionSet() -> String {
         func literal(_ value: JSONValue?) -> String {
             guard let value, value != .null else { return "nil" }
-            return Python.jsonDumpsValue(value, ensureASCII: false)
+            return value.jsonEncoded(asciiOnly: false)
         }
         func localized(_ prefix: String) -> String {
             let entries = mainDef.entries
@@ -1081,10 +1081,10 @@ final class LexiconFileGenerator {
             var parameters: [(String, [String])] = []
             for (key, value) in object.entries where !["type", "resource", "inheritAud"].contains(key) {
                 switch value {
-                case let .array(items): parameters.append((key, items.map(Python.str)))
+                case let .array(items): parameters.append((key, items.map(\.scalarDescription)))
                 case let .bool(flag): parameters.append((key, [flag ? "true" : "false"]))
-                case .string: parameters.append((key, [Python.str(value)]))
-                case let .number(text) where Python.isIntegerLiteral(text): parameters.append((key, [Python.str(value)]))
+                case .string: parameters.append((key, [value.scalarDescription]))
+                case let .number(text) where text.isIntegerLiteral: parameters.append((key, [value.scalarDescription]))
                 default: break
                 }
             }
@@ -1112,15 +1112,15 @@ final class LexiconFileGenerator {
     }
 
     private func generateSpaceDeclaration() -> String {
-        let keyType = Python.jsonDumpsValue(mainDef["key"] ?? .string("tid"))
-        let title = mainDef.string("title").map { Python.jsonDumps($0, ensureASCII: false) } ?? "nil"
+        let keyType = (mainDef["key"] ?? .string("tid")).jsonEncoded()
+        let title = mainDef.string("title").map { $0.jsonEscaped(asciiOnly: false) } ?? "nil"
         let titleLang = (mainDef.object("title:lang")?.entries ?? [])
             .sorted { $0.key.utf8.lexicographicallyPrecedes($1.key.utf8) }
             .compactMap { entry in
-                entry.value.stringValue.map { "\(Python.jsonDumps(entry.key, ensureASCII: false)): \(Python.jsonDumps($0, ensureASCII: false))" }
+                entry.value.stringValue.map { "\(entry.key.jsonEscaped(asciiOnly: false)): \($0.jsonEscaped(asciiOnly: false))" }
             }
             .joined(separator: ", ")
-        let collections = (mainDef["collections"]?.arrayValue ?? []).map { Python.jsonDumpsValue($0) }.joined(separator: ", ")
+        let collections = (mainDef["collections"]?.arrayValue ?? []).map { $0.jsonEncoded() }.joined(separator: ", ")
         return [
             "",
             "    public struct SpaceDeclarationDescriptor: Sendable, Equatable {",
@@ -1144,9 +1144,9 @@ final class LexiconFileGenerator {
         let parametersType = mainDef.has("parameters") ? "Parameters" : "Void"
         let inputType = kind == "procedure" && mainDef.has("input") ? "Input" : "Void"
         let outputType = kind == "subscription" ? "Message" : (mainDef.has("output") ? "Output" : "Void")
-        let inputEncoding = mainDef.object("input")?["encoding"].map { Python.jsonDumpsValue($0) } ?? "nil"
-        let outputEncoding = mainDef.object("output")?["encoding"].map { Python.jsonDumpsValue($0) } ?? "nil"
-        let errors = (mainDef["errors"]?.arrayValue ?? []).map { Python.jsonDumpsValue($0.objectValue?["name"] ?? .string("")) }
+        let inputEncoding = mainDef.object("input")?["encoding"].map { $0.jsonEncoded() } ?? "nil"
+        let outputEncoding = mainDef.object("output")?["encoding"].map { $0.jsonEncoded() } ?? "nil"
+        let errors = (mainDef["errors"]?.arrayValue ?? []).map { ($0.objectValue?["name"] ?? .string("")).jsonEncoded() }
         return [
             "",
             "    public struct XRPCMethodDescriptor: Sendable, Equatable {",
@@ -1282,7 +1282,7 @@ final class LexiconFileGenerator {
         if hasParameters {
             for prop in parameterProperties {
                 var swiftType = prop.text("type")
-                let leaf = Python.strip(swiftType, characters: Python.brackets)
+                let leaf = swiftType.trimming(scalars: String.bracketScalars)
                 if closedEnumIdentityByName[leaf] != nil {
                     swiftType = swiftType.replacingOccurrences(of: leaf, with: "\(structName).\(leaf)")
                 }
@@ -1380,7 +1380,7 @@ final class LexiconFileGenerator {
 
         let unused = Set(options.propertyTypeOverrides.keys).subtracting(usedPropertyTypeOverrides)
         if !unused.isEmpty {
-            throw failure("property_type_overrides entries match no generated property: \(Python.sorted(unused))")
+            throw failure("property_type_overrides entries match no generated property: \(unused.sortedUTF8())")
         }
 
         let nsid = Self.splitValidNSID(lexiconID)
@@ -1433,9 +1433,9 @@ final class LexiconFileGenerator {
     /// `post_process_swift_code`: a `public struct` / `public enum` declaration glued to the
     /// token before it moves to a line of its own.
     static func postProcess(_ code: String) -> String {
-        Python.lstrip(code).split(separator: "\n", omittingEmptySubsequences: false).map { line in
+        code.trimmingLeadingWhitespace().split(separator: "\n", omittingEmptySubsequences: false).map { line in
             let text = String(line)
-            if Python.lstrip(text).hasPrefix("//") { return text }
+            if text.trimmingLeadingWhitespace().hasPrefix("//") { return text }
             return splitGluedDeclarations(text)
         }.joined(separator: "\n")
     }
@@ -1448,7 +1448,7 @@ final class LexiconFileGenerator {
         var position = 0
         var copied = 0
         while position < scalars.count {
-            if position > 0, !Python.isSpace(scalars[position - 1]), scalars[position - 1] != "/" {
+            if position > 0, !scalars[position - 1].isGeneratorWhitespace, scalars[position - 1] != "/" {
                 var start = position
                 while start < scalars.count, scalars[start] == " " || scalars[start] == "\t" { start += 1 }
                 if let keyword = keywords.first(where: { start + $0.count <= scalars.count && Array(scalars[start..<start + $0.count]) == $0 }) {
