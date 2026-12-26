@@ -1,0 +1,8 @@
+# Time-boxed OSV Scanner advisory waivers for Petrel.
+# Keep entries narrow, documented, and short-lived; expired entries automatically
+# resume failing CI in `.github/workflows/dependency-security.yml`.
+
+[[IgnoredVulns]]
+id = "GHSA-mrhx-c7xc-m3w5"
+effectiveUntil = 2027-03-31
+reason = "Transitive zod@3.25.76 required by latest upstream @atproto/repo@0.13.0, @atproto/common-web@0.5.23, and @atproto/oauth-client (zod: ^3.23.8) in CI/test-only TypeScript interop harnesses (Server/Scripts/ts-client-interop and Tests/PetrelRepoTests/Vectors/repo-ts-interop); fixed only in major version zod@4.6.6 and not shipped in Petrel SDKs."
