@@ -172,7 +172,7 @@ actor AccountManager: AccountManaging {
 
     private func handleAccountMutation(_ scopeDID: AccountMutationHub.ScopeDID?) async {
         if let scopeDID {
-            let myScopeDID = await storage.accountScopeDID(for: scopeDID.did)
+            let myScopeDID = storage.accountScopeDID(for: scopeDID.did)
             if scopeDID == myScopeDID {
                 accountsCache.removeValue(forKey: scopeDID.did)
             }
@@ -321,7 +321,7 @@ actor AccountManager: AccountManaging {
     /// - Parameter account: The account to add.
     func addAccount(_ account: Account) async throws {
         LogManager.logInfo("AccountManager - Adding account with DID: \(account.did)")
-        let scopeDID = await storage.accountScopeDID(for: account.did)
+        let scopeDID = storage.accountScopeDID(for: account.did)
         let beforeGen = AccountMutationHub.shared.generation(for: scopeDID)
         let mutationGen = try await storage.saveAccountReturningGeneration(account, for: account.did)
         if mutationGen == beforeGen + 2 && AccountMutationHub.shared.generation(for: scopeDID) == mutationGen {
@@ -338,7 +338,7 @@ actor AccountManager: AccountManaging {
     /// - Parameter did: The DID of the account to update from storage.
     func updateAccountFromStorage(did: String) async throws {
         LogManager.logDebug("AccountManager - Updating internal state for DID from storage: \(did)")
-        let scopeDID = await storage.accountScopeDID(for: did)
+        let scopeDID = storage.accountScopeDID(for: did)
         let loadGen = AccountMutationHub.shared.generation(for: scopeDID)
         guard let account = try await storage.getAccount(for: did) else {
             if AccountMutationHub.shared.generation(for: scopeDID) == loadGen {
@@ -357,7 +357,7 @@ actor AccountManager: AccountManaging {
     /// - Parameter did: The DID of the account to retrieve.
     /// - Returns: The account if found, or nil if not found.
     func getAccount(did: String) async -> Account? {
-        let scopeDID = await storage.accountScopeDID(for: did)
+        let scopeDID = storage.accountScopeDID(for: did)
         let currentGen = AccountMutationHub.shared.generation(for: scopeDID)
         if let cached = accountsCache[did], cached.generation == currentGen {
             return cached.account
@@ -698,7 +698,7 @@ actor AccountManager: AccountManaging {
             throw AccountError.noActiveAccount
         }
 
-        let scopeDID = await storage.accountScopeDID(for: did)
+        let scopeDID = storage.accountScopeDID(for: did)
         let beforeGen = AccountMutationHub.shared.generation(for: scopeDID)
 
         guard var account = try await storage.getAccount(for: did) else {

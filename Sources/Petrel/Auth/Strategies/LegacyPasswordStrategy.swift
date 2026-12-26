@@ -333,10 +333,28 @@ actor LegacyPasswordStrategy: AuthStrategy {
     }
 
     func prepareAuthenticatedRequestWithContext(_ request: URLRequest) async throws -> (URLRequest, AuthContext) {
-        guard let account = await accountManager.getCurrentAccount(),
-              let session = try? await storage.getSession(for: account.did)
+        try await prepareAuthenticatedRequestWithContext(request, skipTokenRefresh: true)
+    }
+
+    func prepareAuthenticatedRequestWithContext(
+        _ request: URLRequest,
+        skipTokenRefresh: Bool
+    ) async throws -> (URLRequest, AuthContext) {
+        guard var account = await accountManager.getCurrentAccount(),
+              var session = try? await storage.getSession(for: account.did)
         else {
             throw AuthError.noActiveAccount
+        }
+
+        if !skipTokenRefresh, activeRefreshTasks[account.did] != nil || session.isExpiringSoon {
+            _ = try await refreshTokenIfNeeded(for: account, session: session, forceRefresh: false)
+            guard let refreshedAccount = await accountManager.getCurrentAccount(),
+                  let refreshedSession = try? await storage.getSession(for: refreshedAccount.did)
+            else {
+                throw AuthError.noActiveAccount
+            }
+            account = refreshedAccount
+            session = refreshedSession
         }
 
         guard let requestURL = request.url,
@@ -369,6 +387,14 @@ actor LegacyPasswordStrategy: AuthStrategy {
             throw AuthError.noActiveAccount
         }
 
+        return try await refreshTokenIfNeeded(for: account, session: session, forceRefresh: forceRefresh)
+    }
+
+    private func refreshTokenIfNeeded(
+        for account: Account,
+        session: Session,
+        forceRefresh: Bool
+    ) async throws -> TokenRefreshResult {
         let did = account.did
 
         // Check for existing refresh task

@@ -1220,10 +1220,33 @@ actor OAuthCore {
     }
 
     func prepareAuthenticatedRequestWithContext(_ request: URLRequest) async throws -> (URLRequest, AuthContext) {
-        guard let account = await accountManager.getCurrentAccount(),
-              let session = try? await storage.getSession(for: account.did)
+        try await prepareAuthenticatedRequestWithContext(request, skipTokenRefresh: true)
+    }
+
+    func prepareAuthenticatedRequestWithContext(
+        _ request: URLRequest,
+        skipTokenRefresh: Bool
+    ) async throws -> (URLRequest, AuthContext) {
+        guard var account = await accountManager.getCurrentAccount(),
+              var session = await loadCachedOrUnpersistedSession(for: account.did)
         else {
             throw AuthError.noActiveAccount
+        }
+
+        if !skipTokenRefresh {
+            let needsRefresh = activeRefreshTasks[account.did] != nil
+                || (session.refreshToken != nil && session.isExpiringSoon)
+                || session.isExpired
+            if needsRefresh {
+                _ = try await refreshTokenIfNeeded(forceRefresh: false)
+                guard let refreshedAccount = await accountManager.getCurrentAccount(),
+                      let refreshedSession = await loadCachedOrUnpersistedSession(for: refreshedAccount.did)
+                else {
+                    throw AuthError.noActiveAccount
+                }
+                account = refreshedAccount
+                session = refreshedSession
+            }
         }
 
         guard let requestURL = request.url,
@@ -1260,6 +1283,16 @@ actor OAuthCore {
         }
 
         return (req, AuthContext(did: account.did, jkt: thumbprint))
+    }
+
+    private func loadCachedOrUnpersistedSession(for did: String) async -> Session? {
+        let stored = try? await storage.getSession(for: did)
+        guard let unpersisted = unpersistedSessions[did] else { return stored }
+        if let stored, stored.createdAt >= unpersisted.createdAt {
+            unpersistedSessions.removeValue(forKey: did)
+            return stored
+        }
+        return unpersisted
     }
 
     // MARK: - Refresh Coordination

@@ -596,7 +596,21 @@ enum KeychainManager {
         accessGroup: String? = nil,
         bypassCache: Bool = false
     ) async throws -> Data {
-        try await withCheckedThrowingContinuation { continuation in
+        if !bypassCache {
+            let cKey = cacheKey(key: key, namespace: namespace, accessGroup: accessGroup)
+            if let cachedData = dataCache.object(forKey: cKey as NSString) {
+                LogManager.logDebug("KeychainManager - Retrieved item from cache for key \(cKey).")
+                return cachedData as Data
+            }
+            if isNegativeCacheableKey(key) {
+                let isNegative = negativeCacheState.withLock { $0.contains(cKey) }
+                if isNegative {
+                    LogManager.logDebug("KeychainManager - Negative cache hit for key \(cKey).")
+                    throw KeychainError.itemRetrievalError(status: itemNotFoundStatus)
+                }
+            }
+        }
+        return try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 do {
                     let data = try retrieve(

@@ -138,7 +138,7 @@ struct PendingGatewayUpgradeCacheTests {
             #expect(backend.retrievals(key: key, namespace: namespace) == 2)
 
             // AccountMutationHub generation bump invalidates KeychainStorage cache
-            let scopeDID = await storage.accountScopeDID(for: did)
+            let scopeDID = storage.accountScopeDID(for: did)
             let updatedPayload = Data("{\"external\":2}".utf8)
             backend.plant(key: key, namespace: namespace, data: updatedPayload)
             KeychainManager.clearCache(forNamespace: namespace)
