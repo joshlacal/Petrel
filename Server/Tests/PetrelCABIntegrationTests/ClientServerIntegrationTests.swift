@@ -64,7 +64,8 @@ func withRunningServer(
       "host": "127.0.0.1",
       "port": \(port),
       "keys": [{ "kid": "integration-key", "pem_base64": "\(pemBase64)" }],
-      "active_kid": "integration-key"
+      "active_kid": "integration-key",
+      "allow_any_https_aud": true
     }
     """
   var config = try JSONDecoder().decode(ServerConfig.self, from: Data(json.utf8))

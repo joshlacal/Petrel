@@ -20,7 +20,9 @@ func makeTestConfig(
       "client_id": "https://cab.test/oauth-client-metadata.json",
       "public_url": "https://cab.test",
       "keys": [{ "kid": "test-key-1", "pem_base64": "\(pemBase64)" }],
-      "active_kid": "test-key-1"
+      "active_kid": "test-key-1",
+      "allow_any_https_aud": true,
+      "require_nonce": false
     }
     """
   var config = try JSONDecoder().decode(ServerConfig.self, from: Data(json.utf8))

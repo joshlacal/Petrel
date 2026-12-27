@@ -392,4 +392,60 @@ struct AssertionEndpointTests {
       #expect(await server.replayStore.seenCountForTesting == 2)
     }
   }
+
+  @Test("checkAud rejects loopback http URLs unless public_url is loopback or allowLoopbackAud is enabled")
+  func rejectsLoopbackAudInProductionMode() async throws {
+    // Direct checkAud defaults to allowLoopback == false:
+    for loopbackAud in ["http://127.0.0.1", "http://127.0.0.1:8787", "http://localhost", "http://::1", "http://[::1]"] {
+      #expect(throws: CABRequestError.self) {
+        try CABServer.checkAud(loopbackAud, allowlist: nil)
+      }
+    }
+
+    // Endpoint with https:// public_url and allowLoopbackAud == false rejects loopback auds:
+    let (prodConfig, _) = try makeTestConfig()
+    let prodServer = try CABServer(config: prodConfig)
+    let prodApp = Application(router: prodServer.buildRouter())
+    try await prodApp.test(.router) { client in
+      for loopbackAud in ["http://127.0.0.1", "http://localhost", "http://::1", "http://[::1]"] {
+        let res = try await postAssertion(
+          client,
+          proof: try makeDPoPProof(htu: endpointHTU),
+          body: "aud=\(loopbackAud)"
+        )
+        #expect(res.status == .badRequest)
+        #expect(String(buffer: res.body).contains("invalid_request"))
+      }
+    }
+
+    // Endpoint with explicit allowLoopbackAud == true accepts loopback http auds:
+    let (devFlagConfig, _) = try makeTestConfig { $0.allowLoopbackAud = true }
+    let devFlagServer = try CABServer(config: devFlagConfig)
+    let devFlagApp = Application(router: devFlagServer.buildRouter())
+    try await devFlagApp.test(.router) { client in
+      for loopbackAud in ["http://127.0.0.1:8787", "http://localhost:8787", "http://[::1]:8787"] {
+        let res = try await postAssertion(
+          client,
+          proof: try makeDPoPProof(htu: endpointHTU),
+          body: "aud=\(loopbackAud)"
+        )
+        #expect(res.status == .ok)
+      }
+    }
+
+    // Endpoint with loopback public_url automatically permits loopback auds:
+    let (loopbackPublicConfig, _) = try makeTestConfig {
+      $0.publicUrl = "http://127.0.0.1:8080"
+    }
+    let loopbackPublicServer = try CABServer(config: loopbackPublicConfig)
+    let loopbackPublicApp = Application(router: loopbackPublicServer.buildRouter())
+    try await loopbackPublicApp.test(.router) { client in
+      let res = try await postAssertion(
+        client,
+        proof: try makeDPoPProof(htu: "http://127.0.0.1:8080/oauth/client-assertion"),
+        body: "aud=http://127.0.0.1:8787"
+      )
+      #expect(res.status == .ok)
+    }
+  }
 }

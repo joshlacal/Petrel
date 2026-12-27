@@ -1,6 +1,24 @@
 import Foundation
+import HTTPTypes
 import Hummingbird
 import Logging
+
+private enum ProxyHeader {
+  static let xForwardedFor = HTTPField.Name("X-Forwarded-For")!
+}
+
+/// Request context that captures the peer socket IP address from the underlying
+/// NIO channel so coarse per-IP rate limiting never relies on untrusted headers
+/// unless `trusted_proxy_hops` is explicitly configured.
+public struct CABRequestContext: RequestContext {
+  public var coreContext: CoreRequestContextStorage
+  public var peerAddress: String?
+
+  public init(source: ApplicationRequestContextSource) {
+    coreContext = .init(source: source)
+    peerAddress = source.channel.remoteAddress?.ipAddress
+  }
+}
 
 /// Assembles the configured server. `init` builds all stateful components;
 /// `buildRouter()` wires routes; `buildApplication(logger:)` returns a
@@ -13,6 +31,8 @@ public struct CABServer: Sendable {
   let nonceService: NonceService
   let deviceStore: any DeviceStore
   let minter: AssertionMinter
+  let ipRateLimiter: RateLimiter?
+  let globalRateLimiter: RateLimiter?
   let rateLimiter: RateLimiter?
 
   public init(config: ServerConfig) throws {
@@ -23,16 +43,28 @@ public struct CABServer: Sendable {
       endpointURL: Self.assertionEndpoint(publicUrl: config.publicUrl),
       iatWindow: TimeInterval(config.iatWindowSeconds)
     )
-    // The iat check is symmetric ±iatWindow (DPoPValidator.swift), so a
-    // proof stays acceptable across the full 2×iatWindow span. Replay
-    // memory must outlast that whole span, not just one side of it, or a
-    // jti near the boundary could be replayed after its record expires but
-    // while the proof itself is still within the acceptance window.
+    // When `require_nonce` is enabled (the secure default), server-issued
+    // nonces bound proof lifetime to `nonceValidity` (capped at 60s), allowing
+    // a much shorter 2×nonceValidity replay retention window (120s instead of
+    // 600s) with zero replay gap. When `require_nonce` is disabled, replay
+    // memory must outlast the full symmetric ±iatWindow span.
+    let nonceValidity = TimeInterval(min(config.iatWindowSeconds, 60))
+    let replayTTL = config.requireNonce
+      ? nonceValidity * 2
+      : TimeInterval(config.iatWindowSeconds * 2)
+    let replayEphemeralCap = config.replayCapacity >= 16
+      ? max(1, config.replayCapacity / 4)
+      : config.replayCapacity
+    let replayPerJktCap = config.replayCapacity >= 16
+      ? min(256, config.replayCapacity)
+      : config.replayCapacity
     replayStore = ReplayStore(
-      ttl: TimeInterval(config.iatWindowSeconds * 2),
-      capacity: config.replayCapacity
+      ttl: replayTTL,
+      capacity: config.replayCapacity,
+      perJktCapacity: replayPerJktCap,
+      ephemeralCapacity: replayEphemeralCap
     )
-    nonceService = NonceService(secretBase64: config.nonceSecretBase64)
+    nonceService = NonceService(secretBase64: config.nonceSecretBase64, validity: nonceValidity)
     deviceStore = InMemoryDeviceStore(
       deniedJKTs: config.deniedJkts,
       capacity: config.deviceCapacity
@@ -42,6 +74,12 @@ public struct CABServer: Sendable {
       signingKey: loadedKeyStore.activeKey,
       ttl: TimeInterval(config.assertionTtlSeconds)
     )
+    ipRateLimiter = config.rateLimit.map {
+      RateLimiter(requestsPerMinute: $0.ipRequestsPerMinute, maxKeys: config.rateLimitCapacity)
+    }
+    globalRateLimiter = config.rateLimit.map {
+      RateLimiter(requestsPerMinute: $0.globalRequestsPerMinute, maxKeys: 1)
+    }
     rateLimiter = config.rateLimit.map {
       RateLimiter(requestsPerMinute: $0.requestsPerMinute, maxKeys: config.rateLimitCapacity)
     }
@@ -52,8 +90,28 @@ public struct CABServer: Sendable {
     return base + "/oauth/client-assertion"
   }
 
-  public func buildRouter() -> Router<BasicRequestContext> {
-    let router = Router(context: BasicRequestContext.self)
+  /// Resolves the client IP for coarse rate limiting.
+  /// Never trusts `X-Forwarded-For` unless `trustedProxyHops > 0`.
+  static func extractClientIP(
+    request: Request,
+    peerAddress: String?,
+    trustedProxyHops: Int
+  ) -> String {
+    guard trustedProxyHops > 0 else {
+      return peerAddress ?? "unknown"
+    }
+    let hops = request.headers[values: ProxyHeader.xForwardedFor]
+      .flatMap { $0.split(separator: ",") }
+      .map { $0.trimmingCharacters(in: .whitespaces) }
+      .filter { !$0.isEmpty }
+    if hops.count >= trustedProxyHops {
+      return hops[hops.count - trustedProxyHops]
+    }
+    return peerAddress ?? hops.first ?? "unknown"
+  }
+
+  public func buildRouter() -> Router<CABRequestContext> {
+    let router = Router(context: CABRequestContext.self)
 
     router.get("/health") { _, _ in "OK" }
 
@@ -86,6 +144,8 @@ public struct CABServer: Sendable {
     let nonceService = self.nonceService
     let deviceStore = self.deviceStore
     let minter = self.minter
+    let ipRateLimiter = self.ipRateLimiter
+    let globalRateLimiter = self.globalRateLimiter
     let rateLimiter = self.rateLimiter
 
     // Origin policy is scoped to the assertion endpoint only. /health,
@@ -108,6 +168,18 @@ public struct CABServer: Sendable {
 
     assertionRoutes.post { request, context -> Response in
       do {
+        // Layer 1: Coarse per-client-IP rate limit before DPoP crypto or store writes.
+        if let ipRateLimiter {
+          let clientIP = CABServer.extractClientIP(
+            request: request,
+            peerAddress: context.peerAddress,
+            trustedProxyHops: config.trustedProxyHops
+          )
+          if await ipRateLimiter.allow(key: "ip:\(clientIP)") == false {
+            throw CABRequestError.rateLimited()
+          }
+        }
+
         guard let proof = request.headers[.dpop] else {
           throw CABRequestError.invalidDPoPProof("missing DPoP header")
         }
@@ -131,7 +203,11 @@ public struct CABServer: Sendable {
         guard aud.count <= 2048 else {
           throw CABRequestError.invalidRequest("aud exceeds maximum length")
         }
-        try CABServer.checkAud(aud, allowlist: config.audAllowlist)
+        try CABServer.checkAud(
+          aud,
+          allowlist: config.audAllowlist,
+          allowLoopback: config.permitsLoopbackAud
+        )
 
         if await deviceStore.isDenied(jkt: validated.jkt) {
           context.logger.warning(
@@ -140,11 +216,22 @@ public struct CABServer: Sendable {
           throw CABRequestError.accessDenied("device refused by policy")
         }
 
+        // Layer 2: Global minting budget before per-jkt, ReplayStore, or DeviceStore writes.
+        if let globalRateLimiter, await globalRateLimiter.allow(key: "global") == false {
+          throw CABRequestError.rateLimited()
+        }
+
+        // Layer 3: Per-jkt device limit before ReplayStore or DeviceStore writes.
         if let rateLimiter, await rateLimiter.allow(key: "jkt:\(validated.jkt)") == false {
           throw CABRequestError.rateLimited()
         }
 
-        switch await replayStore.checkAndInsert(validated.jti) {
+        let isEstablished = await deviceStore.isEstablished(jkt: validated.jkt)
+        switch await replayStore.checkAndInsert(
+          jkt: validated.jkt,
+          jti: validated.jti,
+          isEstablished: isEstablished
+        ) {
         case .fresh:
           break
         case .replayed:
@@ -190,12 +277,16 @@ public struct CABServer: Sendable {
     return router
   }
 
-  static func checkAud(_ aud: String, allowlist: [String]?) throws {
-    guard let url = URL(string: aud), let scheme = url.scheme, let host = url.host else {
+  static func checkAud(
+    _ aud: String,
+    allowlist: [String]?,
+    allowLoopback: Bool = false
+  ) throws {
+    guard let url = URL(string: aud), let scheme = url.scheme?.lowercased(), let host = url.host else {
       throw CABRequestError.invalidRequest("aud must be a valid URL")
     }
-    let isLoopback = host == "127.0.0.1" || host == "localhost" || host == "::1"
-    guard scheme == "https" || (scheme == "http" && isLoopback) else {
+    let isLoopback = ServerConfig.isLoopbackHost(host)
+    guard scheme == "https" || (scheme == "http" && isLoopback && allowLoopback) else {
       throw CABRequestError.invalidRequest("aud must be an https URL")
     }
     if let allowlist, !allowlist.contains(aud) {

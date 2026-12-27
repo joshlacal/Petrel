@@ -94,4 +94,55 @@ struct DeviceStoreTests {
     let snapshot = await store.snapshot()
     #expect(snapshot.count == 20)
   }
+
+  @Test("One-shot ephemeral-key floods never evict established devices")
+  func ephemeralFloodCannotEvictEstablishedDevices() async {
+    let store = InMemoryDeviceStore(deniedJKTs: [], capacity: 50)
+    let base = Date(timeIntervalSince1970: 3_000_000)
+
+    // Establish 5 legitimate devices (2 requests each -> promoted out of probation).
+    for i in 0 ..< 5 {
+      await store.record(jkt: "legit-\(i)", now: base)
+      await store.record(jkt: "legit-\(i)", now: base.addingTimeInterval(1))
+      #expect(await store.isEstablished(jkt: "legit-\(i)") == true)
+    }
+    #expect(await store.establishedCountForTesting == 5)
+
+    // Flood 1,000 one-shot ephemeral keys.
+    for i in 0 ..< 1_000 {
+      await store.record(jkt: "ephemeral-\(i)", now: base.addingTimeInterval(Double(i + 10)))
+    }
+
+    let snapshot = await store.snapshot()
+    #expect(snapshot.count == 50)
+    #expect(await store.establishedCountForTesting == 5)
+    #expect(await store.probationCountForTesting == 45)
+    for i in 0 ..< 5 {
+      #expect(snapshot["legit-\(i)"] != nil)
+      #expect(snapshot["legit-\(i)"]?.requestCount == 2)
+      #expect(await store.isEstablished(jkt: "legit-\(i)") == true)
+    }
+  }
+
+  @Test("When established devices fill total capacity, one-shot keys are dropped instead of evicting established devices")
+  func fullEstablishedTableDropsOneShotKeys() async {
+    let store = InMemoryDeviceStore(deniedJKTs: [], capacity: 3)
+    let base = Date(timeIntervalSince1970: 4_000_000)
+
+    for i in 0 ..< 3 {
+      await store.record(jkt: "est-\(i)", now: base)
+      await store.record(jkt: "est-\(i)", now: base.addingTimeInterval(1))
+    }
+    #expect(await store.establishedCountForTesting == 3)
+    #expect(await store.probationCountForTesting == 0)
+
+    await store.record(jkt: "one-shot", now: base.addingTimeInterval(10))
+
+    let snapshot = await store.snapshot()
+    #expect(snapshot.count == 3)
+    #expect(snapshot["one-shot"] == nil)
+    for i in 0 ..< 3 {
+      #expect(snapshot["est-\(i)"] != nil)
+    }
+  }
 }
