@@ -207,18 +207,19 @@ public actor SpaceCredentialManager {
 
     private let client: ATProtoClient
     private let authorityHostProvider: SpaceAuthorityHostProvider
-    private let urlSession: URLSession
+    let urlSession: URLSession
     let sessionDelegate: HardenedURLSessionDelegate?
     /// Set only when this manager created `urlSession`; invalidates it when
     /// the manager is released. A caller's session stays the caller's.
     private let ownedSession: OwnedSessionInvalidator?
     private let delegationTokenProvider: DelegationTokenProvider
-    private let authorKEMKeyProvider: AuthorKEMKeyProvider
+    let customAuthorKEMKeyProvider: AuthorKEMKeyProvider?
     private let customAuthoritySigningKeyProvider: AuthoritySigningKeyProvider?
     private let authorityDIDDocumentFetcher: (@Sendable (String) async throws -> DIDDocument)?
     private let clientAttestationProvider: ClientAttestationProvider?
 
     private var cache: [SpaceRef: SpaceCredential] = [:]
+    var authorKEMKeys: [String: String] = [:]
     private var authoritySigningKeys: [String: ATProtoJWTVerificationKey] = [:]
     private var inFlight: [SpaceRef: Task<SpaceCredential, Error>] = [:]
     private var generations: [SpaceRef: UInt64] = [:]
@@ -257,12 +258,9 @@ public actor SpaceCredentialManager {
     ) {
         self.client = client
         self.clientAttestationProvider = clientAttestationProvider
+        customAuthorKEMKeyProvider = authorKEMKeyProvider
         customAuthoritySigningKeyProvider = authoritySigningKeyProvider
         self.authorityDIDDocumentFetcher = authorityDIDDocumentFetcher
-        self.authorKEMKeyProvider = authorKEMKeyProvider ?? { repo, _ in
-            let document = try await SpaceHostResolver.fetchDIDDocument(for: repo)
-            return try SpaceHostResolver.authorKEMKey(from: document, expectedDID: repo)
-        }
         self.authorityHostProvider = authorityHostProvider
         if let urlSession {
             self.urlSession = urlSession
@@ -438,7 +436,7 @@ public actor SpaceCredentialManager {
             do {
                 let context: SpaceMAC.Encapsulation?
                 if needsMAC {
-                    let authorKey = try await authorKEMKeyProvider(audience, attempt > 0)
+                    let authorKey = try await resolveAuthorKEMKey(for: audience, forceRefresh: attempt > 0)
                     context = try SpaceMAC.encapsulate(authorKey: authorKey)
                 } else { context = nil }
                 return try await signedGet(
