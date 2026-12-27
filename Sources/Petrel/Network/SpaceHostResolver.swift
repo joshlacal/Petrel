@@ -66,7 +66,7 @@ extension SpaceAuthorityEndpoints {
         if NetworkService.isLoopbackHost(host) {
             return allowLoopback && (scheme == "http" || scheme == "https")
         }
-        return scheme == "https"
+        return !IPAddress.isLoopbackHostOrAddress(host) && scheme == "https"
     }
 }
 
@@ -137,11 +137,7 @@ public actor SpaceHostResolver {
                 config.protocolClasses = testClasses
             }
         #endif
-        let delegate = HardenedURLSessionDelegate(
-            allowsRedirects: false,
-            limits: .default,
-            allowsLoopback: allowsLoopback
-        )
+        let delegate = HardenedURLSessionDelegate(allowsRedirects: false, limits: .default, allowsLoopback: allowsLoopback)
         sessionDelegate = delegate
         let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
         urlSession = session
@@ -214,7 +210,7 @@ public actor SpaceHostResolver {
             let fixtureAllowed = false
         #endif
         guard fixtureAllowed || (
-            host != "localhost" && host != "127.0.0.1" && host != "::1" &&
+            !IPAddress.isLoopbackHostOrAddress(host) &&
                 (url.port == nil || url.port == 443)
         ) else {
             throw SpaceHostResolutionError.networkError("Public service endpoint is not allowed")
@@ -400,10 +396,7 @@ public actor SpaceHostResolver {
 
     public func fetchDIDDocument(for did: String) async throws -> DIDDocument {
         try await Self.fetchDIDDocument(
-            for: did,
-            urlSession: urlSession,
-            sessionDelegate: sessionDelegate,
-            allowsLoopback: allowsLoopback
+            for: did, urlSession: urlSession, sessionDelegate: sessionDelegate, allowsLoopback: allowsLoopback
         )
     }
 }

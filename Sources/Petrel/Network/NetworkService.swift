@@ -2422,7 +2422,7 @@ public actor NetworkService: NetworkServiceProtocol {
             throw NetworkError.invalidURL
         }
         let isLocal = Self.isLoopbackHost(host)
-        if isLocal, !delegate.allowsLoopback {
+        if IPAddress.isDisallowedLoopbackHost(host, allowLoopback: delegate.allowsLoopback) {
             throw NetworkError.securityViolation
         }
         let addresses: Set<String>
@@ -2506,7 +2506,7 @@ public actor NetworkService: NetworkServiceProtocol {
             throw NetworkError.invalidURL
         }
         let isLocal = Self.isLoopbackHost(host)
-        if isLocal, !delegate.allowsLoopback {
+        if IPAddress.isDisallowedLoopbackHost(host, allowLoopback: delegate.allowsLoopback) {
             throw NetworkError.securityViolation
         }
         let addresses: Set<String>
@@ -3537,7 +3537,7 @@ public actor NetworkService: NetworkServiceProtocol {
         }
         let normalizedHost = host.lowercased()
         let isLocalTarget = isLoopbackHost(normalizedHost)
-        if isLocalTarget, !allowLoopback {
+        if IPAddress.isDisallowedLoopbackHost(normalizedHost, allowLoopback: allowLoopback) {
             LogManager.logError("Rejected loopback target while loopback is disabled: \(host)")
             throw NetworkError.securityViolation
         }
@@ -3609,7 +3609,7 @@ public actor NetworkService: NetworkServiceProtocol {
         let normalizedHost = host.lowercased()
 
         let isLocalTarget = isLoopbackHost(normalizedHost)
-        if isLocalTarget, !allowLoopback {
+        if IPAddress.isDisallowedLoopbackHost(normalizedHost, allowLoopback: allowLoopback) {
             LogManager.logError("Rejected loopback target while loopback is disabled: \(host)")
             throw NetworkError.securityViolation
         }
@@ -3647,7 +3647,7 @@ public actor NetworkService: NetworkServiceProtocol {
         allowLoopback: Bool = defaultAllowsLoopback
     ) async throws -> Set<String> {
         let normalizedHost = host.lowercased()
-        if isLocal || isLoopbackHost(normalizedHost), !allowLoopback {
+        if (isLocal && !allowLoopback) || IPAddress.isDisallowedLoopbackHost(normalizedHost, allowLoopback: allowLoopback) {
             throw NetworkError.securityViolation
         }
         if !isLocal, AddressPolicyExemption.covers(host: normalizedHost, hosts: exemptHosts) {

@@ -470,7 +470,7 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
             guard let host = targetURL.host?.lowercased() else { return false }
             return NetworkService.isLoopbackHost(host)
         }()
-        if isLocalTarget && !isLocalOrigin {
+        if Self.rejectsRedirectHost(targetURL.host, isLocalOrigin: isLocalOrigin) {
             LogManager.logError("Rejected redirect to loopback host from non-loopback or disallowed origin")
             completionHandler(nil)
             return
@@ -763,5 +763,12 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
             LogManager.logError("Task completed with error: \(error.localizedDescription)")
         }
         contextManager.finish(task, error: error)
+    }
+}
+
+private extension HardenedURLSessionDelegate {
+    static func rejectsRedirectHost(_ host: String?, isLocalOrigin: Bool) -> Bool {
+        guard let host else { return false }
+        return IPAddress.isDisallowedLoopbackHost(host.lowercased(), allowLoopback: isLocalOrigin)
     }
 }

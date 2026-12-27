@@ -189,4 +189,49 @@ struct LoopbackPolicyTests {
             )
         }
     }
+
+    @Test(
+        "Non-canonical loopback spellings are rejected across DIDDocument, SpaceHostResolver, SpaceCredentialManager, and NetworkService",
+        arguments: [
+            "https://127.0.0.2",
+            "http://127.0.0.2:2583",
+            "https://[::ffff:127.0.0.1]",
+            "https://[::ffff:7f00:1]",
+            "https://[0:0:0:0:0:0:0:1]",
+            "https://localhost.",
+            "http://localhost.:2583",
+            "https://sub.localhost",
+        ]
+    )
+    func nonCanonicalLoopbackRejectedEverywhere(_ endpoint: String) throws {
+        #expect(DIDDocument.validatedServiceEndpoint(endpoint, allowLoopback: false) == nil)
+        #expect(DIDDocument.validatedServiceEndpoint(endpoint, allowLoopback: true) == nil)
+        let url = try #require(URL(string: endpoint))
+        #expect(SpaceAuthorityEndpoints.isSecureOrLoopback(url, allowLoopback: false) == false)
+        #expect(SpaceAuthorityEndpoints.isSecureOrLoopback(url, allowLoopback: true) == false)
+        #expect(SpaceCredentialManager.isSecureOrLoopback(url, allowLoopback: false) == false)
+        #expect(SpaceCredentialManager.isSecureOrLoopback(url, allowLoopback: true) == false)
+        expectSecurityViolation {
+            _ = try NetworkService.validateURLSchemeHostAndLiteralIP(url, allowLoopback: false)
+        }
+        expectSecurityViolation {
+            _ = try NetworkService.validateURLSchemeHostAndLiteralIP(url, allowLoopback: true)
+        }
+    }
+
+    @Test("SpaceCredentialManager.isSecureOrLoopback honors allowLoopback and handles bracketed IPv6")
+    func spaceCredentialManagerLoopbackGating() throws {
+        let urls = try [
+            #require(URL(string: "http://127.0.0.1:8080")),
+            #require(URL(string: "https://127.0.0.1:8443")),
+            #require(URL(string: "http://localhost:3000")),
+            #require(URL(string: "https://localhost:8443")),
+            #require(URL(string: "http://[::1]:8080")),
+            #require(URL(string: "https://[::1]:8443")),
+        ]
+        for url in urls {
+            #expect(SpaceCredentialManager.isSecureOrLoopback(url, allowLoopback: false) == false)
+            #expect(SpaceCredentialManager.isSecureOrLoopback(url, allowLoopback: true) == true)
+        }
+    }
 }

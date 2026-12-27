@@ -436,7 +436,7 @@ public actor SpaceCredentialManager {
         maximumArchiveBytes: Int? = nil,
         maximumBlobBytes: Int? = nil
     ) async throws -> (Data, HTTPURLResponse) {
-        guard Self.isSecureOrLoopback(url) else {
+        guard Self.isSecureOrLoopback(url, allowLoopback: allowsLoopback) else {
             throw SpaceCredentialError.insecureURL(url.absoluteString)
         }
         let approvedAddresses = try await NetworkService.validateAndResolveURL(url, allowLoopback: allowsLoopback)
@@ -620,13 +620,11 @@ public actor SpaceCredentialManager {
 
     // MARK: - Private Helpers
 
-    static func isSecureOrLoopback(_ url: URL) -> Bool {
-        guard let scheme = url.scheme?.lowercased() else { return false }
-        if scheme == "https", let host = url.host, !host.isEmpty { return true }
-        if scheme == "http", let host = url.host?.lowercased() {
-            return host == "127.0.0.1" || host == "localhost" || host == "::1"
-        }
-        return false
+    static func isSecureOrLoopback(
+        _ url: URL,
+        allowLoopback: Bool = NetworkService.defaultAllowsLoopback
+    ) -> Bool {
+        SpaceAuthorityEndpoints.isSecureOrLoopback(url, allowLoopback: allowLoopback)
     }
 
     private func exchangeCredential(for space: SpaceRef) async throws -> SpaceCredential {
@@ -647,7 +645,7 @@ public actor SpaceCredentialManager {
             exchangeURL = spaceHost.appendingPathComponent("xrpc/com.atproto.space.authorizeSpaceSync")
         }
 
-        guard Self.isSecureOrLoopback(exchangeURL) else {
+        guard Self.isSecureOrLoopback(exchangeURL, allowLoopback: allowsLoopback) else {
             throw SpaceCredentialError.insecureURL(exchangeURL.absoluteString)
         }
         let approvedAddresses = try await NetworkService.validateAndResolveURL(exchangeURL, allowLoopback: allowsLoopback)
@@ -925,23 +923,32 @@ public actor SpaceCredentialManager {
     }
 
     private func probeServerEvidence(spaceHost: URL) async -> String? {
-        guard Self.isSecureOrLoopback(spaceHost) else { return nil }
+        guard Self.isSecureOrLoopback(spaceHost, allowLoopback: allowsLoopback) else { return nil }
         let describeURL: URL
         if #available(macOS 13.0, iOS 16.0, watchOS 9.0, tvOS 16.0, *) {
             describeURL = spaceHost.appending(path: "xrpc/com.atproto.server.describeServer")
         } else {
             describeURL = spaceHost.appendingPathComponent("xrpc/com.atproto.server.describeServer")
         }
-        guard Self.isSecureOrLoopback(describeURL) else { return nil }
+        guard Self.isSecureOrLoopback(describeURL, allowLoopback: allowsLoopback) else { return nil }
 
         var request = URLRequest(url: describeURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 2.0)
         request.httpMethod = "GET"
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
         do {
+            let approvedAddresses = try await NetworkService.validateAndResolveURL(
+                describeURL, allowLoopback: allowsLoopback
+            )
+            let delegate = sessionDelegate ?? (urlSession.delegate as? HardenedURLSessionDelegate)
             let (data, response) = try await withThrowingTaskGroup(of: (Data, URLResponse).self) { group in
-                group.addTask { [request, urlSession] in
-                    try await urlSession.data(for: request)
+                group.addTask { [request, urlSession, delegate, approvedAddresses] in
+                    if let delegate {
+                        return try await NetworkService.executeDataTask(
+                            request, using: urlSession, delegate: delegate, approvedAddresses: approvedAddresses
+                        )
+                    }
+                    return try await urlSession.data(for: request)
                 }
                 group.addTask {
                     try await Task.sleep(nanoseconds: 2_000_000_000)

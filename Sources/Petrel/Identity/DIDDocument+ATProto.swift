@@ -223,14 +223,13 @@ extension DIDDocument {
         else {
             return nil
         }
-        let isLoopback = host == "localhost" || host == "127.0.0.1" || host == "::1" || host == "[::1]"
-        if isLoopback {
+        if NetworkService.isLoopbackHost(host) {
             guard allowLoopback, scheme == "https" || scheme == "http" else {
                 return nil
             }
             return URL(string: endpoint)
         }
-        guard scheme == "https" else {
+        guard !IPAddress.isLoopbackHostOrAddress(host), scheme == "https" else {
             return nil
         }
         return URL(string: endpoint)
