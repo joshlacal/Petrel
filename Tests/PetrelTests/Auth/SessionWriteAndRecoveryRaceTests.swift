@@ -230,8 +230,8 @@
                 let sessionKey = "session.\(did)"
                 let pendingKey = "session.pending.\(did)"
 
-                backend.plant(key: sessionKey, namespace: namespace, data: try JSONEncoder().encode(initialPrimary))
-                backend.plant(key: pendingKey, namespace: namespace, data: try JSONEncoder().encode(stalePending))
+                try backend.plant(key: sessionKey, namespace: namespace, data: JSONEncoder().encode(initialPrimary))
+                try backend.plant(key: pendingKey, namespace: namespace, data: JSONEncoder().encode(stalePending))
                 let newerData = try JSONEncoder().encode(newerPrimary)
 
                 backend.setOperationObserver { op, key in
