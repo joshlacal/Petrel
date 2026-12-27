@@ -266,90 +266,11 @@ public final class AccountMutationHub: Sendable {
     }
 }
 
-/// Noncopyable RAII lease for `AsyncSerialGate`, guaranteeing release on scope exit.
-private struct SerialGateLease: ~Copyable, Sendable {
-    private let gate: AsyncSerialGate
-
-    init(gate: AsyncSerialGate) {
-        self.gate = gate
-    }
-
-    /// Borrows the lease in a `defer` block so `deinit` runs deterministically at scope exit
-    /// rather than earlier via lexical lifetime shortening.
-    func keepAlive() {}
-
-    deinit {
-        gate.release()
-    }
-}
-
-private final class AsyncSerialGate: Sendable {
-    private struct State {
-        var waiters: [CheckedContinuation<Void, Never>] = []
-        var isLocked = false
-    }
-
-    private let state = Mutex(State())
-
-    #if DEBUG
-        var waitingCountForTesting: Int {
-            state.withLock { $0.waiters.count }
-        }
-    #endif
-
-    func acquire() async {
-        await withCheckedContinuation { continuation in
-            let acquiredImmediately = state.withLock { s -> Bool in
-                if !s.isLocked {
-                    s.isLocked = true
-                    return true
-                }
-                s.waiters.append(continuation)
-                return false
-            }
-            if acquiredImmediately {
-                continuation.resume()
-            }
-        }
-    }
-
-    func acquireLease() async -> SerialGateLease {
-        await acquire()
-        return SerialGateLease(gate: self)
-    }
-
-    func release() {
-        let next = state.withLock { s -> CheckedContinuation<Void, Never>? in
-            if !s.waiters.isEmpty {
-                return s.waiters.removeFirst()
-            }
-            s.isLocked = false
-            return nil
-        }
-        next?.resume()
-    }
-}
-
-private final class GatewaySessionMutationCoordinator: Sendable {
-    private let gates = Mutex<[String: AsyncSerialGate]>([:])
-
-    func gate(for scopeKey: String) -> AsyncSerialGate {
-        gates.withLock { gates in
-            if let existing = gates[scopeKey] {
-                return existing
-            }
-            let newGate = AsyncSerialGate()
-            gates[scopeKey] = newGate
-            return newGate
-        }
-    }
-}
-
 /// A centralized storage layer for securely storing all persistent data using the keychain.
 public actor KeychainStorage {
     let namespace: String
-    private let accessGroup: String?
-    private let credentialBackend: CredentialStorageBackend
+    let accessGroup: String?
+    let credentialBackend: CredentialStorageBackend
     nonisolated let keyMutationHub: DPoPKeyMutationHub
     private struct GatewaySessionCacheEntry {
         let session: String
@@ -362,7 +283,9 @@ public actor KeychainStorage {
     }
     private var pendingGatewayUpgradeCache: [String: PendingGatewayUpgradeCacheEntry] = [:]
     private static let gatewayMutationCoordinator = GatewaySessionMutationCoordinator()
-    private static let sessionCommitCoordinator = GatewaySessionMutationCoordinator()
+    static let sessionCommitCoordinator = GatewaySessionMutationCoordinator()
+    static let accountsListCoordinator = GatewaySessionMutationCoordinator()
+    static let dpopNonceCoordinator = GatewaySessionMutationCoordinator()
 
     #if DEBUG
         private var gatewaySessionFailureValidatedHookForTesting: (@Sendable () async -> Void)?
@@ -392,10 +315,10 @@ public actor KeychainStorage {
         }
     }
 
-    private struct PendingSessionState {
+    struct PendingSessionState {
         var knownGenerations: [String: UInt64] = [:]
     }
-    private static let pendingSessionState = Mutex<PendingSessionState>(PendingSessionState())
+    static let pendingSessionState = Mutex<PendingSessionState>(PendingSessionState())
     private static let inFlightMigrationClaims = Mutex<Set<String>>([])
     private static let completedMigrationHistory = Mutex<Set<String>>([])
     private static let maxMigrationHistorySize = 200
@@ -413,14 +336,14 @@ public actor KeychainStorage {
     }
     private var authContinuityObserverToken: UUID?
     private let allowLegacyGatewayMigration: Bool
-    private let encoder = JSONEncoder()
-    private let decoder = JSONDecoder()
-    private var checkedPendingDIDs: Set<String> = []
-    private func scopeKey(for did: String) -> String {
+    let encoder = JSONEncoder()
+    let decoder = JSONDecoder()
+    var checkedPendingDIDs: Set<String> = []
+    func scopeKey(for did: String) -> String {
         "\(credentialBackend.configuration.identifier)|\(namespace)|\(accessGroup ?? "")|\(did)"
     }
     /// The mutation gate is shared by every DID in one keychain storage scope.
-    private var gatewayMutationScopeKey: String {
+    var gatewayMutationScopeKey: String {
         "\(credentialBackend.configuration.identifier)|\(namespace)|\(accessGroup ?? "")"
     }
 
@@ -551,52 +474,6 @@ public actor KeychainStorage {
         }
     }
 
-    private struct AccountAndSessionCommitRequest: Sendable {
-        let accountData: Data
-        let sessionData: Data
-        let accountKey: String
-        let sessionKey: String
-        let tempAccountKey: String
-        let tempSessionKey: String
-        let backupAccountKey: String
-        let backupSessionKey: String
-        let did: String
-        let namespace: String
-        let accessGroup: String?
-        let backend: CredentialStorageBackend
-    }
-
-    private struct SessionCommitRequest: Sendable {
-        let session: Session
-        let data: Data
-        let key: String
-        let tempKey: String
-        let backupKey: String
-        let did: String
-        let namespace: String
-        let accessGroup: String?
-        let backend: CredentialStorageBackend
-    }
-
-    private struct StaleCheckContext: Sendable {
-        let key: String
-        let did: String
-        let namespace: String
-        let accessGroup: String?
-        let backend: CredentialStorageBackend
-    }
-
-    private enum AccountAndSessionCommitOutcome: Sendable {
-        case skippedStale
-        case committed
-        case failed(error: any Error, accountRestored: Bool)
-    }
-
-    private enum SessionCommitOutcome: Sendable {
-        case skippedStale
-        case committed
-    }
-
     /// Atomically saves both account and session data to prevent inconsistent authentication states.
     /// This method ensures that either both account and session are saved successfully, or neither is saved.
     /// - Parameters:
@@ -674,141 +551,6 @@ public actor KeychainStorage {
             }
             await AccountMutationHub.shared.notifyMutation(for: scopeDID)
             throw error
-        }
-    }
-
-    private static func executeAccountAndSessionCommit(
-        _ request: AccountAndSessionCommitRequest
-    ) -> AccountAndSessionCommitOutcome {
-        do {
-            try writeAccountAndSessionCommitSteps(request)
-            return .committed
-        } catch {
-            LogManager.logError(
-                "Atomic account+session save failed for DID: \(LogManager.logDID(request.did)), error: \(error)"
-            )
-            let accountRestored = recoverAccountAndSessionFailure(request)
-            return .failed(error: error, accountRestored: accountRestored)
-        }
-    }
-
-    private static func writeAccountAndSessionCommitSteps(_ request: AccountAndSessionCommitRequest) throws {
-        let localDecoder = JSONDecoder()
-        let backend = request.backend
-        let ns = request.namespace
-        let group = request.accessGroup
-
-        // Step 1: Create backups of existing data if they exist
-        if let existingAccountData = try? backend.retrieve(key: request.accountKey, namespace: ns, accessGroup: group) {
-            try backend.store(key: request.backupAccountKey, value: existingAccountData, namespace: ns, accessGroup: group)
-            LogManager.logDebug("Account backup created for DID: \(LogManager.logDID(request.did))")
-        }
-        if let existingSessionData = try? backend.retrieve(key: request.sessionKey, namespace: ns, accessGroup: group) {
-            try backend.store(key: request.backupSessionKey, value: existingSessionData, namespace: ns, accessGroup: group)
-            LogManager.logDebug("Session backup created for DID: \(LogManager.logDID(request.did))")
-        }
-
-        // Step 2: Save both to temporary locations first
-        try backend.store(key: request.tempAccountKey, value: request.accountData, namespace: ns, accessGroup: group)
-        LogManager.logDebug("Account saved to temporary location for DID: \(LogManager.logDID(request.did))")
-        try backend.store(key: request.tempSessionKey, value: request.sessionData, namespace: ns, accessGroup: group)
-        LogManager.logDebug("Session saved to temporary location for DID: \(LogManager.logDID(request.did))")
-
-        // Step 3: Atomic move both to final locations
-        try backend.store(key: request.accountKey, value: request.accountData, namespace: ns, accessGroup: group)
-        LogManager.logDebug("Account moved to final location for DID: \(LogManager.logDID(request.did))")
-        try backend.store(key: request.sessionKey, value: request.sessionData, namespace: ns, accessGroup: group)
-        LogManager.logDebug("Session moved to final location for DID: \(LogManager.logDID(request.did))")
-
-        // Step 4: Verify both saves were successful by reading them back
-        let verificationAccountData = try backend.retrieve(key: request.accountKey, namespace: ns, accessGroup: group)
-        let verificationSessionData = try backend.retrieve(key: request.sessionKey, namespace: ns, accessGroup: group)
-        let verifiedAccount = try localDecoder.decode(Account.self, from: verificationAccountData)
-        let verifiedSession = try localDecoder.decode(Session.self, from: verificationSessionData)
-        guard !verifiedAccount.did.isEmpty, !verifiedSession.accessToken.isEmpty else {
-            throw KeychainError.dataFormatError
-        }
-        LogManager.logDebug("Account+session save verification successful for DID: \(LogManager.logDID(request.did))")
-
-        // Step 5: Cleanup temporary and backup files
-        try? backend.delete(key: request.tempAccountKey, namespace: ns, accessGroup: group)
-        try? backend.delete(key: request.tempSessionKey, namespace: ns, accessGroup: group)
-        try? backend.delete(key: request.backupAccountKey, namespace: ns, accessGroup: group)
-        try? backend.delete(key: request.backupSessionKey, namespace: ns, accessGroup: group)
-        LogManager.logDebug("Account+session saved atomically and verified for DID: \(LogManager.logDID(request.did))")
-    }
-
-    private static func recoverAccountAndSessionFailure(_ request: AccountAndSessionCommitRequest) -> Bool {
-        let backend = request.backend
-        let ns = request.namespace
-        let group = request.accessGroup
-
-        // Recovery: Attempt to restore from backups if final saves failed
-        let accountRestored = restoreFromBackup(
-            backupKey: request.backupAccountKey,
-            into: request.accountKey,
-            label: "account",
-            request: request
-        )
-        let sessionRestored = restoreFromBackup(
-            backupKey: request.backupSessionKey,
-            into: request.sessionKey,
-            label: "session",
-            request: request
-        )
-
-        // Cleanup temporary files in error case
-        try? backend.delete(key: request.tempAccountKey, namespace: ns, accessGroup: group)
-        try? backend.delete(key: request.tempSessionKey, namespace: ns, accessGroup: group)
-        // A backup is only redundant once its contents are back in place; deleting
-        // one we failed to restore from destroys the very copy recovery needs.
-        if accountRestored {
-            try? backend.delete(key: request.backupAccountKey, namespace: ns, accessGroup: group)
-        }
-        if sessionRestored {
-            try? backend.delete(key: request.backupSessionKey, namespace: ns, accessGroup: group)
-        }
-        if !accountRestored || !sessionRestored {
-            LogManager.logError(
-                "Keeping backup copies for DID: \(LogManager.logDID(request.did)) because a restore did not complete (account restored: \(accountRestored), session restored: \(sessionRestored))"
-            )
-        }
-        return accountRestored
-    }
-
-    /// Copies a backup entry back over its primary key.
-    /// - Returns: True when the primary is known to hold the backed-up value, or when
-    ///   there was no backup to restore. False means the backup must be kept.
-    private static func restoreFromBackup(
-        backupKey: String,
-        into primaryKey: String,
-        label: String,
-        request: AccountAndSessionCommitRequest
-    ) -> Bool {
-        let backupData: Data
-        do {
-            backupData = try request.backend.retrieve(
-                key: backupKey, namespace: request.namespace, accessGroup: request.accessGroup
-            )
-        } catch {
-            if KeychainManager.isItemNotFound(error) { return true }
-            LogManager.logError(
-                "Could not read \(label) backup for DID: \(LogManager.logDID(request.did)), error: \(error)"
-            )
-            return false
-        }
-
-        do {
-            try request.backend.store(
-                key: primaryKey, value: backupData, namespace: request.namespace, accessGroup: request.accessGroup
-            )
-            LogManager.logDebug("\(label.capitalized) restored from backup for DID: \(LogManager.logDID(request.did))")
-            return true
-        } catch {
-            LogManager.logError(
-                "Failed to restore \(label) backup for DID: \(LogManager.logDID(request.did)), error: \(error)"
-            )
-            return false
         }
     }
 
@@ -1562,160 +1304,6 @@ public actor KeychainStorage {
         }
     }
 
-    private static func executeSessionCommit(_ request: SessionCommitRequest) throws {
-        LogManager.logDebug("Starting session save for DID: \(LogManager.logDID(request.did))")
-        do {
-            try writeSessionCommitSteps(request)
-        } catch let sessionSaveError as SessionSaveError {
-            LogManager.logError(
-                "Session save failed for DID: \(LogManager.logDID(request.did)): \(sessionSaveError)"
-            )
-            handleSessionSaveFailure(sessionSaveError, request: request)
-            throw sessionSaveError
-        } catch {
-            LogManager.logError(
-                "Unexpected session save error for DID: \(LogManager.logDID(request.did)): \(error)"
-            )
-            handleSessionSaveFailure(SessionSaveError.unexpectedError(error), request: request)
-            throw SessionSaveError.unexpectedError(error)
-        }
-    }
-
-    private static func writeSessionCommitSteps(_ request: SessionCommitRequest) throws {
-        let localDecoder = JSONDecoder()
-        let backend = request.backend
-        let ns = request.namespace
-        let group = request.accessGroup
-
-        // Step 1: Create backup of existing session if it exists
-        if let existingData = try? backend.retrieve(key: request.key, namespace: ns, accessGroup: group) {
-            do {
-                try backend.store(key: request.backupKey, value: existingData, namespace: ns, accessGroup: group)
-                LogManager.logDebug("Session backup created for DID: \(LogManager.logDID(request.did))")
-            } catch {
-                LogManager.logWarning(
-                    "Failed to create session backup for DID: \(LogManager.logDID(request.did)), continuing without backup: \(error)"
-                )
-            }
-        }
-
-        // Step 2: Save to temporary location first
-        do {
-            try backend.store(key: request.tempKey, value: request.data, namespace: ns, accessGroup: group)
-            LogManager.logDebug("Session saved to temporary location for DID: \(LogManager.logDID(request.did))")
-        } catch {
-            LogManager.logError(
-                "Failed to save session to temporary location for DID: \(LogManager.logDID(request.did)): \(error)"
-            )
-            throw SessionSaveError.temporarySaveFailed(underlying: error)
-        }
-
-        // Step 3: Atomic move to final location
-        do {
-            try backend.store(key: request.key, value: request.data, namespace: ns, accessGroup: group)
-            LogManager.logDebug("Session moved to final location for DID: \(LogManager.logDID(request.did))")
-        } catch {
-            LogManager.logError(
-                "Failed to save session to final location for DID: \(LogManager.logDID(request.did)): \(error)"
-            )
-            throw SessionSaveError.finalSaveFailed(underlying: error)
-        }
-
-        // Step 4: Verify the save was successful by reading it back
-        try verifySessionCommit(request, decoder: localDecoder)
-
-        // Step 5: Cleanup temporary files
-        try? backend.delete(key: request.tempKey, namespace: ns, accessGroup: group)
-        try? backend.delete(key: request.backupKey, namespace: ns, accessGroup: group)
-        LogManager.logDebug("Session saved atomically and verified for DID: \(LogManager.logDID(request.did))")
-    }
-
-    private static func verifySessionCommit(_ request: SessionCommitRequest, decoder: JSONDecoder) throws {
-        do {
-            let verificationData = try request.backend.retrieve(
-                key: request.key, namespace: request.namespace, accessGroup: request.accessGroup
-            )
-            let verifiedSession = try decoder.decode(Session.self, from: verificationData)
-
-            guard !verifiedSession.accessToken.isEmpty,
-                  verifiedSession.did == request.session.did,
-                  abs(verifiedSession.createdAt.timeIntervalSince(request.session.createdAt)) < 1.0
-            else {
-                throw SessionSaveError.verificationFailed(
-                    "Session verification failed: stored session doesn't match expected values"
-                )
-            }
-
-            LogManager.logDebug("Session save verification successful for DID: \(LogManager.logDID(request.did))")
-        } catch let SessionSaveError.verificationFailed(message) {
-            LogManager.logError("Session verification failed for DID: \(LogManager.logDID(request.did)): \(message)")
-            throw SessionSaveError.verificationFailed(message)
-        } catch {
-            LogManager.logError("Session verification error for DID: \(LogManager.logDID(request.did)): \(error)")
-            throw SessionSaveError.verificationFailed("Could not verify saved session: \(error)")
-        }
-    }
-
-    /// Handles session save failures with appropriate recovery actions
-    private static func handleSessionSaveFailure(
-        _ error: SessionSaveError,
-        request: SessionCommitRequest
-    ) {
-        let backend = request.backend
-        let ns = request.namespace
-        let group = request.accessGroup
-
-        switch error {
-        case .temporarySaveFailed:
-            // If we can't even save to temp, just cleanup and fail
-            try? backend.delete(key: request.tempKey, namespace: ns, accessGroup: group)
-            try? backend.delete(key: request.backupKey, namespace: ns, accessGroup: group)
-
-        case .finalSaveFailed, .verificationFailed, .unexpectedError:
-            // For final save or verification failures, attempt recovery from backup
-            var restored = false
-            var backupData: Data?
-            do {
-                backupData = try backend.retrieve(key: request.backupKey, namespace: ns, accessGroup: group)
-            } catch {
-                if KeychainManager.isItemNotFound(error) {
-                    // Nothing was backed up, so nothing needs preserving.
-                    restored = true
-                } else {
-                    LogManager.logError(
-                        "Could not read session backup for DID: \(LogManager.logDID(request.did)): \(error)"
-                    )
-                }
-            }
-
-            if let backupData {
-                do {
-                    try backend.store(key: request.key, value: backupData, namespace: ns, accessGroup: group)
-                    restored = true
-                    LogManager.logInfo(
-                        "Session restored from backup after save failure for DID: \(LogManager.logDID(request.did))"
-                    )
-                } catch {
-                    LogManager.logError(
-                        "Failed to restore session backup for DID: \(LogManager.logDID(request.did)): \(error)"
-                    )
-                }
-            }
-
-            // Always cleanup temporary files in error cases
-            try? backend.delete(key: request.tempKey, namespace: ns, accessGroup: group)
-            // Only drop the backup once its contents are known to be back in place;
-            // deleting the copy we just failed to restore from destroys the session.
-            if restored {
-                try? backend.delete(key: request.backupKey, namespace: ns, accessGroup: group)
-            } else {
-                LogManager.logError(
-                    "Keeping the session backup for DID: \(LogManager.logDID(request.did)) because the restore did not complete; getSession can still recover from it"
-                )
-            }
-        }
-    }
-
     /// Errors that can occur during session save operations
     enum SessionSaveError: Error, LocalizedError {
         case temporarySaveFailed(underlying: Error)
@@ -1782,8 +1370,6 @@ public actor KeychainStorage {
     ///   successful reads is reported as nil, because callers delete state on nil.
     public func getSession(for did: String, bypassCache: Bool = false) async throws -> Session? {
         let key = makeKey("session", did: did)
-        let tempKey = makeKey("session.temp", did: did)
-        let backupKey = makeKey("session.backup", did: did)
         let pendingKey = makeKey("session.pending", did: did)
         var readErrors: [Error] = []
 
@@ -1794,57 +1380,30 @@ public actor KeychainStorage {
             )
             throw primaryError
         }
-        let primary = decodeSession(primaryRead.data)
+        var primary = decodeSession(primaryRead.data)
 
         let pKey = scopeKey(for: did)
         let hasChecked = checkedPendingDIDs.contains(did)
         let knownGen = Self.pendingSessionState.withLock { $0.knownGenerations[pKey] }
-        let isKnown = knownGen != nil
-        let shouldCheckPending = bypassCache || (primary == nil) || isKnown || !hasChecked
+        let shouldCheckPending = bypassCache || (primary == nil) || (knownGen != nil) || !hasChecked
 
         if shouldCheckPending {
             let pendingRead = await readSessionCopy(pendingKey, for: did, bypassCache: bypassCache)
             if let error = pendingRead.error { readErrors.append(error) }
-            if let pending = decodeSession(pendingRead.data) {
-                if primary == nil || pending.createdAt > primary!.createdAt {
-                    LogManager.logInfo(
-                        "Promoting pending session to primary for DID: \(LogManager.logDID(did))"
-                    )
-                    if let data = try? encoder.encode(pending) {
-                        do {
-                            try await credentialBackend.storeAsync(key: key, value: data, namespace: namespace, accessGroup: accessGroup)
-                            try? await credentialBackend.deleteAsync(key: pendingKey, namespace: namespace, accessGroup: accessGroup)
-                            Self.pendingSessionState.withLock { state in
-                                if let gen = knownGen, state.knownGenerations[pKey] == gen {
-                                    state.knownGenerations.removeValue(forKey: pKey)
-                                }
-                            }
-                            checkedPendingDIDs.insert(did)
-                        } catch {
-                            let token = AccountMutationHub.shared.nextEpoch()
-                            Self.pendingSessionState.withLock { state in
-                                if state.knownGenerations[pKey] == nil {
-                                    state.knownGenerations[pKey] = token
-                                }
-                            }
-                        }
-                    }
-                    return pending
-                } else {
-                    try? await credentialBackend.deleteAsync(key: pendingKey, namespace: namespace, accessGroup: accessGroup)
-                    Self.pendingSessionState.withLock { state in
-                        if let gen = knownGen, state.knownGenerations[pKey] == gen {
-                            state.knownGenerations.removeValue(forKey: pKey)
-                        }
-                    }
-                    checkedPendingDIDs.insert(did)
+            if decodeSession(pendingRead.data) != nil {
+                switch try await reconcilePendingSessionUnderGate(
+                    for: did,
+                    bypassCache: bypassCache,
+                    knownGen: knownGen
+                ) {
+                case let .resolved(session):
+                    return session
+                case let .continueToFallback(gatedPrimary, error):
+                    primary = gatedPrimary
+                    if let error { readErrors.append(error) }
                 }
             } else if pendingRead.data == nil && pendingRead.error == nil {
-                Self.pendingSessionState.withLock { state in
-                    if let gen = knownGen, state.knownGenerations[pKey] == gen {
-                        state.knownGenerations.removeValue(forKey: pKey)
-                    }
-                }
+                clearPendingGenerationIfUnchanged(pKey: pKey, knownGen: knownGen)
                 checkedPendingDIDs.insert(did)
             }
         }
@@ -1854,42 +1413,11 @@ public actor KeychainStorage {
         LogManager.logDebug(
             "Failed to retrieve session from primary location for DID: \(LogManager.logDID(did)), attempting recovery"
         )
-
-        // Primary unreadable: recover the NEWEST of temp/backup. Restoring blindly
-        // could resurrect an already-rotated (single-use) refresh token, so pick by
-        // createdAt and only write back because no readable primary exists.
-        let tempRead = await readSessionCopy(tempKey, for: did)
-        if let error = tempRead.error { readErrors.append(error) }
-        let backupRead = await readSessionCopy(backupKey, for: did)
-        if let error = backupRead.error { readErrors.append(error) }
-        let temp = decodeSession(tempRead.data)
-        let backup = decodeSession(backupRead.data)
-
-        let candidates = [(temp, tempKey, "temporary"), (backup, backupKey, "backup")]
-            .compactMap { session, sourceKey, label in session.map { ($0, sourceKey, label) } }
-            .sorted { $0.0.createdAt > $1.0.createdAt }
-
-        guard let (recovered, sourceKey, label) = candidates.first else {
-            if let firstError = readErrors.first {
-                // No copy was readable and at least one read genuinely failed, so
-                // "no session" is not a supported conclusion: report the failure.
-                LogManager.logError(
-                    "KeychainStorage - No session copy could be read for DID: \(LogManager.logDID(did)) (\(readErrors.count) read failure(s)); reporting the read error instead of absence"
-                )
-                throw firstError
-            }
-            return nil
-        }
-
-        LogManager.logInfo(
-            "Session recovered from \(label) location for DID: \(LogManager.logDID(did))"
+        return try await recoverPrimarySessionUnderGate(
+            for: did,
+            bypassCache: bypassCache,
+            priorReadErrors: readErrors
         )
-        if let data = try? encoder.encode(recovered),
-           (try? await credentialBackend.storeAsync(key: key, value: data, namespace: namespace, accessGroup: accessGroup)) != nil
-        {
-            try? await credentialBackend.deleteAsync(key: sourceKey, namespace: namespace, accessGroup: accessGroup)
-        }
-        return recovered
     }
 
     /// Reads one stored session copy.
@@ -1897,7 +1425,7 @@ public actor KeychainStorage {
     ///   itself failed. A copy that is simply absent yields `(nil, nil)` so the
     ///   caller can fall through to the next candidate without losing the
     ///   distinction between "not stored" and "could not be read".
-    private func readSessionCopy(
+    func readSessionCopy(
         _ copyKey: String, for did: String, bypassCache: Bool = false
     ) async -> (data: Data?, error: Error?) {
         do {
@@ -1915,49 +1443,16 @@ public actor KeychainStorage {
     }
 
     /// Decodes a session from optional raw keychain data, returning nil on any failure.
-    private func decodeSession(_ data: Data?) -> Session? {
+    func decodeSession(_ data: Data?) -> Session? {
         guard let data else { return nil }
         return try? decoder.decode(Session.self, from: data)
     }
 
-    /// Returns true if a decodable stored session for `did` is newer than `session`.
-    /// Used by save paths so interleaved writers converge on the newest session.
-    ///
-    /// Fails closed: if the stored session cannot be read, the write is refused by
-    /// throwing rather than allowed, because the unreadable copy may be newer and a
-    /// single-use refresh token overwritten by an older one is unrecoverable.
-    /// Throwing (rather than silently reporting "stale") is what lets the caller
-    /// fall back to `savePendingSession` instead of believing the write landed.
-    /// A stored session that reads back but cannot be *decoded* is unusable to every
-    /// reader, so overwriting it is the repair path, not a loss.
-    private static func isStaleSessionWrite(
-        _ session: Session,
-        context: StaleCheckContext
-    ) throws -> Bool {
-        let data: Data
-        do {
-            data = try context.backend.retrieve(
-                key: context.key, namespace: context.namespace, accessGroup: context.accessGroup
-            )
-        } catch {
-            if KeychainManager.isItemNotFound(error) { return false }
-            LogManager.logError(
-                "KeychainStorage - Cannot compare against the stored session for DID: \(LogManager.logDID(context.did)): \(error). Refusing the write rather than risk overwriting a newer session."
-            )
-            throw error
-        }
-        let localDecoder = JSONDecoder()
-        guard let existing = try? localDecoder.decode(Session.self, from: data) else {
-            LogManager.logError(
-                "KeychainStorage - Stored session for DID: \(LogManager.logDID(context.did)) could not be decoded; allowing the write to replace it."
-            )
-            return false
-        }
-        return session.createdAt < existing.createdAt
-    }
-
     /// Persists a refreshed session with a single keychain write, for use when the
     public func savePendingSession(_ session: Session, for did: String) async throws {
+        let gateLease = await Self.sessionCommitCoordinator.gate(for: scopeKey(for: did)).acquireLease()
+        defer { gateLease.keepAlive() }
+
         let key = makeKey("session.pending", did: did)
         let data = try encoder.encode(session)
         try await credentialBackend.storeAsync(key: key, value: data, namespace: namespace, accessGroup: accessGroup)
@@ -1972,31 +1467,10 @@ public actor KeychainStorage {
 
     /// Deletes a session from the keychain, including pending/temp/backup copies
     public func deleteSession(for did: String) async throws {
-        var failures: [Error] = []
-        for suffix in ["session", "session.pending", "session.temp", "session.backup"] {
-            do {
-                try credentialBackend.delete(key: makeKey(suffix, did: did), namespace: namespace, accessGroup: accessGroup)
-            } catch {
-                guard KeychainManager.isItemNotFound(error) else {
-                    LogManager.logError(
-                        "KeychainStorage - Failed to delete \(suffix) for DID: \(LogManager.logDID(did)): \(error)"
-                    )
-                    failures.append(error)
-                    continue
-                }
-            }
-        }
+        let gateLease = await Self.sessionCommitCoordinator.gate(for: scopeKey(for: did)).acquireLease()
+        defer { gateLease.keepAlive() }
 
-        if let first = failures.first {
-            LogManager.logError(
-                "KeychainStorage - \(failures.count) session copy/copies survived deletion for DID: \(LogManager.logDID(did)); a later read could resurrect the session"
-            )
-            throw first
-        }
-
-        let pKey = scopeKey(for: did)
-        Self.pendingSessionState.withLock { _ = $0.knownGenerations.removeValue(forKey: pKey) }
-        checkedPendingDIDs.insert(did)
+        try await deleteSessionLocked(for: did)
     }
     // MARK: - Session Backup and Recovery
 
@@ -2174,6 +1648,9 @@ public actor KeychainStorage {
     ///   - nonces: The nonces to save, keyed by domain
     ///   - did: The DID associated with the nonces
     public func saveDPoPNonces(_ nonces: [String: String], for did: String) async throws {
+        let gateLease = await Self.dpopNonceCoordinator.gate(for: scopeKey(for: did)).acquireLease()
+        defer { gateLease.keepAlive() }
+
         let key = makeKey("dpopNonces", did: did)
         let data = try encoder.encode(nonces)
         try await credentialBackend.storeAsync(key: key, value: data, namespace: namespace, accessGroup: accessGroup)
@@ -2215,6 +1692,9 @@ public actor KeychainStorage {
     public func saveDPoPNoncesByJKT(_ noncesByJKT: [String: [String: String]], for did: String)
         async throws
     {
+        let gateLease = await Self.dpopNonceCoordinator.gate(for: scopeKey(for: did)).acquireLease()
+        defer { gateLease.keepAlive() }
+
         let key = makeKey("dpopNoncesByJKT", did: did)
         let data = try encoder.encode(noncesByJKT)
         try await credentialBackend.storeAsync(key: key, value: data, namespace: namespace, accessGroup: accessGroup)
@@ -2415,26 +1895,39 @@ public actor KeychainStorage {
         sessionExists: Bool,
         result: inout AuthStateValidationResult
     ) async throws {
-        // Re-read the account immediately before deleting in case a concurrent
-        // sign-in finished persisting it between our initial checks and now.
-        guard let isStillAbsent = await confirmAccountAbsentBeforeOrphanCleanup(for: did) else {
-            result.unreadableStates.append(did)
-            return
-        }
-        guard isStillAbsent else {
-            LogManager.logInfo(
-                "Skipping orphaned session cleanup for DID \(LogManager.logDID(did)): account now exists"
-            )
-            return
-        }
         if sessionExists {
+            let gateLease = await Self.sessionCommitCoordinator.gate(for: scopeKey(for: did)).acquireLease()
+            defer { gateLease.keepAlive() }
+
+            guard let isStillAbsent = await confirmAccountAbsentBeforeOrphanCleanup(for: did) else {
+                result.unreadableStates.append(did)
+                return
+            }
+            guard isStillAbsent else {
+                LogManager.logInfo(
+                    "Skipping orphaned session cleanup for DID \(LogManager.logDID(did)): account now exists"
+                )
+                return
+            }
             LogManager.logWarning(
                 "Orphaned session detected for DID \(LogManager.logDID(did)): session exists but account missing"
             )
-            try await deleteSession(for: did)
+            try await deleteSessionLocked(for: did)
             result.cleanedOrphanedSessions.append(did)
             LogManager.logInfo("Removed orphaned session for DID \(LogManager.logDID(did))")
         } else {
+            // Re-read the account immediately before deleting in case a concurrent
+            // sign-in finished persisting it between our initial checks and now.
+            guard let isStillAbsent = await confirmAccountAbsentBeforeOrphanCleanup(for: did) else {
+                result.unreadableStates.append(did)
+                return
+            }
+            guard isStillAbsent else {
+                LogManager.logInfo(
+                    "Skipping orphaned session cleanup for DID \(LogManager.logDID(did)): account now exists"
+                )
+                return
+            }
             LogManager.logWarning(
                 "Orphaned gateway session detected for DID \(LogManager.logDID(did)): session exists but account missing"
             )
@@ -2525,47 +2018,7 @@ public actor KeychainStorage {
     /// - Parameter did: The DID for which to recover the session
     /// - Returns: True if recovery was successful, false otherwise
     private func recoverSessionFromBackup(for did: String) async throws -> Bool {
-        let sessionKey = makeKey("session", did: did)
-        let tempSessionKey = makeKey("session.temp", did: did)
-        let backupSessionKey = makeKey("session.backup", did: did)
-
-        // Try temporary location first
-        if let tempData = try? await credentialBackend.retrieveAsync(key: tempSessionKey, namespace: namespace, accessGroup: accessGroup) {
-            do {
-                let session = try decoder.decode(Session.self, from: tempData)
-                guard !session.accessToken.isEmpty else { return false }
-
-                try await credentialBackend.storeAsync(key: sessionKey, value: tempData, namespace: namespace, accessGroup: accessGroup)
-                try? await credentialBackend.deleteAsync(key: tempSessionKey, namespace: namespace, accessGroup: accessGroup)
-
-                LogManager.logDebug(
-                    "Session recovered from temporary location for DID: \(LogManager.logDID(did))"
-                )
-                return true
-            } catch {
-                LogManager.logDebug("Failed to decode session from temporary location: \(error)")
-            }
-        }
-
-        // Try backup location
-        if let backupData = try? await credentialBackend.retrieveAsync(key: backupSessionKey, namespace: namespace, accessGroup: accessGroup) {
-            do {
-                let session = try decoder.decode(Session.self, from: backupData)
-                guard !session.accessToken.isEmpty else { return false }
-
-                try await credentialBackend.storeAsync(key: sessionKey, value: backupData, namespace: namespace, accessGroup: accessGroup)
-                try? await credentialBackend.deleteAsync(key: backupSessionKey, namespace: namespace, accessGroup: accessGroup)
-
-                LogManager.logDebug(
-                    "Session recovered from backup location for DID: \(LogManager.logDID(did))"
-                )
-                return true
-            } catch {
-                LogManager.logDebug("Failed to decode session from backup location: \(error)")
-            }
-        }
-
-        return false
+        try await recoverSessionFromBackupUnderGate(for: did)
     }
 
     /// Cleans up temporary and backup files that might have been left behind from interrupted operations
@@ -2577,23 +2030,8 @@ public actor KeychainStorage {
             dids = try await listAccountDIDs()
         }
 
-        let tempKeyPrefixes = ["session.temp", "account.temp", "session.backup", "account.backup"]
         for did in dids {
-            for prefix in tempKeyPrefixes {
-                let key = makeKey(prefix, did: did)
-                if credentialBackend.isNegativelyCached(
-                    key: key,
-                    namespace: namespace,
-                    accessGroup: accessGroup
-                ) {
-                    continue
-                }
-                try? await credentialBackend.deleteAsync(
-                    key: key,
-                    namespace: namespace,
-                    accessGroup: accessGroup
-                )
-            }
+            await cleanupTemporaryFiles(forDID: did)
         }
 
         LogManager.logDebug("Cleaned up temporary keychain files")
@@ -2651,7 +2089,7 @@ public actor KeychainStorage {
     ///   - did: Optional DID to associate with the key
     ///   - stateToken: Optional state token to associate with the key
     /// - Returns: A formatted key string
-    private func makeKey(_ base: String, did: String? = nil, stateToken: String? = nil) -> String {
+    func makeKey(_ base: String, did: String? = nil, stateToken: String? = nil) -> String {
         if let did = did {
             return "\(base).\(did)"
         } else if let stateToken = stateToken {
@@ -2664,6 +2102,9 @@ public actor KeychainStorage {
     /// Adds a DID to the accounts list.
     /// - Parameter did: The DID to add
     private func addToAccountsList(_ did: String) async throws {
+        let gateLease = await Self.accountsListCoordinator.gate(for: gatewayMutationScopeKey).acquireLease()
+        defer { gateLease.keepAlive() }
+
         let key = makeKey("accountDIDs")
         var dids = try await accountDIDsForRewrite()
 
@@ -2691,11 +2132,14 @@ public actor KeychainStorage {
     /// Removes a DID from the accounts list.
     /// - Parameter did: The DID to remove
     private func removeFromAccountsList(_ did: String) async throws {
+        let gateLease = await Self.accountsListCoordinator.gate(for: gatewayMutationScopeKey).acquireLease()
+        defer { gateLease.keepAlive() }
+
         let key = makeKey("accountDIDs")
         var dids = try await accountDIDsForRewrite()
 
         dids.removeAll { $0 == did }
         let data = try encoder.encode(dids)
-        try credentialBackend.store(key: key, value: data, namespace: namespace, accessGroup: accessGroup)
+        try await credentialBackend.storeAsync(key: key, value: data, namespace: namespace, accessGroup: accessGroup)
     }
 }
