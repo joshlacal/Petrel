@@ -156,12 +156,69 @@
             var attributes: [String: Any] = [:]
 
             #if os(macOS)
-                // Disable iCloud sync for app-specific keychain items on macOS
+                // Use the Data Protection Keychain on macOS so kSecAttrAccessGroup scopes items
+                // consistently across the main app and companion extensions, and disable iCloud sync.
+                attributes[kSecUseDataProtectionKeychain as String] = true
                 attributes[kSecAttrSynchronizable as String] = false
             #endif
 
             return attributes
         }
+
+        #if os(macOS)
+            /// Returns true when a DEBUG runtime-fixture keychain is active.
+            /// FixtureKeychain stores all items in a single flat JSON file and ignores
+            /// kSecUseDataProtectionKeychain, so legacy fallback and legacy cleanup must be skipped.
+            private var isFixtureKeychainActive: Bool {
+                #if DEBUG
+                    return operations.isLive && FixtureLaunch.keychain != nil
+                #else
+                    return false
+                #endif
+            }
+
+            private static func legacyScopeAttributes() -> [String: Any] {
+                [kSecUseDataProtectionKeychain as String: false]
+            }
+
+            private func legacyGenericPasswordQuery(namespacedKey: String) -> [String: Any] {
+                [
+                    kSecClass as String: kSecClassGenericPassword,
+                    kSecAttrAccount as String: namespacedKey,
+                    kSecUseDataProtectionKeychain as String: false,
+                ]
+            }
+
+            private func legacySecKeyQuery(tagData: Data) -> [String: Any] {
+                [
+                    kSecClass as String: kSecClassKey,
+                    kSecAttrApplicationTag as String: tagData,
+                    kSecUseDataProtectionKeychain as String: false,
+                ]
+            }
+
+            private func deleteLegacyGenericPasswordIfNeeded(namespacedKey: String) {
+                guard !isFixtureKeychainActive else { return }
+                let legacyStatus = operations.delete(
+                    legacyGenericPasswordQuery(namespacedKey: namespacedKey) as CFDictionary
+                )
+                if legacyStatus != errSecSuccess && legacyStatus != errSecItemNotFound {
+                    LogManager.logWarning(
+                        "AppleKeychainStore - Failed to delete legacy item for key \(namespacedKey): \(legacyStatus)"
+                    )
+                }
+            }
+
+            private func deleteLegacySecKeyIfNeeded(tagData: Data, keyTag: String) {
+                guard !isFixtureKeychainActive else { return }
+                let legacyStatus = operations.delete(legacySecKeyQuery(tagData: tagData) as CFDictionary)
+                if legacyStatus != errSecSuccess && legacyStatus != errSecItemNotFound {
+                    LogManager.logWarning(
+                        "AppleKeychainStore - Failed to delete legacy SecKey for tag \(keyTag): \(legacyStatus)"
+                    )
+                }
+            }
+        #endif
 
         /// Returns access group attributes (explicit group or resolved default group).
         /// Fails closed with KeychainError.storageUnavailable if no access group can be resolved.
@@ -210,17 +267,13 @@
                 kSecAttrAccessible as String: Self.defaultAccessibility,
             ]
 
-            let updateStatus = operations.update(
-                searchQuery as CFDictionary, updateAttributes as CFDictionary
-            )
+            let updateStatus = operations.update(searchQuery as CFDictionary, updateAttributes as CFDictionary)
             if updateStatus == errSecSuccess {
-                LogManager.logDebug("AppleKeychainStore - Successfully updated item for key \(namespacedKey).")
+                completeGenericPasswordStore(namespacedKey: namespacedKey, logMessage: "AppleKeychainStore - Successfully updated item for key \(namespacedKey).")
                 return
             }
             guard updateStatus == errSecItemNotFound else {
-                LogManager.logError(
-                    "AppleKeychainStore - Failed to update item for key \(namespacedKey). Status: \(updateStatus)"
-                )
+                LogManager.logError("AppleKeychainStore - Failed to update item for key \(namespacedKey). Status: \(updateStatus)")
                 throw KeychainError.itemStoreError(status: Int(updateStatus))
             }
 
@@ -229,44 +282,56 @@
             addQuery[kSecAttrAccessible as String] = Self.defaultAccessibility
             let addStatus = operations.add(addQuery as CFDictionary, nil)
             if addStatus == errSecSuccess {
-                LogManager.logDebug("AppleKeychainStore - Successfully stored item for key \(namespacedKey).")
+                completeGenericPasswordStore(namespacedKey: namespacedKey, logMessage: "AppleKeychainStore - Successfully stored item for key \(namespacedKey).")
                 return
             }
             guard addStatus == errSecDuplicateItem else {
-                LogManager.logError(
-                    "AppleKeychainStore - Failed to store item for key \(namespacedKey). Status: \(addStatus)"
-                )
+                LogManager.logError("AppleKeychainStore - Failed to store item for key \(namespacedKey). Status: \(addStatus)")
                 throw KeychainError.itemStoreError(status: Int(addStatus))
             }
 
-            let retryStatus = operations.update(
-                searchQuery as CFDictionary, updateAttributes as CFDictionary
-            )
+            let retryStatus = operations.update(searchQuery as CFDictionary, updateAttributes as CFDictionary)
             guard retryStatus == errSecSuccess else {
-                LogManager.logError(
-                    "AppleKeychainStore - Duplicate item for key \(namespacedKey); update fallback failed. Status: \(retryStatus)"
-                )
+                LogManager.logError("AppleKeychainStore - Duplicate item for key \(namespacedKey); update fallback failed. Status: \(retryStatus)")
                 throw KeychainError.itemStoreError(status: Int(retryStatus))
             }
-            LogManager.logDebug(
-                "AppleKeychainStore - Updated existing item for key \(namespacedKey) after duplicate add."
-            )
+            completeGenericPasswordStore(namespacedKey: namespacedKey, logMessage: "AppleKeychainStore - Updated existing item for key \(namespacedKey) after duplicate add.")
+        }
+
+        private func completeGenericPasswordStore(namespacedKey: String, logMessage: String) {
+            #if os(macOS)
+                deleteLegacyGenericPasswordIfNeeded(namespacedKey: namespacedKey)
+            #endif
+            LogManager.logDebug(logMessage)
         }
 
         func retrieve(key: String, namespace: String, accessGroup: String?) throws -> Data {
             let namespacedKey = "\(namespace).\(key)"
+            let groupAttributes = try accessGroupAttributes(accessGroup)
 
-            let query: [String: Any] = [
+            let baseQuery: [String: Any] = [
                 kSecClass as String: kSecClassGenericPassword,
                 kSecAttrAccount as String: namespacedKey,
-                kSecReturnData as String: kCFBooleanTrue!,
-                kSecMatchLimit as String: kSecMatchLimitOne,
-            ].merging(try accessGroupAttributes(accessGroup)) { _, new in new }
+            ]
+            .merging(Self.platformSpecificAttributes()) { _, new in new }
+            .merging(groupAttributes) { _, new in new }
+
+            var query = baseQuery
+            query[kSecReturnData as String] = kCFBooleanTrue!
+            query[kSecMatchLimit as String] = kSecMatchLimitOne
 
             var item: CFTypeRef?
             let status = operations.copyMatching(query as CFDictionary, &item)
 
             if status == errSecItemNotFound {
+                #if os(macOS)
+                    if !isFixtureKeychainActive {
+                        return try migrateLegacyGenericPasswordIfPresent(
+                            namespacedKey: namespacedKey,
+                            dataProtectionBaseQuery: baseQuery
+                        )
+                    }
+                #endif
                 // Item not found is expected in many cases (e.g., gateway mode doesn't use regular sessions)
                 // Log at debug level to avoid spamming logs
                 LogManager.logDebug("AppleKeychainStore - Item not found for key \(namespacedKey).")
@@ -290,6 +355,88 @@
             return data
         }
 
+        #if os(macOS)
+            private func migrateLegacyGenericPasswordIfPresent(
+                namespacedKey: String,
+                dataProtectionBaseQuery: [String: Any]
+            ) throws -> Data {
+                let legacyBaseQuery = legacyGenericPasswordQuery(namespacedKey: namespacedKey)
+                var legacyQuery = legacyBaseQuery
+                legacyQuery[kSecReturnData as String] = kCFBooleanTrue!
+                legacyQuery[kSecMatchLimit as String] = kSecMatchLimitOne
+
+                var legacyItem: CFTypeRef?
+                let legacyStatus = operations.copyMatching(legacyQuery as CFDictionary, &legacyItem)
+                if legacyStatus == errSecItemNotFound {
+                    LogManager.logDebug("AppleKeychainStore - Item not found for key \(namespacedKey).")
+                    throw KeychainError.itemRetrievalError(status: Int(legacyStatus))
+                }
+                guard legacyStatus == errSecSuccess else {
+                    LogManager.logError(
+                        "AppleKeychainStore - Failed to retrieve legacy item for key \(namespacedKey). Status: \(legacyStatus)"
+                    )
+                    throw KeychainError.itemRetrievalError(status: Int(legacyStatus))
+                }
+                guard let legacyData = legacyItem as? Data else {
+                    LogManager.logError("AppleKeychainStore - Legacy data format error for key \(namespacedKey).")
+                    throw KeychainError.dataFormatError
+                }
+
+                var addAttrs = dataProtectionBaseQuery
+                addAttrs[kSecValueData as String] = legacyData
+                addAttrs[kSecAttrAccessible as String] = Self.defaultAccessibility
+                let addStatus = operations.add(addAttrs as CFDictionary, nil)
+
+                switch addStatus {
+                case errSecSuccess:
+                    deleteLegacyGenericPasswordIfNeeded(namespacedKey: namespacedKey)
+                    LogManager.logDebug(
+                        "AppleKeychainStore - Migrated legacy item to Data Protection Keychain for key \(namespacedKey)."
+                    )
+                    return legacyData
+                case errSecDuplicateItem:
+                    // Concurrent migration race (e.g., main app and companion extension):
+                    // the item is already promoted in the Data Protection Keychain. Remove the legacy copy
+                    // and re-read the authoritative Data Protection value.
+                    deleteLegacyGenericPasswordIfNeeded(namespacedKey: namespacedKey)
+                    return try rereadDataProtectionGenericPassword(
+                        namespacedKey: namespacedKey,
+                        dataProtectionBaseQuery: dataProtectionBaseQuery
+                    )
+                default:
+                    // Never delete the legacy copy if writing to the Data Protection Keychain failed.
+                    LogManager.logError(
+                        "AppleKeychainStore - Failed to migrate legacy item to Data Protection Keychain for key \(namespacedKey). Status: \(addStatus)"
+                    )
+                    throw KeychainError.itemStoreError(status: Int(addStatus))
+                }
+            }
+
+            private func rereadDataProtectionGenericPassword(
+                namespacedKey: String,
+                dataProtectionBaseQuery: [String: Any]
+            ) throws -> Data {
+                var rereadQuery = dataProtectionBaseQuery
+                rereadQuery[kSecReturnData as String] = kCFBooleanTrue!
+                rereadQuery[kSecMatchLimit as String] = kSecMatchLimitOne
+                var rereadItem: CFTypeRef?
+                let rereadStatus = operations.copyMatching(rereadQuery as CFDictionary, &rereadItem)
+                guard rereadStatus == errSecSuccess else {
+                    LogManager.logError(
+                        "AppleKeychainStore - Failed to re-read Data Protection item after migration race for key \(namespacedKey). Status: \(rereadStatus)"
+                    )
+                    throw KeychainError.itemRetrievalError(status: Int(rereadStatus))
+                }
+                guard let rereadData = rereadItem as? Data else {
+                    LogManager.logError(
+                        "AppleKeychainStore - Data format error re-reading item after migration race for key \(namespacedKey)."
+                    )
+                    throw KeychainError.dataFormatError
+                }
+                return rereadData
+            }
+        #endif
+
         func delete(key: String, namespace: String, accessGroup: String?) throws {
             let namespacedKey = "\(namespace).\(key)"
             LogManager.logDebug("AppleKeychainStore: Attempting to delete key: \(namespacedKey)")
@@ -297,7 +444,9 @@
             let query: [String: Any] = [
                 kSecClass as String: kSecClassGenericPassword,
                 kSecAttrAccount as String: namespacedKey,
-            ].merging(try accessGroupAttributes(accessGroup)) { _, new in new }
+            ]
+            .merging(Self.platformSpecificAttributes()) { _, new in new }
+            .merging(try accessGroupAttributes(accessGroup)) { _, new in new }
 
             let status = operations.delete(query as CFDictionary)
             LogManager.logDebug("AppleKeychainStore: Delete status for key \(namespacedKey): \(status)")
@@ -308,6 +457,23 @@
                 )
                 throw KeychainError.itemStoreError(status: Int(status))
             }
+
+            #if os(macOS)
+                if !isFixtureKeychainActive {
+                    let legacyStatus = operations.delete(
+                        legacyGenericPasswordQuery(namespacedKey: namespacedKey) as CFDictionary
+                    )
+                    LogManager.logDebug(
+                        "AppleKeychainStore: Legacy delete status for key \(namespacedKey): \(legacyStatus)"
+                    )
+                    if legacyStatus != errSecSuccess, legacyStatus != errSecItemNotFound {
+                        LogManager.logError(
+                            "AppleKeychainStore - Failed to delete legacy item for key \(namespacedKey). Status: \(legacyStatus)"
+                        )
+                        throw KeychainError.itemStoreError(status: Int(legacyStatus))
+                    }
+                }
+            #endif
 
             LogManager.logDebug(
                 "AppleKeychainStore: Successfully deleted item for key \(namespacedKey). Status: \(status)"
@@ -336,12 +502,38 @@
             withNamespacePrefix namespace: String,
             accessGroup: String?
         ) throws -> Bool {
+            let groupAttributes = try accessGroupAttributes(accessGroup)
+            let primaryScope = Self.platformSpecificAttributes().merging(groupAttributes) { _, new in new }
+            let primarySucceeded = deleteGenericPasswords(
+                withNamespacePrefix: namespace,
+                scopeAttributes: primaryScope
+            )
+            guard primarySucceeded else {
+                return false
+            }
+
+            #if os(macOS)
+                if !isFixtureKeychainActive {
+                    return deleteGenericPasswords(
+                        withNamespacePrefix: namespace,
+                        scopeAttributes: Self.legacyScopeAttributes()
+                    )
+                }
+            #endif
+
+            return true
+        }
+
+        private func deleteGenericPasswords(
+            withNamespacePrefix namespace: String,
+            scopeAttributes: [String: Any]
+        ) -> Bool {
             // Query to get all generic passwords
             let query: [String: Any] = [
                 kSecClass as String: kSecClassGenericPassword,
                 kSecMatchLimit as String: kSecMatchLimitAll,
                 kSecReturnAttributes as String: true,
-            ].merging(try accessGroupAttributes(accessGroup)) { _, new in new }
+            ].merging(scopeAttributes) { _, new in new }
 
             var result: AnyObject?
             let status = operations.copyMatching(query as CFDictionary, &result)
@@ -361,10 +553,10 @@
                         let deleteQuery: [String: Any] = [
                             kSecClass as String: kSecClassGenericPassword,
                             kSecAttrAccount as String: account,
-                        ].merging(try accessGroupAttributes(accessGroup)) { _, new in new }
+                        ].merging(scopeAttributes) { _, new in new }
 
                         let deleteStatus = operations.delete(deleteQuery as CFDictionary)
-                        if deleteStatus != errSecSuccess {
+                        if deleteStatus != errSecSuccess && deleteStatus != errSecItemNotFound {
                             LogManager.logError(
                                 "AppleKeychainStore - Failed to delete item \(account): \(deleteStatus)"
                             )
@@ -394,12 +586,38 @@
             withNamespacePrefix namespace: String,
             accessGroup: String?
         ) throws -> Bool {
+            let groupAttributes = try accessGroupAttributes(accessGroup)
+            let primaryScope = Self.platformSpecificAttributes().merging(groupAttributes) { _, new in new }
+            let primarySucceeded = deleteCryptoKeys(
+                withNamespacePrefix: namespace,
+                scopeAttributes: primaryScope
+            )
+            guard primarySucceeded else {
+                return false
+            }
+
+            #if os(macOS)
+                if !isFixtureKeychainActive {
+                    return deleteCryptoKeys(
+                        withNamespacePrefix: namespace,
+                        scopeAttributes: Self.legacyScopeAttributes()
+                    )
+                }
+            #endif
+
+            return true
+        }
+
+        private func deleteCryptoKeys(
+            withNamespacePrefix namespace: String,
+            scopeAttributes: [String: Any]
+        ) -> Bool {
             // Query to get all keys
             let query: [String: Any] = [
                 kSecClass as String: kSecClassKey,
                 kSecMatchLimit as String: kSecMatchLimitAll,
                 kSecReturnAttributes as String: true,
-            ].merging(try accessGroupAttributes(accessGroup)) { _, new in new }
+            ].merging(scopeAttributes) { _, new in new }
 
             var result: AnyObject?
             let status = operations.copyMatching(query as CFDictionary, &result)
@@ -421,10 +639,10 @@
                         let deleteQuery: [String: Any] = [
                             kSecClass as String: kSecClassKey,
                             kSecAttrApplicationTag as String: tagData,
-                        ].merging(try accessGroupAttributes(accessGroup)) { _, new in new }
+                        ].merging(scopeAttributes) { _, new in new }
 
                         let deleteStatus = operations.delete(deleteQuery as CFDictionary)
-                        if deleteStatus != errSecSuccess {
+                        if deleteStatus != errSecSuccess && deleteStatus != errSecItemNotFound {
                             LogManager.logError(
                                 "AppleKeychainStore - Failed to delete key \(tagString): \(deleteStatus)"
                             )
@@ -648,26 +866,26 @@
                     throw KeychainError.dataFormatError
                 }
 
-                let query: [String: Any] = [
+                let groupAttributes = try accessGroupAttributes(accessGroup)
+                let baseQuery: [String: Any] = [
                     kSecClass as String: kSecClassKey,
                     kSecAttrApplicationTag as String: tagData,
-                    kSecValueRef as String: secKey,
-                    kSecAttrAccessible as String: Self.defaultAccessibility,
-                    kSecAttrSynchronizable as String: false,
-                ].merging(try accessGroupAttributes(accessGroup)) { _, new in new }
+                ]
+                .merging(Self.platformSpecificAttributes()) { _, new in new }
+                .merging(groupAttributes) { _, new in new }
+
+                var query = baseQuery
+                query[kSecValueRef as String] = secKey
+                query[kSecAttrAccessible as String] = Self.defaultAccessibility
 
                 let status = operations.add(query as CFDictionary, nil)
                 if status == errSecDuplicateItem {
                     // Try update
-                    let updateQuery: [String: Any] = [
-                        kSecClass as String: kSecClassKey,
-                        kSecAttrApplicationTag as String: tagData,
-                    ].merging(try accessGroupAttributes(accessGroup)) { _, new in new }
                     let updateAttributes: [String: Any] = [
                         kSecValueRef as String: secKey,
                     ]
                     let updateStatus = operations.update(
-                        updateQuery as CFDictionary, updateAttributes as CFDictionary
+                        baseQuery as CFDictionary, updateAttributes as CFDictionary
                     )
                     guard updateStatus == errSecSuccess else {
                         LogManager.logError("AppleKeychainStore - macOS SecKey update failed: \(updateStatus)")
@@ -679,6 +897,7 @@
                         )
                         return
                     }
+                    deleteLegacySecKeyIfNeeded(tagData: tagData, keyTag: keyTag)
                     LogManager.logDebug("AppleKeychainStore - macOS SecKey updated for tag \(keyTag)")
                 } else if status != errSecSuccess {
                     LogManager.logError("AppleKeychainStore - macOS SecKey add failed: \(status)")
@@ -690,6 +909,7 @@
                     )
                     return
                 } else {
+                    deleteLegacySecKeyIfNeeded(tagData: tagData, keyTag: keyTag)
                     LogManager.logDebug("AppleKeychainStore - macOS SecKey added for tag \(keyTag)")
                 }
             }
@@ -719,21 +939,39 @@
                 accessGroup: String?
             ) throws -> Data {
                 // First try to retrieve as SecKey
-                if let representation = try? retrieveDPoPKeyRepresentationAsSecKeymacOS(
-                    keyTag: keyTag,
-                    accessGroup: accessGroup
-                ) {
-                    return representation
+                do {
+                    return try retrieveDPoPKeyRepresentationAsSecKeymacOS(
+                        keyTag: keyTag,
+                        accessGroup: accessGroup
+                    )
+                } catch let error as KeychainError {
+                    // Only fall back to password storage when the SecKey item is genuinely absent.
+                    // Propagate migration write errors or storage unavailability instead of masking them.
+                    if case let .itemRetrievalError(status) = error, status == Int(errSecItemNotFound) {
+                        LogManager.logDebug(
+                            "AppleKeychainStore - SecKey not found, trying password fallback for tag: \(keyTag)"
+                        )
+                    } else {
+                        throw error
+                    }
                 }
 
-                // Fallback: try to retrieve as password
-                LogManager.logDebug(
-                    "AppleKeychainStore - SecKey retrieval failed, trying password fallback for tag: \(keyTag)"
-                )
                 return try retrieveDPoPKeyRepresentationAsPasswordmacOS(
                     keyTag: keyTag,
                     accessGroup: accessGroup
                 )
+            }
+
+            private func extractExternalRepresentation(from secKeyRef: CFTypeRef) throws -> Data {
+                var error: Unmanaged<CFError>?
+                guard let keyData = SecKeyCopyExternalRepresentation(secKeyRef as! SecKey, &error) else {
+                    let errorDescription = error?.takeRetainedValue().localizedDescription ?? "unknown error"
+                    LogManager.logError(
+                        "AppleKeychainStore - Failed to extract data from SecKey: \(errorDescription)"
+                    )
+                    throw KeychainError.unableToCreateKey
+                }
+                return keyData as Data
             }
 
             private func retrieveDPoPKeyRepresentationAsSecKeymacOS(
@@ -744,15 +982,28 @@
                     throw KeychainError.dataFormatError
                 }
 
-                let query: [String: Any] = [
+                let groupAttributes = try accessGroupAttributes(accessGroup)
+                let baseQuery: [String: Any] = [
                     kSecClass as String: kSecClassKey,
                     kSecAttrApplicationTag as String: tagData,
-                    kSecReturnRef as String: kCFBooleanTrue!,
-                    kSecMatchLimit as String: kSecMatchLimitOne,
-                ].merging(try accessGroupAttributes(accessGroup)) { _, new in new }
+                ]
+                .merging(Self.platformSpecificAttributes()) { _, new in new }
+                .merging(groupAttributes) { _, new in new }
+
+                var query = baseQuery
+                query[kSecReturnRef as String] = kCFBooleanTrue!
+                query[kSecMatchLimit as String] = kSecMatchLimitOne
 
                 var item: CFTypeRef?
                 let status = operations.copyMatching(query as CFDictionary, &item)
+
+                if status == errSecItemNotFound, !isFixtureKeychainActive {
+                    return try migrateLegacySecKeyIfPresent(
+                        keyTag: keyTag,
+                        tagData: tagData,
+                        dataProtectionBaseQuery: baseQuery
+                    )
+                }
 
                 guard status == errSecSuccess, let secKey = item else {
                     LogManager.logDebug(
@@ -761,20 +1012,108 @@
                     throw KeychainError.itemRetrievalError(status: Int(status))
                 }
 
-                // Convert SecKey back to raw data
-                var error: Unmanaged<CFError>?
-                guard let keyData = SecKeyCopyExternalRepresentation(secKey as! SecKey, &error) else {
-                    let errorDescription = error?.takeRetainedValue().localizedDescription ?? "unknown error"
-                    LogManager.logError(
-                        "AppleKeychainStore - Failed to extract data from SecKey: \(errorDescription)"
-                    )
-                    throw KeychainError.unableToCreateKey
-                }
-
+                let keyData = try extractExternalRepresentation(from: secKey)
                 LogManager.logDebug(
                     "AppleKeychainStore - Successfully retrieved DPoP key representation as SecKey for tag \(keyTag)"
                 )
-                return keyData as Data
+                return keyData
+            }
+
+            private func migrateLegacySecKeyIfPresent(
+                keyTag: String,
+                tagData: Data,
+                dataProtectionBaseQuery: [String: Any]
+            ) throws -> Data {
+                var legacyQuery = legacySecKeyQuery(tagData: tagData)
+                legacyQuery[kSecReturnRef as String] = kCFBooleanTrue!
+                legacyQuery[kSecMatchLimit as String] = kSecMatchLimitOne
+
+                var legacyItem: CFTypeRef?
+                let legacyStatus = operations.copyMatching(legacyQuery as CFDictionary, &legacyItem)
+                if legacyStatus == errSecItemNotFound {
+                    LogManager.logDebug(
+                        "AppleKeychainStore - SecKey not found for tag \(keyTag). Status: \(legacyStatus)"
+                    )
+                    throw KeychainError.itemRetrievalError(status: Int(legacyStatus))
+                }
+                guard legacyStatus == errSecSuccess, let legacySecKey = legacyItem else {
+                    LogManager.logError(
+                        "AppleKeychainStore - Failed to retrieve legacy SecKey for tag \(keyTag). Status: \(legacyStatus)"
+                    )
+                    throw KeychainError.itemRetrievalError(status: Int(legacyStatus))
+                }
+
+                let legacyKeyData = try extractExternalRepresentation(from: legacySecKey)
+                let dpSecKey = try createInMemoryP256SecKey(from: legacyKeyData, keyTag: keyTag)
+
+                var addAttrs = dataProtectionBaseQuery
+                addAttrs[kSecValueRef as String] = dpSecKey
+                addAttrs[kSecAttrAccessible as String] = Self.defaultAccessibility
+                let addStatus = operations.add(addAttrs as CFDictionary, nil)
+
+                switch addStatus {
+                case errSecSuccess:
+                    deleteLegacySecKeyIfNeeded(tagData: tagData, keyTag: keyTag)
+                    LogManager.logDebug(
+                        "AppleKeychainStore - Migrated legacy SecKey to Data Protection Keychain for tag \(keyTag)."
+                    )
+                    return legacyKeyData
+                case errSecDuplicateItem:
+                    // Concurrent migration race: remove the legacy copy and re-read the authoritative
+                    // Data Protection SecKey.
+                    deleteLegacySecKeyIfNeeded(tagData: tagData, keyTag: keyTag)
+                    return try rereadDataProtectionSecKey(
+                        keyTag: keyTag,
+                        dataProtectionBaseQuery: dataProtectionBaseQuery
+                    )
+                default:
+                    // Never delete the legacy copy if writing to the Data Protection Keychain failed.
+                    LogManager.logError(
+                        "AppleKeychainStore - Failed to migrate legacy SecKey to Data Protection Keychain for tag \(keyTag). Status: \(addStatus)"
+                    )
+                    throw KeychainError.itemStoreError(status: Int(addStatus))
+                }
+            }
+
+            private func createInMemoryP256SecKey(from keyData: Data, keyTag: String) throws -> SecKey {
+                let keyAttributes: [String: Any] = [
+                    kSecAttrKeyType as String: kSecAttrKeyTypeECSECPrimeRandom,
+                    kSecAttrKeyClass as String: kSecAttrKeyClassPrivate,
+                    kSecAttrKeySizeInBits as String: 256,
+                ]
+                var createError: Unmanaged<CFError>?
+                guard
+                    let secKey = SecKeyCreateWithData(
+                        keyData as CFData,
+                        keyAttributes as CFDictionary,
+                        &createError
+                    )
+                else {
+                    let errorDescription = createError?.takeRetainedValue().localizedDescription ?? "unknown error"
+                    LogManager.logError(
+                        "AppleKeychainStore - Failed to recreate SecKey during migration for tag \(keyTag): \(errorDescription)"
+                    )
+                    throw KeychainError.unableToCreateKey
+                }
+                return secKey
+            }
+
+            private func rereadDataProtectionSecKey(
+                keyTag: String,
+                dataProtectionBaseQuery: [String: Any]
+            ) throws -> Data {
+                var rereadQuery = dataProtectionBaseQuery
+                rereadQuery[kSecReturnRef as String] = kCFBooleanTrue!
+                rereadQuery[kSecMatchLimit as String] = kSecMatchLimitOne
+                var rereadItem: CFTypeRef?
+                let rereadStatus = operations.copyMatching(rereadQuery as CFDictionary, &rereadItem)
+                guard rereadStatus == errSecSuccess, let rereadSecKey = rereadItem else {
+                    LogManager.logError(
+                        "AppleKeychainStore - Failed to re-read Data Protection SecKey after migration race for tag \(keyTag). Status: \(rereadStatus)"
+                    )
+                    throw KeychainError.itemRetrievalError(status: Int(rereadStatus))
+                }
+                return try extractExternalRepresentation(from: rereadSecKey)
             }
 
             private func retrieveDPoPKeyRepresentationAsPasswordmacOS(
@@ -797,7 +1136,7 @@
                     LogManager.logError(
                         "AppleKeychainStore - Failed to retrieve DPoP key as password for tag \(keyTag): \(error)"
                     )
-                    throw KeychainError.itemRetrievalError(status: Int(errSecItemNotFound))
+                    throw error
                 }
             }
 
@@ -812,20 +1151,12 @@
                 // Both representations are live key material — retrieval reads either — so
                 // attempt both deletions independently and only then report the first
                 // failure; a SecKey failure must not strand the password fallback.
-                var firstFailure: any Error?
-
-                let keyQuery: [String: Any] = [
-                    kSecClass as String: kSecClassKey,
-                    kSecAttrApplicationTag as String: tagData,
-                ].merging(try accessGroupAttributes(accessGroup)) { _, new in new }
-                let keyStatus = operations.delete(keyQuery as CFDictionary)
-                LogManager.logDebug("AppleKeychainStore - macOS SecKey delete status: \(keyStatus)")
-                if keyStatus != errSecSuccess, keyStatus != errSecItemNotFound {
-                    LogManager.logError(
-                        "AppleKeychainStore - Failed to delete macOS SecKey for tag \(keyTag). Status: \(keyStatus)"
-                    )
-                    firstFailure = KeychainError.deletionError(status: Int(keyStatus))
-                }
+                let groupAttributes = try accessGroupAttributes(accessGroup)
+                var firstFailure: (any Error)? = deleteDPoPSecKeymacOS(
+                    tagData: tagData,
+                    keyTag: keyTag,
+                    groupAttributes: groupAttributes
+                )
 
                 // Delete password fallback (tolerates a missing item)
                 let passwordKey = "\(keyTag).password"
@@ -843,6 +1174,37 @@
                 if let firstFailure {
                     throw firstFailure
                 }
+            }
+
+            private func deleteDPoPSecKeymacOS(
+                tagData: Data,
+                keyTag: String,
+                groupAttributes: [String: Any]
+            ) -> (any Error)? {
+                let keyQuery: [String: Any] = [
+                    kSecClass as String: kSecClassKey,
+                    kSecAttrApplicationTag as String: tagData,
+                ]
+                .merging(Self.platformSpecificAttributes()) { _, new in new }
+                .merging(groupAttributes) { _, new in new }
+                let keyStatus = operations.delete(keyQuery as CFDictionary)
+                LogManager.logDebug("AppleKeychainStore - macOS SecKey delete status: \(keyStatus)")
+                if keyStatus != errSecSuccess, keyStatus != errSecItemNotFound {
+                    LogManager.logError(
+                        "AppleKeychainStore - Failed to delete macOS SecKey for tag \(keyTag). Status: \(keyStatus)"
+                    )
+                    return KeychainError.deletionError(status: Int(keyStatus))
+                }
+                guard !isFixtureKeychainActive else { return nil }
+                let legacyKeyStatus = operations.delete(legacySecKeyQuery(tagData: tagData) as CFDictionary)
+                LogManager.logDebug("AppleKeychainStore - macOS legacy SecKey delete status: \(legacyKeyStatus)")
+                if legacyKeyStatus != errSecSuccess, legacyKeyStatus != errSecItemNotFound {
+                    LogManager.logError(
+                        "AppleKeychainStore - Failed to delete legacy macOS SecKey for tag \(keyTag). Status: \(legacyKeyStatus)"
+                    )
+                    return KeychainError.deletionError(status: Int(legacyKeyStatus))
+                }
+                return nil
             }
         #endif
     }
