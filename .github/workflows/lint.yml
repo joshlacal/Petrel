@@ -8,7 +8,7 @@ name: Lint
       - 'Tests/**'
       - '.swiftformat'
       - '.swiftlint.yml'
-      - '.swiftlint-baseline.json'
+      - '.swiftlint-budget.json'
       - 'Scripts/run-swiftlint.sh'
       - 'Scripts/check-swiftlint-baseline.py'
       - '.github/workflows/lint.yml'
@@ -18,7 +18,7 @@ name: Lint
       - 'Tests/**'
       - '.swiftformat'
       - '.swiftlint.yml'
-      - '.swiftlint-baseline.json'
+      - '.swiftlint-budget.json'
       - 'Scripts/run-swiftlint.sh'
       - 'Scripts/check-swiftlint-baseline.py'
       - '.github/workflows/lint.yml'
@@ -69,20 +69,20 @@ jobs:
           fi
 
           if [[ -n "$BASE_REF" ]]; then
-            if git cat-file -e "${BASE_REF}:.swiftlint-baseline.json" 2>/dev/null; then
+            if git cat-file -e "${BASE_REF}:.swiftlint-budget.json" 2>/dev/null; then
+              git show "${BASE_REF}:.swiftlint-budget.json" > "$BASE_BASELINE"
+            elif git cat-file -e "${BASE_REF}:.swiftlint-baseline.json" 2>/dev/null; then
               git show "${BASE_REF}:.swiftlint-baseline.json" > "$BASE_BASELINE"
             else
-              echo "[]" > "$BASE_BASELINE"
+              printf '%s\n' '{"files":{},"schemaVersion":1}' > "$BASE_BASELINE"
             fi
             "$PETREL_PYTHON" Scripts/check-swiftlint-baseline.py \
-              --base "$BASE_BASELINE" \
-              --head .swiftlint-baseline.json
+              --diff-budgets "$BASE_BASELINE" .swiftlint-budget.json
           else
             "$PETREL_PYTHON" Scripts/check-swiftlint-baseline.py \
-              --base .swiftlint-baseline.json \
-              --head .swiftlint-baseline.json
+              --diff-budgets .swiftlint-budget.json .swiftlint-budget.json
           fi
-      - name: SwiftLint (new violations fail; existing ones are in the baseline)
+      - name: SwiftLint (new violations fail; existing ones are in the budget)
         shell: bash
         run: Scripts/run-swiftlint.sh
       - name: SwiftFormat (files listed in .swiftformat --exclude are grandfathered)

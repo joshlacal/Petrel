@@ -76,8 +76,30 @@ fi
 }
 
 cd "$ROOT"
+REPORT_FILE="$(mktemp)"
+trap 'rm -f "$REPORT_FILE"' EXIT
+
+PYTHON_BIN="${PETREL_PYTHON:-python3}"
+SWIFTLINT_RC=0
 if [[ $# -gt 0 ]]; then
-  "$SWIFTLINT_BIN" lint --quiet --strict --force-exclude --baseline .swiftlint-baseline.json -- "$@"
+  "$SWIFTLINT_BIN" lint --reporter json --quiet --force-exclude -- "$@" > "$REPORT_FILE" || SWIFTLINT_RC=$?
+  if [[ "$SWIFTLINT_RC" -ne 0 ]] && [[ "$SWIFTLINT_RC" -ne 2 ]]; then
+    echo "ERROR: swiftlint exited unexpectedly with status ${SWIFTLINT_RC}." >&2
+    exit "$SWIFTLINT_RC"
+  fi
+  "$PYTHON_BIN" "$ROOT/Scripts/check-swiftlint-baseline.py" \
+    --check \
+    --budget .swiftlint-budget.json \
+    --report "$REPORT_FILE" \
+    --files "$@"
 else
-  "$SWIFTLINT_BIN" lint --quiet --strict --baseline .swiftlint-baseline.json
+  "$SWIFTLINT_BIN" lint --reporter json --quiet > "$REPORT_FILE" || SWIFTLINT_RC=$?
+  if [[ "$SWIFTLINT_RC" -ne 0 ]] && [[ "$SWIFTLINT_RC" -ne 2 ]]; then
+    echo "ERROR: swiftlint exited unexpectedly with status ${SWIFTLINT_RC}." >&2
+    exit "$SWIFTLINT_RC"
+  fi
+  "$PYTHON_BIN" "$ROOT/Scripts/check-swiftlint-baseline.py" \
+    --check \
+    --budget .swiftlint-budget.json \
+    --report "$REPORT_FILE"
 fi
