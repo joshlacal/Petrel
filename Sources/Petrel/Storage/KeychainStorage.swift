@@ -1712,13 +1712,14 @@ public actor KeychainStorage {
                     case let .superseded(current):
                         return decodeSession(current)
                     case .stored:
-                        try? await credentialBackend.deleteAsync(key: pendingKey, namespace: namespace, accessGroup: accessGroup)
-                        Self.pendingSessionState.withLock { state in
-                            if let gen = knownGen, state.knownGenerations[pKey] == gen {
-                                state.knownGenerations.removeValue(forKey: pKey)
+                        if discardSessionCopy(pendingKey, holding: observed) {
+                            Self.pendingSessionState.withLock { state in
+                                if let gen = knownGen, state.knownGenerations[pKey] == gen {
+                                    state.knownGenerations.removeValue(forKey: pKey)
+                                }
                             }
+                            checkedPendingDIDs.insert(did)
                         }
-                        checkedPendingDIDs.insert(did)
                     case .writeFailed:
                         let token = AccountMutationHub.shared.nextEpoch()
                         Self.pendingSessionState.withLock { state in
@@ -1728,8 +1729,7 @@ public actor KeychainStorage {
                         }
                     }
                     return pending
-                } else {
-                    try? await credentialBackend.deleteAsync(key: pendingKey, namespace: namespace, accessGroup: accessGroup)
+                } else if let observed = pendingRead.data, discardSessionCopy(pendingKey, holding: observed) {
                     Self.pendingSessionState.withLock { state in
                         if let gen = knownGen, state.knownGenerations[pKey] == gen {
                             state.knownGenerations.removeValue(forKey: pKey)
@@ -1798,7 +1798,7 @@ public actor KeychainStorage {
         case let .superseded(current):
             return decodeSession(current)
         case .stored:
-            try? await credentialBackend.deleteAsync(key: sourceKey, namespace: namespace, accessGroup: accessGroup)
+            _ = discardSessionCopy(sourceKey, holding: candidate.bytes)
         case .writeFailed:
             break
         }
@@ -1824,8 +1824,9 @@ public actor KeychainStorage {
     /// The reads that chose the copy suspend, so a sign-in or sign-out can finish in
     /// between. The write happens only if the primary still holds what the caller read
     /// and the fallback copy still exists unchanged. There is no suspension between the
-    /// check and the write, which orders it against every other call on this actor. The
-    /// keychain has no compare-and-swap, so another process can still interleave.
+    /// check and the write, which orders it against other work on this actor. Storage
+    /// writes already handed to a background queue, and other processes, can still
+    /// interleave because the keychain has no compare-and-swap.
     private func publishFallbackSession(
         _ data: Data, from sourceKey: String, holding observed: Data,
         over original: Data?, for did: String
@@ -1833,15 +1834,30 @@ public actor KeychainStorage {
         let key = makeKey("session", did: did)
         let current = try authoritativeSessionData(key)
         guard current == original else { return .superseded(current) }
-        // Gone means a sign-out; replaced means a writer is part way through a save.
+        // Replaced means a writer saved again. Gone leaves whatever the primary holds,
+        // which after a sign-out is nothing.
         let source = try authoritativeSessionData(sourceKey)
-        guard source == observed else { return .superseded(source) }
+        guard source == observed else { return .superseded(source ?? current) }
         do {
             try credentialBackend.store(key: key, value: data, namespace: namespace, accessGroup: accessGroup)
             return .stored
         } catch {
             return .writeFailed
         }
+    }
+
+    /// Deletes a fallback copy only while it still holds `observed`. A post-refresh
+    /// save can replace the pending copy while a read is suspended, and that copy may
+    /// hold the only usable refresh token.
+    /// - Returns: False when the copy was replaced or could not be re-read.
+    private func discardSessionCopy(_ copyKey: String, holding observed: Data) -> Bool {
+        do {
+            if let stored = try authoritativeSessionData(copyKey), stored != observed { return false }
+        } catch {
+            return false
+        }
+        try? credentialBackend.delete(key: copyKey, namespace: namespace, accessGroup: accessGroup)
+        return true
     }
 
     /// Reads a session copy from storage rather than the cache; nil means proven absent.
