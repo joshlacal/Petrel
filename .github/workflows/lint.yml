@@ -64,7 +64,7 @@ jobs:
               echo "Could not resolve pull request base commit for baseline ratchet." >&2
               exit 1
             fi
-          elif [[ "$EVENT_NAME" == "push" && -n "$BEFORE_SHA" && "$BEFORE_SHA" != "$ZERO_SHA" ]] && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+          elif [[ "$EVENT_NAME" == "push" ]] && [[ -n "$BEFORE_SHA" ]] && [[ "$BEFORE_SHA" != "$ZERO_SHA" ]] && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
             BASE_REF="$BEFORE_SHA"
           fi
 
@@ -74,11 +74,11 @@ jobs:
             else
               echo "[]" > "$BASE_BASELINE"
             fi
-            python3 Scripts/check-swiftlint-baseline.py \
+            "$PETREL_PYTHON" Scripts/check-swiftlint-baseline.py \
               --base "$BASE_BASELINE" \
               --head .swiftlint-baseline.json
           else
-            python3 Scripts/check-swiftlint-baseline.py \
+            "$PETREL_PYTHON" Scripts/check-swiftlint-baseline.py \
               --base .swiftlint-baseline.json \
               --head .swiftlint-baseline.json
           fi

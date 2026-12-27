@@ -68,7 +68,12 @@ _DYNAMIC_SHELL_DISPATCHER_TOKEN = re.compile(
     )
     + r")(?![A-Za-z0-9_.-])"
 )
-_APPROVED_DYNAMIC_EXECUTABLES = {"$PETREL_PYTHON", "$RELEASE_MINT", "$RELEASE_XCRUN"}
+_APPROVED_DYNAMIC_EXECUTABLES = {
+    "$PETREL_PYTHON",
+    "$RELEASE_MINT",
+    "$RELEASE_SWIFT",
+    "$RELEASE_XCRUN",
+}
 
 
 def _segment_executables(tokens):
@@ -1311,7 +1316,7 @@ class GeneratorProjectionPublicationTests(unittest.TestCase):
     def _run_manifest(manifest):
         asyncio.run(generator_main.run_manifest(str(manifest), language="swift"))
 
-    def test_core_manifest_publishes_one_complete_projection(self):
+    def test_python_swift_manifest_entrypoints_report_retirement(self):
         output = self.root / "core-output"
         manifest = self._write_manifest(
             "core",
@@ -1320,153 +1325,42 @@ class GeneratorProjectionPublicationTests(unittest.TestCase):
             emit=(self.core_lexicons,),
             output=output,
         )
-        writer = mock.AsyncMock()
-        with mock.patch.object(generator_main, "write_swift_projection", writer, create=True):
-            self._run_manifest(manifest)
-
-        writer.assert_awaited_once()
-        published_root, expected_files = writer.await_args.args
-        self.assertEqual(pathlib.Path(published_root), output)
-        self.assertEqual(
-            set(expected_files),
-            {
-                "Client/ATProtoClient+Generated.swift",
-                "Core/Types/ATProtocolUnknownRegistry.swift",
-                "Lexicons/Com/Example/ComExampleCoreDefs.swift",
-                "Lexicons/Com/Example/ComExampleCoreGetItem.swift",
-            },
-        )
-        self.assertIn("struct ComExampleCoreDefs", expected_files[
-            "Lexicons/Com/Example/ComExampleCoreDefs.swift"
-        ])
-        self.assertIn("func getItem", expected_files[
-            "Lexicons/Com/Example/ComExampleCoreGetItem.swift"
-        ])
-        registry = expected_files["Core/Types/ATProtocolUnknownRegistry.swift"]
-        self.assertIn("extension ATProtocolUnknown.Registry {", registry)
-        self.assertIn("static func coreTypeMetadata(for type: String) -> CoreMetadata?", registry)
-        self.assertIn("static func decodeCoreTyped(", registry)
-        self.assertIn("static func decodeCoreNewCodable<D: JSONDecoderProtocol & ~Escapable>(", registry)
+        for language in ("swift", "both"):
+            with self.subTest(language=language):
+                with self.assertRaisesRegex(ValueError, "petrel-gen-swift"):
+                    asyncio.run(generator_main.run_manifest(str(manifest), language=language))
         self.assertFalse(output.exists())
 
-    def test_overlay_manifest_publishes_one_complete_projection(self):
-        output = self.root / "overlay-output"
-        manifest = self._write_manifest(
-            "overlay",
-            kind="overlay",
-            package_name="PetrelCatbird",
-            emit=(self.overlay_lexicons,),
-            output=output,
-            reference=(self.reference_lexicons,),
-        )
-        writer = mock.AsyncMock()
-        with mock.patch.object(generator_main, "write_swift_projection", writer, create=True):
-            self._run_manifest(manifest)
-
-        writer.assert_awaited_once()
-        published_root, expected_files = writer.await_args.args
-        self.assertEqual(pathlib.Path(published_root), output)
-        self.assertEqual(
-            set(expected_files),
-            {
-                "Client/ATProtoClient+PetrelCatbird.swift",
-                "Client/PetrelCatbirdLexicons.swift",
-                "Lexicons/Blue/Catbird/BlueCatbirdTestGetItem.swift",
-                "Lexicons/Blue/Catbird/BlueCatbirdTestItem.swift",
-            },
-        )
-        self.assertNotIn("Core/Types/ATProtocolUnknownRegistry.swift", expected_files)
-        self.assertNotIn("Client/ATProtoClient+Generated.swift", expected_files)
-        for payload in expected_files.values():
-            self.assertIn("import Petrel", payload)
-        self.assertIn(
-            "func getItem",
-            expected_files["Lexicons/Blue/Catbird/BlueCatbirdTestGetItem.swift"],
-        )
-        self.assertFalse(output.exists())
-
-    def test_real_generator_removes_stale_owned_and_preserves_manual_files(self):
-        output = self.root / "real-output"
-        output.mkdir()
-        stale = output / "Nested" / "Stale.swift"
-        manual = output / "Nested" / "Manual.swift"
-        non_swift = output / "Nested" / "Notes.txt"
-        stale.parent.mkdir()
-        stale.write_text(EXPECTED_HEADER + "stale\n", encoding="utf-8")
-        manual.write_bytes(b"manual swift\x00\n")
-        non_swift.write_bytes(b"manual text\x00\n")
-        manual_bytes = manual.read_bytes()
-        non_swift_bytes = non_swift.read_bytes()
-        manifest = self._write_manifest(
-            "real",
-            kind="core",
-            package_name="Petrel",
-            emit=(self.core_lexicons,),
-            output=output,
-        )
-
-        self._run_manifest(manifest)
-
-        self.assertFalse(stale.exists())
-        self.assertEqual(manual.read_bytes(), manual_bytes)
-        self.assertEqual(non_swift.read_bytes(), non_swift_bytes)
-        generated = sorted(output.rglob("*.swift"))
-        self.assertGreaterEqual(len(generated), 4)
-        for path in generated:
-            if path == manual:
-                continue
-            self.assertTrue(path.read_bytes().startswith(EXPECTED_HEADER.encode()))
-        first = {
-            path.relative_to(output).as_posix(): (path.read_bytes(), path.stat().st_mtime_ns)
-            for path in output.rglob("*")
-            if path.is_file()
-        }
-
-        self._run_manifest(manifest)
-
-        second = {
-            path.relative_to(output).as_posix(): (path.read_bytes(), path.stat().st_mtime_ns)
-            for path in output.rglob("*")
-            if path.is_file()
-        }
-        self.assertEqual(second, first)
-
-    def test_legacy_swift_entrypoint_publishes_once(self):
+    def test_legacy_swift_entrypoints_report_retirement(self):
         output = self.root / "legacy-output"
-        writer = mock.AsyncMock()
-        with mock.patch.object(generator_main, "write_swift_projection", writer, create=True):
-            asyncio.run(
-                generator_main.main(
-                    str(self.core_lexicons),
-                    str(output),
-                    language="swift",
-                )
-            )
-
-        writer.assert_awaited_once()
+        for language in ("swift", "both"):
+            with self.subTest(language=language):
+                with self.assertRaisesRegex(ValueError, "petrel-gen-swift"):
+                    asyncio.run(
+                        generator_main.main(
+                            str(self.core_lexicons),
+                            str(output),
+                            language=language,
+                        )
+                    )
         self.assertFalse(output.exists())
 
-    def test_legacy_both_entrypoint_publishes_swift_once(self):
-        output = self.root / "legacy-both-output"
-        writer = mock.AsyncMock()
+    def test_legacy_kotlin_entrypoint_invokes_kotlin_generator(self):
+        output = self.root / "legacy-kotlin-output"
         kotlin_writer = mock.AsyncMock()
-        with (
-            mock.patch.object(generator_main, "write_swift_projection", writer),
-            mock.patch.object(
-                generator_main,
-                "generate_kotlin_from_lexicons_recursive",
-                kotlin_writer,
-            ),
+        with mock.patch.object(
+            generator_main,
+            "generate_kotlin_from_lexicons_recursive",
+            kotlin_writer,
         ):
             asyncio.run(
                 generator_main.main(
                     str(self.core_lexicons),
                     str(output),
-                    language="both",
+                    language="kotlin",
                 )
             )
 
-        writer.assert_awaited_once()
         kotlin_writer.assert_awaited_once()
         self.assertFalse(output.exists())
 
@@ -1476,13 +1370,16 @@ class RegenerationScriptContractTests(unittest.TestCase):
         self.temporary_directory = tempfile.TemporaryDirectory()
         self.root = pathlib.Path(self.temporary_directory.name) / "fixture"
         self.bin = self.root / "fake-bin"
+        self.release_swift_bin = self.root / "release-swift-bin"
         self.calls = self.root / "tool-calls.log"
         self.ambient_calls = self.root / "ambient-tool-calls.log"
         self.vcs_calls = self.root / "vcs-calls.log"
         (self.root / "Scripts").mkdir(parents=True)
         (self.root / "generator" / "manifests").mkdir(parents=True)
         (self.root / "Sources" / "Petrel" / "Generated").mkdir(parents=True)
+        (self.root / "SwiftGenerator" / ".build" / "release").mkdir(parents=True)
         self.bin.mkdir()
+        self.release_swift_bin.mkdir()
         (self.root / "run.py").write_text("# fixture\n", encoding="utf-8")
 
         script = REPOSITORY_ROOT / "Scripts" / "regenerate-generated.sh"
@@ -1502,6 +1399,24 @@ set -euo pipefail
 """
         for name in ("release-python", "release-mint"):
             self._write_executable(name, tool_body)
+        release_swift_path = self.release_swift_bin / "swift"
+        release_swift_path.write_text(
+            """#!/usr/bin/env bash
+set -euo pipefail
+{
+  printf 'release-swift'
+  printf '|%s' "$@"
+  printf '\\n'
+} >> "$CALL_LOG"
+""",
+            encoding="utf-8",
+        )
+        release_swift_path.chmod(0o755)
+        petrel_gen_swift_path = (
+            self.root / "SwiftGenerator" / ".build" / "release" / "petrel-gen-swift"
+        )
+        petrel_gen_swift_path.write_text(tool_body, encoding="utf-8")
+        petrel_gen_swift_path.chmod(0o755)
         ambient_tool_body = """#!/usr/bin/env bash
 set -euo pipefail
 {
@@ -1538,13 +1453,13 @@ fi
         self.environment = os.environ.copy()
         self.environment.update(
             {
-                "PATH": f"{self.bin}:/usr/bin:/bin",
+                "PATH": f"{self.release_swift_bin}:{self.bin}:/usr/bin:/bin",
                 "CALL_LOG": str(self.calls),
                 "AMBIENT_CALL_LOG": str(self.ambient_calls),
                 "VCS_CALL_LOG": str(self.vcs_calls),
                 "PETREL_PYTHON": str(self.bin / "release-python"),
                 "RELEASE_MINT": str(self.bin / "release-mint"),
-                "RELEASE_SWIFT": str(self.bin / "swift"),
+                "RELEASE_SWIFT": str(self.release_swift_bin / "swift"),
                 "RELEASE_XCODEBUILD": str(self.bin / "xcodebuild"),
                 "RELEASE_XCRUN": str(self.bin / "xcrun"),
                 "DEVELOPER_DIR": str(self.root / "selected-toolchain"),
@@ -1615,11 +1530,15 @@ fi
                 self.assertEqual(
                     self._tool_call_lines(),
                     [
-                        "release-python|run.py|--manifest|generator/manifests/petrel-core.json|--language|swift",
-                        "release-python|run.py|--manifest|generator/manifests/petrel-ozone.json|--language|swift",
-                        "release-python|run.py|--manifest|Tests/LexiconFixture/lexgen.json|--language|swift",
+                        "release-swift|build|--package-path|SwiftGenerator|-c|release",
+                        "petrel-gen-swift|--manifest|generator/manifests/petrel-core.json",
+                        "petrel-gen-swift|--manifest|generator/manifests/petrel-ozone.json",
+                        "petrel-gen-swift|--manifest|generator/manifests/petrel-groups.json",
+                        "petrel-gen-swift|--manifest|generator/manifests/petrel-groups-internal.json",
+                        "petrel-gen-swift|--manifest|Tests/LexiconFixture/lexgen.json",
                         "release-mint|run|--executable|swiftformat|nicklockwood/SwiftFormat@0.61.1|"
-                        "Sources/Petrel/Generated|Sources/PetrelLexicon/Generated|Sources/PetrelOzone/Generated|Tests/LexiconFixture/Generated",
+                        "Sources/Petrel/Generated|Sources/PetrelLexicon/Generated|Sources/PetrelOzone/Generated|"
+                        "Sources/PetrelGroups/Generated|Sources/PetrelGroupsInternal/Generated|Tests/LexiconFixture/Generated",
                     ],
                 )
                 self.assertEqual(
@@ -1964,8 +1883,8 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
         tests_command = '"$PETREL_PYTHON" -m unittest discover -s generator/tests -v'
         regenerate_command = "Scripts/regenerate-generated.sh"
         # Every generated tree: the core package, the Lexicon documents bundled for the
-        # runtime validator, the tools.ozone overlay product and the third-party fixture.
-        trees = "Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Tests/LexiconFixture/Generated"
+        # runtime validator, the tools.ozone and groups overlays, and the third-party fixture.
+        trees = "Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Sources/PetrelGroups/Generated Sources/PetrelGroupsInternal/Generated Tests/LexiconFixture/Generated"
         diff_command = f"git diff --exit-code -- {trees}"
         untracked_command = (
             'test -z "$(git status --porcelain --untracked-files=all -- '
@@ -2053,10 +1972,23 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
             self.assertIn(f"--exclude='/{namespace}/'", sync_script)
         self.assertNotIn("simplespace", sync_script)
         self.assertIn("generator/provenance/standard-lexicons.json", sync_script)
+        self.assertIn('"$RELEASE_SWIFT" build --package-path SwiftGenerator -c release', text)
+        for manifest_path, model_name in (
+            ("generator/manifests/petrel-core.json", "core.json"),
+            ("generator/manifests/petrel-ozone.json", "ozone.json"),
+            ("Tests/LexiconFixture/lexgen.json", "fixture.json"),
+        ):
+            self.assertIn(
+                f"./SwiftGenerator/.build/release/petrel-gen-swift \\\n"
+                f"            --manifest {manifest_path} \\\n"
+                f'            --model-out "$models_dir/{model_name}"',
+                text,
+            )
         for manifest_path, language in (
-            ("generator/manifests/petrel-core.json", "all"),
-            ("generator/manifests/petrel-ozone.json", "all"),
-            ("Tests/LexiconFixture/lexgen.json", "swift"),
+            ("generator/manifests/petrel-core.json", "kotlin"),
+            ("generator/manifests/petrel-core.json", "rust"),
+            ("generator/manifests/petrel-ozone.json", "kotlin"),
+            ("generator/manifests/petrel-ozone.json", "rust"),
             ("Tests/LexiconFixture/lexgen.json", "rust"),
         ):
             self.assertIn(

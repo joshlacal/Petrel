@@ -61,7 +61,10 @@ private final class ManagedHardenedJetstreamSession: Sendable {
     let session: URLSession
     let delegate: HardenedURLSessionDelegate
 
-    init(requirePinnedPeerVerification: Bool = false) {
+    init(
+        requirePinnedPeerVerification: Bool = false,
+        allowsLoopback: Bool = NetworkService.defaultAllowsLoopback
+    ) {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 60
         configuration.timeoutIntervalForResource = 600
@@ -80,7 +83,8 @@ private final class ManagedHardenedJetstreamSession: Sendable {
         let delegate = HardenedURLSessionDelegate(
             allowsRedirects: false,
             limits: limits,
-            requirePinnedPeerVerification: requirePinnedPeerVerification
+            requirePinnedPeerVerification: requirePinnedPeerVerification,
+            allowsLoopback: allowsLoopback
         )
         self.delegate = delegate
         session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
@@ -93,24 +97,29 @@ private final class ManagedHardenedJetstreamSession: Sendable {
 
 public struct URLSessionJetstreamHTTPTransport: JetstreamHTTPTransport {
     public let session: URLSession
+    /// Whether loopback hosts (`localhost`, `127.0.0.1`, `::1`) are permitted.
+    public let allowsLoopback: Bool
     private let managed: ManagedHardenedJetstreamSession?
 
-    public init() {
-        let managed = ManagedHardenedJetstreamSession()
+    public init(allowsLoopback: Bool = NetworkService.defaultAllowsLoopback) {
+        let managed = ManagedHardenedJetstreamSession(allowsLoopback: allowsLoopback)
         self.managed = managed
+        self.allowsLoopback = allowsLoopback
         session = managed.session
     }
 
-    public init(session: URLSession) {
+    public init(session: URLSession, allowsLoopback: Bool? = nil) {
         managed = nil
         self.session = session
+        let delegate = session.delegate as? HardenedURLSessionDelegate
+        self.allowsLoopback = allowsLoopback ?? delegate?.allowsLoopback ?? NetworkService.defaultAllowsLoopback
     }
 
     private func validateTarget(_ request: URLRequest) async throws -> Set<String> {
         guard let url = request.url else {
             throw URLError(.badURL)
         }
-        return try await NetworkService.validateAndResolveURL(url)
+        return try await NetworkService.validateAndResolveURL(url, allowLoopback: allowsLoopback)
     }
 
     public func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {

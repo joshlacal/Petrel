@@ -169,7 +169,8 @@ actor AuthManager: AuthStrategy, AuthContinuityProviding {
             return ConfidentialGatewayStrategy(
                 configuration: configuration,
                 storage: storage,
-                accountManager: accountManager
+                accountManager: accountManager,
+                allowsLoopback: networkService.allowsLoopback || configuration.allowsLoopback
             )
 
         case let .cab(backendURL):

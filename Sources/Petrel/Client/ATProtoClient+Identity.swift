@@ -48,7 +48,11 @@ public extension ATProtoClient {
     func resolveDIDToPDSURL(did: String, forceRefresh: Bool) async throws -> URL {
         if forceRefresh {
             if let identityResolver {
-                return try await identityResolver.resolveDIDDocument(did, forceRefresh: true).serviceEndpoint(.pds)
+                return try await identityResolver.resolveServiceEndpoint(
+                    for: did,
+                    service: .pds,
+                    forceRefresh: true
+                )
             }
             if let cacheBypassing = didResolver as? any CacheBypassingDIDResolving {
                 return try await cacheBypassing.resolveDIDToHandleAndPDSURL(did: did, forceRefresh: true).1

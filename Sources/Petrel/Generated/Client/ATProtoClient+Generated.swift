@@ -122,8 +122,15 @@ public actor ATProtoClient {
     /// How this client selects and persists its active account DID.
     public let accountSelectionMode: AccountSelectionMode
 
+    /// Background maintenance task scheduled after startup finishes.
+    private var deferredMaintenanceTask: Task<Void, Never>?
+
     /// Default service entrypoint used when no base URL is provided.
     public static let defaultBaseURL = URL(staticString: "https://bsky.social")
+
+    deinit {
+        deferredMaintenanceTask?.cancel()
+    }
 
     // MARK: - Unauthenticated Initialization
 
@@ -132,7 +139,8 @@ public actor ATProtoClient {
     public init(
         baseURL: URL,
         userAgent: String? = nil,
-        didResolver: (any DIDResolving)? = nil
+        didResolver: (any DIDResolving)? = nil,
+        allowsLoopback: Bool = NetworkService.defaultAllowsLoopback
     ) async {
         authMode = .none
         accountSelectionMode = .persisted
@@ -142,7 +150,7 @@ public actor ATProtoClient {
         storage = nil
         oauthConfig = nil
 
-        networkService = NetworkService(baseURL: baseURL)
+        networkService = NetworkService(baseURL: baseURL, allowsLoopback: allowsLoopback)
 
         if let userAgent {
             await networkService.setUserAgent(userAgent)
@@ -169,6 +177,7 @@ public actor ATProtoClient {
     ///   - bskyChatDID: Optional custom Bluesky Chat service DID (default: did:web:api.bsky.chat#bsky_chat).
     ///   - accessGroup: Optional keychain access group used for credential storage.
     ///   - accountSelectionMode: Whether active account selection persists to shared storage or is pinned to one DID (default: `.persisted`).
+    ///   - allowsLoopback: Whether loopback hosts (`localhost`, `127.0.0.1`, `::1`) are permitted (default: ``NetworkService/defaultAllowsLoopback``).
     public init(
         baseURL: URL = ATProtoClient.defaultBaseURL,
         oauthConfig: OAuthConfig,
@@ -179,7 +188,8 @@ public actor ATProtoClient {
         bskyAppViewDID: String = "did:web:api.bsky.app#bsky_appview",
         bskyChatDID: String = "did:web:api.bsky.chat#bsky_chat",
         accessGroup: String? = nil,
-        accountSelectionMode: AccountSelectionMode = .persisted
+        accountSelectionMode: AccountSelectionMode = .persisted,
+        allowsLoopback: Bool = NetworkService.defaultAllowsLoopback
     ) async throws {
         try await self.init(
             baseURL: baseURL, oauthConfig: oauthConfig, namespace: namespace,
@@ -187,7 +197,8 @@ public actor ATProtoClient {
             didResolver: didResolver, bskyAppViewDID: bskyAppViewDID,
             bskyChatDID: bskyChatDID, accessGroup: accessGroup,
             credentialStorage: .platformDefault,
-            accountSelectionMode: accountSelectionMode
+            accountSelectionMode: accountSelectionMode,
+            allowsLoopback: allowsLoopback
         )
     }
 
@@ -204,7 +215,8 @@ public actor ATProtoClient {
         bskyChatDID: String = "did:web:api.bsky.chat#bsky_chat",
         accessGroup: String? = nil,
         credentialStorage: CredentialStorageConfiguration,
-        accountSelectionMode: AccountSelectionMode = .persisted
+        accountSelectionMode: AccountSelectionMode = .persisted,
+        allowsLoopback: Bool = NetworkService.defaultAllowsLoopback
     ) async throws {
         // `.none` has no credentials to manage: reject it before touching storage.
         if case .none = authMode {
@@ -228,25 +240,29 @@ public actor ATProtoClient {
         // Initialize account manager
         let theAccountManager = await AccountManager(
             storage: theStorage,
-            selectionMode: accountSelectionMode
+            selectionMode: accountSelectionMode,
+            authMode: authMode
         )
         accountManager = theAccountManager
 
         // For gateway mode, always use the gateway URL as the base URL
         // Otherwise use the provided baseURL (defaults to bsky.social)
         let effectiveBaseURL: URL
+        let effectiveAllowsLoopback: Bool
         if case let .gateway(configuration) = authMode {
             isGatewayMode = true
             let gateway = configuration.gatewayURL
             effectiveBaseURL = gateway
+            effectiveAllowsLoopback = allowsLoopback || configuration.allowsLoopback
             LogManager.logInfo("ATProtoClient - Using gateway URL as base URL: \(gateway)")
         } else {
             isGatewayMode = false
             effectiveBaseURL = baseURL
+            effectiveAllowsLoopback = allowsLoopback
         }
 
         // Initialize network service with the appropriate base URL
-        networkService = NetworkService(baseURL: effectiveBaseURL)
+        networkService = NetworkService(baseURL: effectiveBaseURL, allowsLoopback: effectiveAllowsLoopback)
 
         // Enable gateway mode on network service if using gateway auth
         if isGatewayMode {
@@ -301,13 +317,13 @@ public actor ATProtoClient {
         // Now set the authentication provider on the network service
         await networkService.setAuthenticationProvider(theAuthManager)
 
-        if !accountSelectionMode.isPinned {
-            // Validate and repair authentication state before initialization
-            await validateAuthenticationState()
-        }
-
         // Try to initialize from stored account
         await initializeFromStoredAccount()
+
+        if !accountSelectionMode.isPinned {
+            // Defer full multi-account repair and temp-file cleanup off the launch path
+            scheduleDeferredAuthenticationMaintenance()
+        }
     }
 
     // MARK: - Initialization Helpers
@@ -315,7 +331,31 @@ public actor ATProtoClient {
     /// Validates and repairs authentication state to prevent race condition issues.
     private func validateAuthenticationState() async {
         guard let storage else { return }
-        let validationResult = await storage.validateAndRepairAuthenticationState()
+        await Self.runAuthenticationStateValidation(storage: storage, authMode: authMode)
+    }
+
+    /// Schedules full multi-account repair and temporary-file cleanup off the launch path.
+    private func scheduleDeferredAuthenticationMaintenance() {
+        guard let storage else { return }
+        let mode = authMode
+        deferredMaintenanceTask?.cancel()
+        deferredMaintenanceTask = Task.detached(priority: .utility) {
+            try? await Task.sleep(for: .milliseconds(50))
+            guard !Task.isCancelled else { return }
+            await Self.runAuthenticationStateValidation(storage: storage, authMode: mode)
+        }
+    }
+
+    /// Awaits completion of any deferred startup authentication maintenance task.
+    func waitForDeferredMaintenanceForTesting() async {
+        await deferredMaintenanceTask?.value
+    }
+
+    private static func runAuthenticationStateValidation(
+        storage: KeychainStorage,
+        authMode: AuthMode
+    ) async {
+        let validationResult = await storage.validateAndRepairAuthenticationState(authMode: authMode)
 
         if validationResult.hasIssues {
             LogManager.logInfo("Authentication state validation completed: \(validationResult.summary)")

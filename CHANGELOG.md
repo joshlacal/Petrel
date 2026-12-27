@@ -5,6 +5,18 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+### Changed
+
+- Swift Lexicon code generation now runs exclusively through `petrel-gen-swift`
+  (`SwiftGenerator/`) and the `PetrelLexgen` SwiftPM command plugin (`petrel-lexgen`),
+  which no longer requires Python. The retired Python Swift backend has been removed;
+  `run.py` and `petrel-gen generate` now emit Kotlin, Rust, and App Intents and fail
+  closed with migration guidance if asked to generate Swift (including default
+  `--language all` on manifests with a `swift` section).
+- `petrel-gen-swift` now supports `lexicons.include_ids`, `lexicons.exclude_emit_ids`,
+  and `swift.extra_imports` (used by `PetrelGroups` and `PetrelGroupsInternal`), and
+  rejects unknown manifest keys instead of silently ignoring them.
+
 ### Removed
 
 - **Removed all 17 deprecated compatibility shims and aliases (breaking for 4.0.0; previously deprecated in 3.x):**

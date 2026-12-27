@@ -16,7 +16,7 @@ if str(GENERATOR_DIR) not in sys.path:
     sys.path.insert(0, str(GENERATOR_DIR))
 
 import cli as cli_module
-from cli import _find_pinned_swiftformat, cli_main, derive_default_package_name
+from cli import cli_main, derive_default_package_name
 
 
 class PetrelGenCLITests(unittest.TestCase):
@@ -145,43 +145,30 @@ class PetrelGenCLITests(unittest.TestCase):
             encoding="utf-8",
         )
 
-        # Generate from inside the isolated external directory
+        # Verify scaffolded Makefile and manifest comment point Swift at petrel-lexgen
+        makefile_text = (project_dir / "Makefile").read_text(encoding="utf-8")
+        self.assertIn("petrel-lexgen --manifest $(MANIFEST)", makefile_text)
+        self.assertIn("--language kotlin", makefile_text)
+        self.assertIn("petrel-lexgen", manifest["$comment"])
+
+        # Requesting Swift (explicitly or via default --language all when the
+        # manifest declares a `swift` section) fails closed with guidance.
+        for extra_args in (["--language", "swift"], []):
+            swift_code, _, swift_err = self._run_cli(
+                ["generate", "--manifest", "petrel-manifest.json", *extra_args],
+                cwd=project_dir,
+            )
+            self.assertEqual(swift_code, 1)
+            self.assertIn("petrel-gen-swift", swift_err)
+            self.assertIn("petrel-lexgen", swift_err)
+
+        # Generate Kotlin from inside the isolated external directory
         gen_code, _, gen_stderr = self._run_cli(
-            ["generate", "--manifest", "petrel-manifest.json"],
+            ["generate", "--manifest", "petrel-manifest.json", "--language", "kotlin"],
             cwd=project_dir,
         )
         self.assertEqual(gen_code, 0, gen_stderr)
         self.assertEqual(gen_stderr, "")
-
-        # Verify Swift 6 overlay outputs
-        swift_gen = project_dir / "Sources" / "PetrelStatusphere" / "Generated"
-        swift_record = (
-            swift_gen / "Lexicons" / "Xyz" / "Statusphere" / "XyzStatusphereStatus.swift"
-        ).read_text(encoding="utf-8")
-        swift_query = (
-            swift_gen / "Lexicons" / "Xyz" / "Statusphere" / "XyzStatusphereGetStatuses.swift"
-        ).read_text(encoding="utf-8")
-        swift_client = (
-            swift_gen / "Client" / "ATProtoClient+PetrelStatusphere.swift"
-        ).read_text(encoding="utf-8")
-        swift_reg = (
-            swift_gen / "Client" / "PetrelStatusphereLexicons.swift"
-        ).read_text(encoding="utf-8")
-
-        self.assertIn("import Petrel", swift_record)
-        self.assertIn("public struct XyzStatusphereStatus: ATProtocolCodable, ATProtocolValue", swift_record)
-        self.assertIn("public let createdAt: ATProtocolDate", swift_record)
-        self.assertIn("public func toCBORValue() throws -> Any", swift_record)
-
-        self.assertIn("ComAtprotoRepoStrongRef", swift_query)
-        self.assertIn("func getStatuses(", swift_query)
-
-        self.assertIn("public extension ATProtoClient {", swift_client)
-        self.assertIn("var xyz: Xyz", swift_client)
-        self.assertIn(
-            'ATProtocolUnknown.registerDecoder(forType: "xyz.statusphere.status", as: XyzStatusphereStatus.self)',
-            swift_reg,
-        )
 
         # Verify Kotlin overlay outputs
         kt_gen = (
@@ -212,20 +199,17 @@ class PetrelGenCLITests(unittest.TestCase):
         self.assertIn("val ATProtoClient.xyz: XyzNamespace", kt_namespaces)
 
         # Verify --check succeeds when clean and fails when drifted
-        check_fmt_flags = (
-            [] if _find_pinned_swiftformat(require=False) is not None else ["--no-format"]
-        )
         chk_ok, _, chk_err = self._run_cli(
-            ["generate", "--manifest", "petrel-manifest.json", "--check", *check_fmt_flags],
+            ["generate", "--manifest", "petrel-manifest.json", "--language", "kotlin", "--check"],
             cwd=project_dir,
         )
         self.assertEqual(chk_ok, 0, chk_err)
 
-        reg_file = swift_gen / "Client" / "PetrelStatusphereLexicons.swift"
-        original_reg = reg_file.read_text(encoding="utf-8")
-        reg_file.write_text(original_reg + "\n// local drift\n", encoding="utf-8")
+        ns_file = kt_gen / "client" / "PetrelStatusphereNamespaces.kt"
+        original_ns = ns_file.read_text(encoding="utf-8")
+        ns_file.write_text(original_ns + "\n// local drift\n", encoding="utf-8")
         chk_fail, _, chk_fail_err = self._run_cli(
-            ["generate", "--manifest", "petrel-manifest.json", "--check", *check_fmt_flags],
+            ["generate", "--manifest", "petrel-manifest.json", "--language", "kotlin", "--check"],
             cwd=project_dir,
         )
         self.assertEqual(chk_fail, 1)
@@ -243,49 +227,34 @@ class PetrelGenCLITests(unittest.TestCase):
         self.assertEqual(init_code, 0, init_err)
 
         gen_code, _, gen_err = self._run_cli(
-            ["generate", "--manifest", str(project_dir / "petrel-manifest.json")],
+            [
+                "generate",
+                "--manifest",
+                str(project_dir / "petrel-manifest.json"),
+                "--language",
+                "kotlin",
+            ],
             cwd=unrelated_cwd,
         )
         self.assertEqual(gen_code, 0, gen_err)
         self.assertTrue(
             (
                 project_dir
-                / "Sources"
-                / "PetrelStatusphere"
-                / "Generated"
-                / "Lexicons"
-                / "Xyz"
-                / "Statusphere"
-                / "XyzStatusphereStatus.swift"
+                / "kotlin"
+                / "src"
+                / "main"
+                / "kotlin"
+                / "blue"
+                / "catbird"
+                / "petrel"
+                / "generated"
+                / "lexicons"
+                / "xyz"
+                / "statusphere"
+                / "XyzStatusphereStatus.kt"
             ).is_file()
         )
-        self.assertFalse((unrelated_cwd / "Sources").exists())
-
-    def test_shared_core_roots_extend_instead_of_redeclaring(self):
-        project_dir = self.temp_root / "blue-overlay"
-        self._run_cli(
-            ["init", "--namespace", "blue.custom", "--name", "PetrelCustom", "--dir", str(project_dir)],
-            cwd=self.temp_root,
-        )
-        # Even if a user hand-edits petrel-manifest.json and omits core_namespace_roots,
-        # petrel-gen inherits bundled core roots ('blue') and extends ATProtoClient.Blue.
-        manifest_path = project_dir / "petrel-manifest.json"
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        manifest["package"].pop("core_namespace_roots", None)
-        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
-
-        code, _, stderr = self._run_cli(["generate"], cwd=project_dir)
-        self.assertEqual(code, 0, stderr)
-        client_ext = (
-            project_dir
-            / "Sources"
-            / "PetrelCustom"
-            / "Generated"
-            / "Client"
-            / "ATProtoClient+PetrelCustom.swift"
-        ).read_text(encoding="utf-8")
-        self.assertIn("public extension ATProtoClient.Blue {", client_ext)
-        self.assertNotIn("public struct Blue: Sendable {", client_ext)
+        self.assertFalse((unrelated_cwd / "kotlin").exists())
 
     def test_generate_stdout_mode_does_not_write_to_disk(self):
         project_dir = self.temp_root / "stdout-overlay"
@@ -294,13 +263,23 @@ class PetrelGenCLITests(unittest.TestCase):
             cwd=self.temp_root,
         )
         code, stdout, stderr = self._run_cli(
-            ["generate", "--manifest", "petrel-manifest.json", "--stdout"],
+            ["generate", "--manifest", "petrel-manifest.json", "--language", "kotlin", "--stdout"],
             cwd=project_dir,
         )
         self.assertEqual(code, 0, stderr)
-        self.assertIn("// === [swift] Lexicons/Xyz/Statusphere/XyzStatusphereStatus.swift ===", stdout)
         self.assertIn("// === [kotlin] lexicons/xyz/statusphere/XyzStatusphereStatus.kt ===", stdout)
-        self.assertFalse((project_dir / "Sources" / "PetrelStatusphere" / "Generated").exists())
+        kt_gen = (
+            project_dir
+            / "kotlin"
+            / "src"
+            / "main"
+            / "kotlin"
+            / "blue"
+            / "catbird"
+            / "petrel"
+            / "generated"
+        )
+        self.assertEqual(list(kt_gen.rglob("*.kt")) if kt_gen.exists() else [], [])
 
     def test_inspect_modes_and_stdin_and_validation(self):
         project_dir = self.temp_root / "inspect-overlay"
@@ -328,16 +307,24 @@ class PetrelGenCLITests(unittest.TestCase):
         self.assertEqual(parsed["primary_type"], "record")
         self.assertEqual(parsed["swift_symbol"], "XyzStatusphereStatus")
 
-        # Pure Swift from stdin
+        # Pure Kotlin from stdin
         raw_bytes = lex_file.read_bytes()
-        code, swift_out, stderr = self._run_cli(
-            ["inspect", "-", "--language", "swift", "--overlay", "--no-core-refs"],
+        code, kt_out, stderr = self._run_cli(
+            ["inspect", "-", "--language", "kotlin", "--overlay", "--no-core-refs"],
             cwd=self.temp_root,
             stdin_bytes=raw_bytes,
         )
         self.assertEqual(code, 0, stderr)
-        self.assertIn("import Petrel", swift_out)
-        self.assertIn("public struct XyzStatusphereStatus", swift_out)
+        self.assertIn("data class XyzStatusphereStatus", kt_out)
+
+        # Swift inspect reports retirement cleanly
+        swift_code, _, swift_err = self._run_cli(
+            ["inspect", "-", "--language", "swift", "--overlay", "--no-core-refs"],
+            cwd=self.temp_root,
+            stdin_bytes=raw_bytes,
+        )
+        self.assertEqual(swift_code, 1)
+        self.assertIn("petrel-gen-swift", swift_err)
 
         # Invalid schema rejected cleanly
         bad_code, _, bad_err = self._run_cli(
@@ -369,7 +356,7 @@ class PetrelGenCLITests(unittest.TestCase):
         )
         self.assertEqual(forced_code, 0, forced_err)
 
-        # Verify legacy run.py remains 100% backwards-compatible and resolves @petrel/core-lexicons
+        # Verify run.py resolves @petrel/core-lexicons for Kotlin
         result = subprocess.run(
             [
                 sys.executable,
@@ -377,7 +364,7 @@ class PetrelGenCLITests(unittest.TestCase):
                 "--manifest",
                 str(project_dir / "petrel-manifest.json"),
                 "--language",
-                "swift",
+                "kotlin",
             ],
             cwd=str(project_dir),
             capture_output=True,
@@ -388,11 +375,16 @@ class PetrelGenCLITests(unittest.TestCase):
         self.assertTrue(
             (
                 project_dir
-                / "Sources"
-                / "PetrelStatusphere"
-                / "Generated"
-                / "Client"
-                / "PetrelStatusphereLexicons.swift"
+                / "kotlin"
+                / "src"
+                / "main"
+                / "kotlin"
+                / "blue"
+                / "catbird"
+                / "petrel"
+                / "generated"
+                / "client"
+                / "PetrelStatusphereNamespaces.kt"
             ).is_file()
         )
 
@@ -419,7 +411,7 @@ class PetrelGenCLITests(unittest.TestCase):
                 "--manifest",
                 str(pkg_b / "petrel-manifest.json"),
                 "--language",
-                "swift",
+                "kotlin",
             ],
             cwd=pkg_a,
         )
@@ -427,18 +419,36 @@ class PetrelGenCLITests(unittest.TestCase):
 
         beta_generated = (
             pkg_b
-            / "Sources"
-            / "PetrelBeta"
-            / "Generated"
-            / "Lexicons"
-            / "Xyz"
-            / "Beta"
-            / "XyzBetaStatus.swift"
+            / "kotlin"
+            / "src"
+            / "main"
+            / "kotlin"
+            / "blue"
+            / "catbird"
+            / "petrel"
+            / "generated"
+            / "lexicons"
+            / "xyz"
+            / "beta"
+            / "XyzBetaStatus.kt"
         )
         self.assertTrue(beta_generated.is_file())
-        self.assertIn("public struct XyzBetaStatus", beta_generated.read_text(encoding="utf-8"))
-        self.assertFalse((pkg_a / "Sources" / "PetrelAlpha" / "Generated").exists())
-        self.assertFalse((pkg_a / "Sources" / "PetrelBeta").exists())
+        self.assertIn("data class XyzBetaStatus", beta_generated.read_text(encoding="utf-8"))
+        pkg_a_kt_gen = (
+            pkg_a
+            / "kotlin"
+            / "src"
+            / "main"
+            / "kotlin"
+            / "blue"
+            / "catbird"
+            / "petrel"
+            / "generated"
+        )
+        self.assertEqual(
+            list(pkg_a_kt_gen.rglob("*.kt")) if pkg_a_kt_gen.exists() else [],
+            [],
+        )
 
         # Even if pkg_c's emit directory is missing, invoking its manifest from pkg_a
         # must stay anchored at pkg_c and never read pkg_a's lexicons/ or write into pkg_a.
@@ -449,415 +459,26 @@ class PetrelGenCLITests(unittest.TestCase):
             encoding="utf-8",
         )
         self._run_cli(
-            ["generate", "--manifest", str(pkg_c / "petrel-manifest.json"), "--language", "swift"],
+            ["generate", "--manifest", str(pkg_c / "petrel-manifest.json"), "--language", "kotlin"],
             cwd=pkg_a,
         )
-        self.assertFalse((pkg_a / "Sources" / "PetrelBeta").exists())
         self.assertFalse(
             (
                 pkg_c
-                / "Sources"
-                / "PetrelBeta"
-                / "Generated"
-                / "Lexicons"
-                / "Xyz"
-                / "Alpha"
-                / "XyzAlphaStatus.swift"
+                / "kotlin"
+                / "src"
+                / "main"
+                / "kotlin"
+                / "blue"
+                / "catbird"
+                / "petrel"
+                / "generated"
+                / "lexicons"
+                / "xyz"
+                / "alpha"
+                / "XyzAlphaStatus.kt"
             ).exists()
         )
-
-    def test_check_mode_stages_and_verifies_auxiliary_lexicon_documents(self):
-        pkg_dir = self.temp_root / "core-with-lex-docs"
-        lex_dir = pkg_dir / "lexicons" / "com" / "example"
-        lex_dir.mkdir(parents=True)
-        schema_path = lex_dir / "note.json"
-        schema_doc = {
-            "lexicon": 1,
-            "id": "com.example.note",
-            "defs": {
-                "main": {
-                    "type": "record",
-                    "key": "tid",
-                    "record": {
-                        "type": "object",
-                        "required": ["text"],
-                        "properties": {
-                            "text": {"type": "string", "maxLength": 300},
-                        },
-                    },
-                }
-            },
-        }
-        schema_path.write_text(json.dumps(schema_doc, indent=2) + "\n", encoding="utf-8")
-
-        manifest_path = pkg_dir / "petrel-manifest.json"
-        manifest_doc = {
-            "package": {"kind": "core", "name": "ExampleCore"},
-            "lexicons": {"emit": ["lexicons"], "reference": []},
-            "swift": {
-                "output": "Sources/ExampleCore/Generated",
-                "lexicon_documents": {
-                    "output": "Sources/ExampleLexicon/Generated",
-                    "type": "BundledLexiconDocuments",
-                },
-            },
-        }
-        manifest_path.write_text(json.dumps(manifest_doc, indent=2) + "\n", encoding="utf-8")
-
-        gen_code, _, gen_err = self._run_cli(
-            ["generate", "--manifest", str(manifest_path), "--language", "swift"],
-            cwd=pkg_dir,
-        )
-        self.assertEqual(gen_code, 0, gen_err)
-
-        bundled_file = (
-            pkg_dir / "Sources" / "ExampleLexicon" / "Generated" / "BundledLexiconDocuments.swift"
-        )
-        self.assertTrue(bundled_file.is_file())
-        original_bundled_bytes = bundled_file.read_bytes()
-
-        check_fmt_flags = (
-            [] if _find_pinned_swiftformat(require=False) is not None else ["--no-format"]
-        )
-        clean_code, _, clean_err = self._run_cli(
-            [
-                "generate",
-                "--check",
-                "--manifest",
-                str(manifest_path),
-                "--language",
-                "swift",
-                *check_fmt_flags,
-            ],
-            cwd=pkg_dir,
-        )
-        self.assertEqual(clean_code, 0, clean_err)
-
-        # 1. Schema change that affects only a constraint in lexicon_documents (maxLength 300 -> 500)
-        # must be flagged by --check AND must NOT overwrite BundledLexiconDocuments.swift on disk.
-        schema_doc["defs"]["main"]["record"]["properties"]["text"]["maxLength"] = 500
-        schema_path.write_text(json.dumps(schema_doc, indent=2) + "\n", encoding="utf-8")
-
-        drift_code, _, drift_err = self._run_cli(
-            [
-                "generate",
-                "--check",
-                "--manifest",
-                str(manifest_path),
-                "--language",
-                "swift",
-                *check_fmt_flags,
-            ],
-            cwd=pkg_dir,
-        )
-        self.assertEqual(drift_code, 1)
-        self.assertIn("BundledLexiconDocuments.swift", drift_err)
-        self.assertEqual(
-            bundled_file.read_bytes(),
-            original_bundled_bytes,
-            "--check must not mutate auxiliary swift.lexicon_documents output on disk",
-        )
-
-    def _create_fake_swiftformat(self, version: str = "0.61.1") -> tuple[pathlib.Path, pathlib.Path]:
-        script_path = self.temp_root / f"fake-swiftformat-{version.replace('.', '_')}"
-        log_path = self.temp_root / f"fake-swiftformat-{version.replace('.', '_')}.jsonl"
-        script_body = f"""#!{sys.executable}
-import json
-import pathlib
-import sys
-
-VERSION = {version!r}
-LOG_PATH = pathlib.Path({str(log_path)!r})
-args = sys.argv[1:]
-
-if args == ["--version"]:
-    print(VERSION)
-    raise SystemExit(0)
-
-config_path = None
-config_text = None
-if "--config" in args:
-    idx = args.index("--config")
-    config_path = args[idx + 1]
-    config_text = pathlib.Path(config_path).read_text(encoding="utf-8")
-
-target_dir = pathlib.Path(args[-1])
-mode = "custom-config" if config_text else ("inline-core" if "--indent" in args else "default-overlay")
-marker = f"// swiftformat-{{VERSION}}:{{mode}}\\n"
-
-touched = []
-if target_dir.is_dir():
-    for swift_file in sorted(target_dir.rglob("*.swift")):
-        content = swift_file.read_text(encoding="utf-8")
-        if not content.endswith(marker):
-            swift_file.write_text(content + marker, encoding="utf-8")
-        touched.append(swift_file.name)
-
-with LOG_PATH.open("a", encoding="utf-8") as handle:
-    handle.write(
-        json.dumps(
-            {{
-                "args": args,
-                "config_path": config_path,
-                "config_text": config_text,
-                "mode": mode,
-                "target_dir": str(target_dir),
-                "touched": touched,
-            }}
-        )
-        + "\\n"
-    )
-"""
-        script_path.write_text(script_body, encoding="utf-8")
-        script_path.chmod(0o755)
-        return script_path, log_path
-
-    def test_check_mode_formats_staged_swift_and_isolates_overlay_config(self):
-        fake_sf, log_path = self._create_fake_swiftformat("0.61.1")
-
-        # Part A: Repository root with `.swiftformat` + both swift.output and lexicon_documents.output
-        outer_repo = self.temp_root / "repo-root"
-        outer_repo.mkdir(parents=True)
-        (outer_repo / "Package.swift").write_text("// swift-tools-version: 6.0\n", encoding="utf-8")
-        repo_cfg = outer_repo / ".swiftformat"
-        repo_cfg.write_text("--indent 4\n--wraparguments before-first\n", encoding="utf-8")
-
-        lex_dir = outer_repo / "lexicons" / "com" / "example"
-        lex_dir.mkdir(parents=True)
-        (lex_dir / "item.json").write_text(
-            json.dumps(
-                {
-                    "lexicon": 1,
-                    "id": "com.example.item",
-                    "defs": {
-                        "main": {
-                            "type": "record",
-                            "key": "tid",
-                            "record": {
-                                "type": "object",
-                                "required": ["title"],
-                                "properties": {"title": {"type": "string"}},
-                            },
-                        }
-                    },
-                },
-                indent=2,
-            )
-            + "\n",
-            encoding="utf-8",
-        )
-        core_manifest = outer_repo / "petrel-manifest.json"
-        core_manifest.write_text(
-            json.dumps(
-                {
-                    "package": {"kind": "core", "name": "ExampleCore"},
-                    "lexicons": {"emit": ["lexicons"], "reference": []},
-                    "swift": {
-                        "output": "Sources/ExampleCore/Generated",
-                        "lexicon_documents": {
-                            "output": "Sources/ExampleLexicon/Generated",
-                            "type": "BundledLexiconDocuments",
-                        },
-                    },
-                },
-                indent=2,
-            )
-            + "\n",
-            encoding="utf-8",
-        )
-
-        # Part B: Nested standalone overlay package inside outer_repo with its own Package.swift and NO .swiftformat
-        nested_overlay = outer_repo / "Examples" / "NestedOverlay"
-        with mock.patch.dict(os.environ, {"PETREL_SWIFTFORMAT": str(fake_sf)}):
-            init_code, _, init_err = self._run_cli(
-                [
-                    "init",
-                    "--namespace",
-                    "xyz.nested",
-                    "--name",
-                    "PetrelNested",
-                    "--dir",
-                    str(nested_overlay),
-                ],
-                cwd=outer_repo,
-            )
-            self.assertEqual(init_code, 0, init_err)
-
-            gen_core_code, _, gen_core_err = self._run_cli(
-                ["generate", "--manifest", str(core_manifest), "--language", "swift"],
-                cwd=outer_repo,
-            )
-            self.assertEqual(gen_core_code, 0, gen_core_err)
-
-            core_model = (
-                outer_repo
-                / "Sources"
-                / "ExampleCore"
-                / "Generated"
-                / "Lexicons"
-                / "Com"
-                / "Example"
-                / "ComExampleItem.swift"
-            )
-            core_lex_doc = (
-                outer_repo
-                / "Sources"
-                / "ExampleLexicon"
-                / "Generated"
-                / "BundledLexiconDocuments.swift"
-            )
-            self.assertTrue(
-                core_model.read_text(encoding="utf-8").endswith("// swiftformat-0.61.1:custom-config\n")
-            )
-            self.assertTrue(
-                core_lex_doc.read_text(encoding="utf-8").endswith(
-                    "// swiftformat-0.61.1:custom-config\n"
-                )
-            )
-            model_stat_before = core_model.stat()
-            lex_doc_stat_before = core_lex_doc.stat()
-
-            log_path.unlink(missing_ok=True)
-            chk_core_code, _, chk_core_err = self._run_cli(
-                ["generate", "--check", "--manifest", str(core_manifest), "--language", "swift"],
-                cwd=outer_repo,
-            )
-            self.assertEqual(chk_core_code, 0, chk_core_err)
-            self.assertEqual(core_model.stat().st_mtime_ns, model_stat_before.st_mtime_ns)
-            self.assertEqual(core_lex_doc.stat().st_mtime_ns, lex_doc_stat_before.st_mtime_ns)
-
-            check_invocations = [
-                json.loads(line)
-                for line in log_path.read_text(encoding="utf-8").splitlines()
-                if line.strip()
-            ]
-            self.assertEqual(len(check_invocations), 2)
-            for inv in check_invocations:
-                self.assertEqual(pathlib.Path(inv["config_path"]).resolve(), repo_cfg.resolve())
-                self.assertNotIn(str(outer_repo), inv["target_dir"])
-
-            # Removing post-format normalization on disk (simulating raw or unpinned-formatter output) fails --check
-            raw_without_marker = core_model.read_text(encoding="utf-8").replace(
-                "// swiftformat-0.61.1:custom-config\n", ""
-            )
-            core_model.write_text(raw_without_marker, encoding="utf-8")
-            unformatted_code, _, unformatted_err = self._run_cli(
-                ["generate", "--check", "--manifest", str(core_manifest), "--language", "swift"],
-                cwd=outer_repo,
-            )
-            self.assertEqual(unformatted_code, 1)
-            self.assertIn("ComExampleItem.swift", unformatted_err)
-
-            # Nested overlay must NOT inherit outer_repo/.swiftformat across its Package.swift boundary
-            log_path.unlink(missing_ok=True)
-            gen_ov_code, _, gen_ov_err = self._run_cli(
-                [
-                    "generate",
-                    "--manifest",
-                    str(nested_overlay / "petrel-manifest.json"),
-                    "--language",
-                    "swift",
-                ],
-                cwd=outer_repo,
-            )
-            self.assertEqual(gen_ov_code, 0, gen_ov_err)
-            ov_model = (
-                nested_overlay
-                / "Sources"
-                / "PetrelNested"
-                / "Generated"
-                / "Lexicons"
-                / "Xyz"
-                / "Nested"
-                / "XyzNestedStatus.swift"
-            )
-            self.assertTrue(
-                ov_model.read_text(encoding="utf-8").endswith(
-                    "// swiftformat-0.61.1:default-overlay\n"
-                )
-            )
-            chk_ov_code, _, chk_ov_err = self._run_cli(
-                [
-                    "generate",
-                    "--check",
-                    "--manifest",
-                    str(nested_overlay / "petrel-manifest.json"),
-                    "--language",
-                    "swift",
-                ],
-                cwd=outer_repo,
-            )
-            self.assertEqual(chk_ov_code, 0, chk_ov_err)
-
-    def test_check_mode_rejects_unpinned_or_missing_swiftformat_unless_no_format(self):
-        pkg_dir = self.temp_root / "unpinned-guard"
-        self._run_cli(
-            ["init", "--namespace", "xyz.guard", "--name", "PetrelGuard", "--dir", str(pkg_dir)],
-            cwd=self.temp_root,
-        )
-        gen_code, _, gen_err = self._run_cli(
-            ["generate", "--manifest", "petrel-manifest.json", "--language", "swift", "--no-format"],
-            cwd=pkg_dir,
-        )
-        self.assertEqual(gen_code, 0, gen_err)
-
-        # 1. Unpinned SwiftFormat (e.g. Homebrew 0.64.0) must fail closed on --check
-        fake_064, _ = self._create_fake_swiftformat("0.64.0")
-        with mock.patch.dict(os.environ, {"PETREL_SWIFTFORMAT": str(fake_064)}):
-            bad_code, _, bad_err = self._run_cli(
-                ["generate", "--check", "--manifest", "petrel-manifest.json", "--language", "swift"],
-                cwd=pkg_dir,
-            )
-            self.assertEqual(bad_code, 1)
-            self.assertIn("0.64.0", bad_err)
-            self.assertIn("0.61.1", bad_err)
-
-            opt_out_code, _, opt_out_err = self._run_cli(
-                [
-                    "generate",
-                    "--check",
-                    "--no-format",
-                    "--manifest",
-                    "petrel-manifest.json",
-                    "--language",
-                    "swift",
-                ],
-                cwd=pkg_dir,
-            )
-            self.assertEqual(opt_out_code, 0, opt_out_err)
-
-        # 2. Missing SwiftFormat 0.61.1 everywhere must fail closed on --check unless --no-format is passed
-        isolated_env = {
-            k: v
-            for k, v in os.environ.items()
-            if k not in ("PETREL_SWIFTFORMAT", "RELEASE_MINT", "MINT_PATH")
-        }
-        isolated_env["PATH"] = ""
-        with (
-            mock.patch.dict(os.environ, isolated_env, clear=True),
-            mock.patch.object(cli_module, "_candidate_release_tools_roots", return_value=[]),
-        ):
-            missing_code, _, missing_err = self._run_cli(
-                ["generate", "--check", "--manifest", "petrel-manifest.json", "--language", "swift"],
-                cwd=pkg_dir,
-            )
-            self.assertEqual(missing_code, 1)
-            self.assertIn("0.61.1", missing_err)
-            self.assertIn("--no-format", missing_err)
-
-            no_fmt_code, _, no_fmt_err = self._run_cli(
-                [
-                    "generate",
-                    "--check",
-                    "--no-format",
-                    "--manifest",
-                    "petrel-manifest.json",
-                    "--language",
-                    "swift",
-                ],
-                cwd=pkg_dir,
-            )
-            self.assertEqual(no_fmt_code, 0, no_fmt_err)
 
     def test_inspect_and_generate_stdout_keep_diagnostics_off_stdout_for_multi_def_schemas(self):
         feed_defs = REPO_ROOT / "generator" / "lexicons" / "app" / "bsky" / "feed" / "defs.json"
@@ -878,35 +499,17 @@ with LOG_PATH.open("a", encoding="utf-8") as handle:
             self.assertEqual(parsed["primary_type"], "defs-only")
             self.assertIn("postView", parsed["definitions"])
 
-            # 2. `inspect --language swift` must emit pure Swift source (no `Processing def:` / `Loaded `)
-            #    and skip KotlinCodeGenerator.
-            swift_code, swift_out, _ = self._run_cli(
-                ["inspect", str(feed_defs), "--language", "swift"]
-            )
-            self.assertEqual(swift_code, 0)
-            self.assertEqual(kt_spy.call_count, 0)
-            self.assertNotIn("Processing def:", swift_out)
-            self.assertNotIn("Loaded ", swift_out)
-            self.assertTrue(swift_out.startswith("import Foundation"))
-            self.assertIn("public struct AppBskyFeedDefs", swift_out)
+        # 2. `inspect --language kotlin` must emit pure Kotlin source.
+        kt_code, kt_out, _ = self._run_cli(
+            ["inspect", str(feed_defs), "--language", "kotlin"]
+        )
+        self.assertEqual(kt_code, 0)
+        self.assertNotIn("Processing def:", kt_out)
+        self.assertNotIn("Loaded ", kt_out)
+        self.assertTrue(kt_out.startswith("// Lexicon: 1, ID: app.bsky.feed.defs"))
+        self.assertIn("object AppBskyFeedDefsDefs", kt_out)
 
-        # 3. `inspect --language kotlin` must emit pure Kotlin source and skip SwiftCodeGenerator.
-        with mock.patch.object(
-            cli_module,
-            "SwiftCodeGenerator",
-            wraps=cli_module.SwiftCodeGenerator,
-        ) as swift_spy:
-            kt_code, kt_out, _ = self._run_cli(
-                ["inspect", str(feed_defs), "--language", "kotlin"]
-            )
-            self.assertEqual(kt_code, 0)
-            self.assertEqual(swift_spy.call_count, 0)
-            self.assertNotIn("Processing def:", kt_out)
-            self.assertNotIn("Loaded ", kt_out)
-            self.assertTrue(kt_out.startswith("// Lexicon: 1, ID: app.bsky.feed.defs"))
-            self.assertIn("object AppBskyFeedDefsDefs", kt_out)
-
-        # 4. `generate --stdout` on a multi-def schema must also redirect generator diagnostics to stderr.
+        # 3. `generate --stdout --language kotlin` on a multi-def schema redirects diagnostics to stderr.
         pkg_dir = self.temp_root / "multi-def-stdout"
         self._run_cli(
             ["init", "--namespace", "xyz.multidef", "--name", "PetrelMultidef", "--dir", str(pkg_dir)],
@@ -931,90 +534,20 @@ with LOG_PATH.open("a", encoding="utf-8") as handle:
             encoding="utf-8",
         )
         gen_out_code, gen_stdout, gen_stderr = self._run_cli(
-            ["generate", "--manifest", "petrel-manifest.json", "--stdout"],
+            ["generate", "--manifest", "petrel-manifest.json", "--language", "kotlin", "--stdout"],
             cwd=pkg_dir,
         )
         self.assertEqual(gen_out_code, 0, gen_stderr)
         self.assertNotIn("Processing def:", gen_stdout)
         self.assertNotIn("Loaded ", gen_stdout)
-        self.assertTrue(gen_stdout.startswith("// === [swift] "))
-        self.assertIn("Processing def: badgeView", gen_stderr)
+        self.assertTrue(gen_stdout.startswith("// === [kotlin] "))
 
-    def test_generate_stdout_applies_and_validates_property_type_overrides(self):
-        pkg_dir = self.temp_root / "stdout-overrides"
+    def test_generate_stdout_and_check_are_mutually_exclusive(self):
+        pkg_dir = self.temp_root / "mutually-exclusive"
         self._run_cli(
             ["init", "--namespace", "xyz.overrides", "--name", "PetrelOverrides", "--no-sample", "--dir", str(pkg_dir)],
             cwd=self.temp_root,
         )
-        session_schema = {
-            "lexicon": 1,
-            "id": "xyz.overrides.createSession",
-            "defs": {
-                "main": {
-                    "type": "procedure",
-                    "input": {
-                        "encoding": "application/json",
-                        "schema": {
-                            "type": "object",
-                            "required": ["identifier"],
-                            "properties": {
-                                "identifier": {"type": "string"},
-                            },
-                        },
-                    },
-                    "output": {
-                        "encoding": "application/json",
-                        "schema": {
-                            "type": "object",
-                            "required": ["did", "didDoc"],
-                            "properties": {
-                                "did": {"type": "string", "format": "did"},
-                                "didDoc": {"type": "unknown"},
-                            },
-                        },
-                    },
-                }
-            },
-        }
-        schema_file = pkg_dir / "lexicons" / "xyz" / "overrides" / "createSession.json"
-        schema_file.parent.mkdir(parents=True, exist_ok=True)
-        schema_file.write_text(json.dumps(session_schema, indent=2) + "\n", encoding="utf-8")
-
-        manifest_path = pkg_dir / "petrel-manifest.json"
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        manifest.pop("kotlin", None)
-        manifest["swift"]["property_type_overrides"] = {
-            "xyz.overrides.createSession": {"Output.didDoc": "DIDDocument"}
-        }
-        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-
-        # 1. Valid override rewrites Output.didDoc to DIDDocument in --stdout without writing to disk.
-        code, stdout, stderr = self._run_cli(
-            ["generate", "--manifest", "petrel-manifest.json", "--language", "swift", "--stdout", "--no-format"],
-            cwd=pkg_dir,
-        )
-        self.assertEqual(code, 0, stderr)
-        self.assertIn(
-            "// === [swift] Lexicons/Xyz/Overrides/XyzOverridesCreateSession.swift ===",
-            stdout,
-        )
-        self.assertIn("public let didDoc: DIDDocument", stdout)
-        self.assertNotIn("public let didDoc: ATProtocolUnknown", stdout)
-        self.assertFalse((pkg_dir / "Sources" / "PetrelOverrides" / "Generated").exists())
-
-        # 2. Unmatched property_type_overrides fail in --stdout just like normal generate / --check.
-        manifest["swift"]["property_type_overrides"]["xyz.overrides.nonexistent"] = {
-            "Output.foo": "DIDDocument"
-        }
-        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-        bad_code, _, bad_stderr = self._run_cli(
-            ["generate", "--manifest", "petrel-manifest.json", "--language", "swift", "--stdout", "--no-format"],
-            cwd=pkg_dir,
-        )
-        self.assertEqual(bad_code, 1)
-        self.assertIn("xyz.overrides.nonexistent", bad_stderr)
-
-        # 3. --stdout and --check are mutually exclusive.
         with self.assertRaises(SystemExit) as ctx:
             self._run_cli(
                 ["generate", "--manifest", "petrel-manifest.json", "--stdout", "--check"],
@@ -1183,108 +716,6 @@ with LOG_PATH.open("a", encoding="utf-8") as handle:
         )
         self.assertEqual(nd_code, 1)
         self.assertIn("must be a JSON object", nd_err)
-
-    def test_nested_lexicon_documents_output_generate_check_and_stdout(self):
-        pkg_dir = self.temp_root / "nested-lex-docs"
-        self._run_cli(
-            ["init", "--namespace", "xyz.nested", "--name", "PetrelNested", "--dir", str(pkg_dir)],
-            cwd=self.temp_root,
-        )
-        manifest_path = pkg_dir / "petrel-manifest.json"
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        manifest.pop("kotlin", None)
-        manifest["swift"]["lexicon_documents"] = {
-            "output": "Sources/PetrelNested/Generated/Documents",
-            "type": "BundledLexiconDocuments",
-        }
-        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-
-        fmt_flags = [] if _find_pinned_swiftformat(require=False) is not None else ["--no-format"]
-
-        gen_code, _, gen_err = self._run_cli(
-            ["generate", *fmt_flags, "--manifest", "petrel-manifest.json", "--language", "swift"],
-            cwd=pkg_dir,
-        )
-        self.assertEqual(gen_code, 0, gen_err)
-
-        gen_root = pkg_dir / "Sources" / "PetrelNested" / "Generated"
-        nested_docs_file = gen_root / "Documents" / "BundledLexiconDocuments.swift"
-        self.assertTrue((gen_root / "Lexicons" / "Xyz" / "Nested" / "XyzNestedStatus.swift").is_file())
-        self.assertTrue(nested_docs_file.is_file())
-
-        chk_code, chk_out, chk_err = self._run_cli(
-            [
-                "generate",
-                "--check",
-                *fmt_flags,
-                "--manifest",
-                "petrel-manifest.json",
-                "--language",
-                "swift",
-            ],
-            cwd=pkg_dir,
-        )
-        self.assertEqual(chk_code, 0, chk_err)
-        self.assertIn("Generated outputs are up to date.", chk_out)
-
-        out_code, out_stdout, out_err = self._run_cli(
-            [
-                "generate",
-                "--stdout",
-                *fmt_flags,
-                "--manifest",
-                "petrel-manifest.json",
-                "--language",
-                "swift",
-            ],
-            cwd=pkg_dir,
-        )
-        self.assertEqual(out_code, 0, out_err)
-        self.assertEqual(
-            out_stdout.count("// === [swift] Documents/BundledLexiconDocuments.swift ==="),
-            1,
-        )
-        self.assertIn("// === [swift] Lexicons/Xyz/Nested/XyzNestedStatus.swift ===", out_stdout)
-
-        saved_docs = nested_docs_file.read_text(encoding="utf-8")
-        nested_docs_file.write_text(saved_docs + "\n// drift\n", encoding="utf-8")
-        drift_code, _, drift_err = self._run_cli(
-            [
-                "generate",
-                "--check",
-                *fmt_flags,
-                "--manifest",
-                "petrel-manifest.json",
-                "--language",
-                "swift",
-            ],
-            cwd=pkg_dir,
-        )
-        self.assertEqual(drift_code, 1)
-        self.assertIn("[Swift modified]", drift_err)
-        self.assertIn("Documents/BundledLexiconDocuments.swift", drift_err)
-        nested_docs_file.write_text(saved_docs, encoding="utf-8")
-
-        stale_nested = gen_root / "Documents" / "StaleDoc.swift"
-        stale_nested.write_text(
-            "// Generated by Petrel. DO NOT EDIT.\n// stale\n",
-            encoding="utf-8",
-        )
-        stale_code, _, stale_err = self._run_cli(
-            [
-                "generate",
-                "--check",
-                *fmt_flags,
-                "--manifest",
-                "petrel-manifest.json",
-                "--language",
-                "swift",
-            ],
-            cwd=pkg_dir,
-        )
-        self.assertEqual(stale_code, 1)
-        self.assertIn("[Swift stale]", stale_err)
-        self.assertIn("Documents/StaleDoc.swift", stale_err)
 
     def test_inspect_client_accessor_supports_arbitrary_nsid_depth(self):
         cases = [

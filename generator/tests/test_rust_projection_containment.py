@@ -272,15 +272,13 @@ class RustCliAndManifestPlumbingTests(unittest.TestCase):
         import io
         import contextlib
 
-        with (
-            mock.patch.object(cli_module, "SwiftCodeGenerator", wraps=cli_module.SwiftCodeGenerator) as swift_spy,
-            mock.patch.object(cli_module, "KotlinCodeGenerator", wraps=cli_module.KotlinCodeGenerator) as kt_spy,
-        ):
+        with mock.patch.object(
+            cli_module, "KotlinCodeGenerator", wraps=cli_module.KotlinCodeGenerator
+        ) as kt_spy:
             out = io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
                 code = cli_module.cli_main(["inspect", str(feed_defs), "--language", "rust"])
             self.assertEqual(code, 0)
-            self.assertEqual(swift_spy.call_count, 0)
             self.assertEqual(kt_spy.call_count, 0)
             self.assertIn("// Lexicon: 1, ID: app.bsky.feed.defs", out.getvalue())
             self.assertIn("pub struct PostView", out.getvalue())

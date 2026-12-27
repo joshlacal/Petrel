@@ -1,5 +1,5 @@
 {
-  "$comment": "Generation manifest of the third-party fixture module. Run from the Petrel repo root: python3 run.py --manifest Tests/LexiconFixture/lexgen.json --language swift (or rust)",
+  "$comment": "Generation manifest of the third-party fixture module. Run from the Petrel repo root: swift run --package-path SwiftGenerator petrel-gen-swift --manifest Tests/LexiconFixture/lexgen.json (or python3 run.py --manifest Tests/LexiconFixture/lexgen.json --language rust)",
   "package": {
     "kind": "overlay",
     "name": "LexiconFixture"

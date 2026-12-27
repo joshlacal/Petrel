@@ -30,6 +30,7 @@ from main import (
     BUNDLED_LEXICONS_ALIASES,
     CORE_REFERENCE_TOKEN,
     DEFAULT_EXCLUDED_NAMESPACES,
+    SWIFT_BACKEND_RETIRED_MESSAGE,
     get_bundled_core_lexicons_dir,
     get_namespace_path,
     load_lexicons,
@@ -38,7 +39,6 @@ from main import (
     normalize_core_namespace_roots,
     run_manifest,
 )
-from swift_code_generator import SwiftCodeGenerator
 from rust_code_generator import RustCodeGenerator
 from rust_type_converter import (
     resolve_rust_def_type_name,
@@ -172,7 +172,9 @@ def _build_overlay_manifest(package_name: str, namespace: str) -> dict[str, Any]
     return {
         "$comment": (
             f"Overlay manifest for {package_name} ({namespace}.*). "
-            f"Generate with: petrel-gen generate --manifest {DEFAULT_MANIFEST_FILENAME}"
+            f"Generate Swift with: swift package --allow-writing-to-package-directory "
+            f"--allow-network-connections all:443 petrel-lexgen --manifest {DEFAULT_MANIFEST_FILENAME} "
+            f"(or Kotlin with: petrel-gen generate --manifest {DEFAULT_MANIFEST_FILENAME} --language kotlin)"
         ),
         "package": {
             "kind": "overlay",
@@ -260,8 +262,9 @@ def _build_swift_overlay_anchor(package_name: str, namespace: str) -> str:
         import Petrel
 
         // Hand-written extensions for the {package_name} ({namespace}.*) overlay live
-        // outside `Generated/`. Running `petrel-gen generate` populates
-        // `Sources/{package_name}/Generated/` with strongly typed Lexicon models,
+        // outside `Generated/`. Running `swift package --allow-writing-to-package-directory
+        // --allow-network-connections all:443 petrel-lexgen --manifest {DEFAULT_MANIFEST_FILENAME}`
+        // populates `Sources/{package_name}/Generated/` with strongly typed Lexicon models,
         // `ATProtoClient` namespace extensions, and `{package_name}Lexicons.register()`.
         """
     )
@@ -307,13 +310,18 @@ def _build_kotlin_settings_kts(package_name: str) -> str:
 
 def _build_makefile(package_name: str) -> str:
     return (
-        ".PHONY: generate check format-swift\n\n"
+        ".PHONY: generate generate-swift generate-kotlin check format-swift\n\n"
         "MANIFEST ?= petrel-manifest.json\n"
-        "PETREL_GEN ?= petrel-gen\n\n"
-        "generate:\n"
-        "\t$(PETREL_GEN) generate --manifest $(MANIFEST)\n\n"
+        "PETREL_GEN ?= petrel-gen\n"
+        "SWIFT ?= swift\n\n"
+        "generate: generate-swift generate-kotlin\n\n"
+        "generate-swift:\n"
+        "\t$(SWIFT) package --allow-writing-to-package-directory "
+        "--allow-network-connections all:443 petrel-lexgen --manifest $(MANIFEST)\n\n"
+        "generate-kotlin:\n"
+        "\t$(PETREL_GEN) generate --manifest $(MANIFEST) --language kotlin\n\n"
         "check:\n"
-        "\t$(PETREL_GEN) generate --manifest $(MANIFEST) --check\n\n"
+        "\t$(PETREL_GEN) generate --manifest $(MANIFEST) --language kotlin --check\n\n"
         "# Overlay packages intentionally use default SwiftFormat rules (no --config)\n"
         "# so generated enum tuples preserve round-trip formatting stability.\n"
         "format-swift:\n"
@@ -427,7 +435,11 @@ def cmd_init(args: argparse.Namespace) -> int:
     print("\nNext steps:")
     if Path.cwd().resolve() != target_dir:
         print(f"  cd {target_dir}")
-    print(f"  petrel-gen generate --manifest {DEFAULT_MANIFEST_FILENAME}")
+    print(
+        f"  swift package --allow-writing-to-package-directory "
+        f"--allow-network-connections all:443 petrel-lexgen --manifest {DEFAULT_MANIFEST_FILENAME}"
+    )
+    print(f"  petrel-gen generate --manifest {DEFAULT_MANIFEST_FILENAME} --language kotlin")
     print("  swift build")
     return 0
 
@@ -831,72 +843,12 @@ def _staged_manifest_outputs(
         targets: list[tuple[str, str, Path, Path, str, str]] = []
         swift_format_dirs: list[tuple[Path, Path]] = []
         actual_swift = _resolve_manifest_swift_output(manifest_path, staged_manifest)
-        if actual_swift is not None and language in ("swift", "both", "all"):
-            actual_lex_docs: Path | None = None
-            if kind != "app-intents":
-                lex_docs = staged_manifest["swift"].get("lexicon_documents")
-                if (
-                    isinstance(lex_docs, dict)
-                    and isinstance(lex_docs.get("output"), str)
-                    and lex_docs["output"]
-                ):
-                    actual_lex_docs = Path(lex_docs["output"]).resolve()
-
-            if actual_lex_docs is None:
-                staged_swift = temp_root / "swift-out"
-                staged_manifest["swift"]["output"] = str(staged_swift)
-                targets.append(
-                    ("Swift", "swift", actual_swift, staged_swift, ".swift", swift_header)
-                )
-                swift_format_dirs.append((staged_swift, actual_swift))
-            elif actual_lex_docs.is_relative_to(actual_swift):
-                staged_swift = temp_root / "swift-out"
-                staged_lex_docs = staged_swift / actual_lex_docs.relative_to(actual_swift)
-                staged_manifest["swift"]["output"] = str(staged_swift)
-                staged_manifest["swift"]["lexicon_documents"]["output"] = str(staged_lex_docs)
-                targets.append(
-                    ("Swift", "swift", actual_swift, staged_swift, ".swift", swift_header)
-                )
-                swift_format_dirs.append((staged_swift, actual_swift))
-                if actual_lex_docs != actual_swift:
-                    swift_format_dirs.append((staged_lex_docs, actual_lex_docs))
-            elif actual_swift.is_relative_to(actual_lex_docs):
-                staged_lex_docs = temp_root / "swift-lexicon-documents-out"
-                staged_swift = staged_lex_docs / actual_swift.relative_to(actual_lex_docs)
-                staged_manifest["swift"]["output"] = str(staged_swift)
-                staged_manifest["swift"]["lexicon_documents"]["output"] = str(staged_lex_docs)
-                targets.append(
-                    (
-                        "Swift",
-                        "swift",
-                        actual_lex_docs,
-                        staged_lex_docs,
-                        ".swift",
-                        GENERATED_SWIFT_HEADER,
-                    )
-                )
-                swift_format_dirs.append((staged_swift, actual_swift))
-                swift_format_dirs.append((staged_lex_docs, actual_lex_docs))
-            else:
-                staged_swift = temp_root / "swift-out"
-                staged_lex_docs = temp_root / "swift-lexicon-documents-out"
-                staged_manifest["swift"]["output"] = str(staged_swift)
-                staged_manifest["swift"]["lexicon_documents"]["output"] = str(staged_lex_docs)
-                targets.append(
-                    ("Swift", "swift", actual_swift, staged_swift, ".swift", swift_header)
-                )
-                targets.append(
-                    (
-                        "Swift (lexicon_documents)",
-                        "swift",
-                        actual_lex_docs,
-                        staged_lex_docs,
-                        ".swift",
-                        GENERATED_SWIFT_HEADER,
-                    )
-                )
-                swift_format_dirs.append((staged_swift, actual_swift))
-                swift_format_dirs.append((staged_lex_docs, actual_lex_docs))
+        if kind == "app-intents" and actual_swift is not None and language in ("swift", "both", "all"):
+            staged_swift = temp_root / "swift-out"
+            staged_manifest["swift"]["output"] = str(staged_swift)
+            targets.append(
+                ("Swift", "swift", actual_swift, staged_swift, ".swift", swift_header)
+            )
 
         kotlin_cfg = staged_manifest.get("kotlin")
         if (
@@ -1356,12 +1308,14 @@ def cmd_inspect(args: argparse.Namespace) -> int:
     source_label = "<stdin>" if args.lexicon == "-" else args.lexicon
     effective_mode = args.language
     if effective_mode is None:
-        effective_mode = "both" if args.stdout else "summary"
+        effective_mode = "all" if args.stdout else "summary"
 
-    need_swift = (not args.json) and effective_mode in ("summary", "swift", "both", "all")
-    need_kotlin = (not args.json) and effective_mode in ("kotlin", "both", "all")
+    if (not args.json) and effective_mode in ("swift", "both"):
+        print(f"error: {SWIFT_BACKEND_RETIRED_MESSAGE}", file=sys.stderr)
+        return 1
+
+    need_kotlin = (not args.json) and effective_mode in ("kotlin", "all")
     need_rust = (not args.json) and effective_mode in ("rust", "all")
-    swift_code = ""
     kotlin_code = ""
     rust_code = ""
 
@@ -1381,14 +1335,6 @@ def cmd_inspect(args: argparse.Namespace) -> int:
             cycle_detector = asyncio.run(
                 _prepare_inspect_context(lexicon, include_core_refs=not args.no_core_refs)
             )
-            if need_swift:
-                swift_code = SwiftCodeGenerator(lexicon, cycle_detector).convert()
-                if args.overlay:
-                    swift_code = swift_code.replace(
-                        "import Foundation",
-                        "import Foundation\nimport Petrel",
-                        1,
-                    )
             if need_kotlin:
                 kotlin_code = KotlinCodeGenerator(
                     lexicon,
@@ -1410,12 +1356,6 @@ def cmd_inspect(args: argparse.Namespace) -> int:
         print(json.dumps(metadata, indent=2))
         return 0
 
-    if effective_mode == "swift":
-        sys.stdout.write(swift_code)
-        if not swift_code.endswith("\n"):
-            sys.stdout.write("\n")
-        return 0
-
     if effective_mode == "kotlin":
         sys.stdout.write(kotlin_code)
         if not kotlin_code.endswith("\n"):
@@ -1428,20 +1368,15 @@ def cmd_inspect(args: argparse.Namespace) -> int:
             sys.stdout.write("\n")
         return 0
 
-    if effective_mode in ("both", "all"):
-        sys.stdout.write(f"// === [swift] {metadata['swift_path']} ===\n")
-        sys.stdout.write(swift_code)
-        if not swift_code.endswith("\n"):
-            sys.stdout.write("\n")
-        sys.stdout.write(f"\n// === [kotlin] {metadata['kotlin_path']} ===\n")
+    if effective_mode == "all":
+        sys.stdout.write(f"// === [kotlin] {metadata['kotlin_path']} ===\n")
         sys.stdout.write(kotlin_code)
         if not kotlin_code.endswith("\n"):
             sys.stdout.write("\n")
-        if effective_mode == "all":
-            sys.stdout.write(f"\n// === [rust] {metadata['rust_path']} ===\n")
-            sys.stdout.write(rust_code)
-            if not rust_code.endswith("\n"):
-                sys.stdout.write("\n")
+        sys.stdout.write(f"\n// === [rust] {metadata['rust_path']} ===\n")
+        sys.stdout.write(rust_code)
+        if not rust_code.endswith("\n"):
+            sys.stdout.write("\n")
         return 0
 
     print(f"Lexicon:         {metadata['id']}")

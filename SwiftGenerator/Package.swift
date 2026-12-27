@@ -36,6 +36,7 @@ let package = Package(
             ],
             resources: [
                 .embedInCode("Resources/ATProtoClientGeneratedMain.swift.txt"),
+                .copy("Resources/Templates"),
             ],
             swiftSettings: [.swiftLanguageMode(.v6)]
         ),
