@@ -121,8 +121,15 @@ public actor ATProtoClient {
     /// How this client selects and persists its active account DID.
     public let accountSelectionMode: AccountSelectionMode
 
+    /// Background maintenance task scheduled after startup finishes.
+    private var deferredMaintenanceTask: Task<Void, Never>?
+
     /// Default service entrypoint used when no base URL is provided.
     public static let defaultBaseURL = URL(staticString: "https://bsky.social")
+
+    deinit {
+        deferredMaintenanceTask?.cancel()
+    }
 
     // MARK: - Unauthenticated Initialization
 
@@ -227,7 +234,8 @@ public actor ATProtoClient {
         // Initialize account manager
         let theAccountManager = await AccountManager(
             storage: theStorage,
-            selectionMode: accountSelectionMode
+            selectionMode: accountSelectionMode,
+            authMode: authMode
         )
         self.accountManager = theAccountManager
 
@@ -300,13 +308,13 @@ public actor ATProtoClient {
         // Now set the authentication provider on the network service
         await networkService.setAuthenticationProvider(theAuthManager)
 
-        if !accountSelectionMode.isPinned {
-            // Validate and repair authentication state before initialization
-            await validateAuthenticationState()
-        }
-
         // Try to initialize from stored account
         await initializeFromStoredAccount()
+
+        if !accountSelectionMode.isPinned {
+            // Defer full multi-account repair and temp-file cleanup off the launch path
+            scheduleDeferredAuthenticationMaintenance()
+        }
     }
 
     // MARK: - Initialization Helpers
@@ -314,7 +322,31 @@ public actor ATProtoClient {
     /// Validates and repairs authentication state to prevent race condition issues.
     private func validateAuthenticationState() async {
         guard let storage else { return }
-        let validationResult = await storage.validateAndRepairAuthenticationState()
+        await Self.runAuthenticationStateValidation(storage: storage, authMode: authMode)
+    }
+
+    /// Schedules full multi-account repair and temporary-file cleanup off the launch path.
+    private func scheduleDeferredAuthenticationMaintenance() {
+        guard let storage else { return }
+        let mode = authMode
+        deferredMaintenanceTask?.cancel()
+        deferredMaintenanceTask = Task.detached(priority: .utility) {
+            try? await Task.sleep(for: .milliseconds(50))
+            guard !Task.isCancelled else { return }
+            await Self.runAuthenticationStateValidation(storage: storage, authMode: mode)
+        }
+    }
+
+    /// Awaits completion of any deferred startup authentication maintenance task.
+    func waitForDeferredMaintenanceForTesting() async {
+        await deferredMaintenanceTask?.value
+    }
+
+    private static func runAuthenticationStateValidation(
+        storage: KeychainStorage,
+        authMode: AuthMode
+    ) async {
+        let validationResult = await storage.validateAndRepairAuthenticationState(authMode: authMode)
 
         if validationResult.hasIssues {
             LogManager.logInfo("Authentication state validation completed: \(validationResult.summary)")
