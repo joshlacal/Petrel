@@ -114,7 +114,9 @@ gloo-timers = { version = "0.4", features = ["futures"] }
 # Deprecated (RUSTSEC-2026-0543: chrono is unmaintained); prefer `time` or `jiff`.
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 time = { version = "0.3", default-features = false, features = ["std"] }
-jiff = { version = "1.1", default-features = false, features = ["std"] }
+# The optional Datetime conversions expose jiff::Timestamp to downstream callers.
+# Move to Jiff 1.x only with a separately reviewed public API transition.
+jiff = { version = "0.2", default-features = false, features = ["std"] }
 cid = { version = "0.11", default-features = false, features = ["std"] }
 
 # Test-only
