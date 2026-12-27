@@ -598,10 +598,19 @@ end.join("\n")
   "Tests/ReleaseScripts/release-documentation-gate-test.sh",
   "Tests/ReleaseScripts/release-tag-ancestry-gate-test.sh",
   "Scripts/validate-documentation.sh",
-  "Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Tests/LexiconFixture/Generated",
-  "rust/petrel-api/src/generated rust/petrel-lexicon/src/generated rust/petrel-ozone/src/generated rust/petrel-lexicon-fixture/src/generated",
 ].each do |required|
   fail!("release-checks does not execute #{required.inspect}") unless release_checks_run_source.include?(required)
+end
+
+# Each projection must reject both changed tracked files and new untracked files.
+[
+  "Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Sources/PetrelGroups/Generated Sources/PetrelGroupsInternal/Generated Tests/LexiconFixture/Generated",
+  "rust/petrel-api/src/generated rust/petrel-lexicon/src/generated rust/petrel-ozone/src/generated rust/petrel-groups/src/generated rust/petrel-lexicon-fixture/src/generated",
+].each do |paths|
+  ["git diff --exit-code --", "git status --porcelain --untracked-files=all --"].each do |command|
+    fail!("release-checks must guard generated paths with #{command}: #{paths}") unless
+      release_checks_run_source.include?("#{command} #{paths}")
+  end
 end
 
 api_compatibility_steps = release_checks_steps.select do |step|
@@ -1022,7 +1031,7 @@ end
 # messages, while these canonical fingerprints cover every remaining parsed
 # workflow, job, and step control surface without depending on shell spellings.
 complete_workflow_fingerprints = {
-  "release" => "ba9a44483df65d05a0bcde82623d0ff778cc3203c484ba3a36528c6dc999130e",
+  "release" => "b6e2ca3f819acf155725d94e3e583d112edae0d9a5f191a8345eb3b3a055a8df",
   "Swift compatibility" => "bf5c867fd4908c5b0fde16f044147c76b1816957ea53d61664caa62a15a60be9",
   "Reusable Swift gate" => "642f8ec3319fe7254ed28ea772f7608733f18ca481ec168f33749085a2439b19",
   "DocC" => "cb757f579c65edfde3df9c4c50d4821bb4b6c952a8953cd6963dc10ff9606129",

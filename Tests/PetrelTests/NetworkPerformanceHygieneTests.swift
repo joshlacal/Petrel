@@ -257,7 +257,7 @@ struct NetworkPerformanceHygieneTests {
             let session = URLSession(configuration: .ephemeral, delegate: delegate, delegateQueue: nil)
             defer { session.invalidateAndCancel() }
 
-            #expect(!delegate.responds(to: #selector(URLSessionDelegate.urlSession(_:didReceive:completionHandler:))))
+            #expect(!delegate.handlesSessionAuthenticationChallenges)
 
             let task = try session.dataTask(with: #require(URL(string: "https://pds.example.com/xrpc/test")))
             let challenge = URLAuthenticationChallenge()
