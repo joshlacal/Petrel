@@ -258,7 +258,7 @@
     }
 
     @Suite("Apple Keychain Store macOS Legacy Absence Cache", .serialized)
-    struct AppleKeychainStoreLegacyAbsenceCacheTests {
+    struct AppleKeychainLegacyAbsenceCacheTests {
         @Test("macOS second store for same generic password skips legacy delete")
         func macOSSecondStoreSkipsLegacyDelete() throws {
             let accessGroup = "TEAM12345.blue.catbird.shared"
