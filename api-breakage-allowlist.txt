@@ -1691,4 +1691,4 @@ API breakage: struct PetrelLogEvent has been removed
 API breakage: typealias PetrelCID has been removed
 API breakage: var Handle.invalidHandle has been removed
 API breakage: typealias AsyncHTTPClientPLCTransport has been removed
-API breakage: func RelaySemanticVerifier.verify(relay:swan:) has been removed
+API breakage: func RelayFinalStateVerifier.verify(relay:swan:) has been removed

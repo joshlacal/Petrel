@@ -37,7 +37,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   - `PetrelCID` typealias in `PetrelRepo` (use `CID` directly).
   - `Handle.invalidHandle` (use `Handle.invalid`).
   - `AsyncHTTPClientPLCTransport` typealias in `PetrelPLC` (use `URLSessionPLCTransport`).
-  - `RelaySemanticVerifier.verify(relay:swan:)` in `PetrelFirehose` (use `verify(relay:reference:)`).
+  - `RelayFinalStateVerifier.verify(relay:swan:)` in `PetrelFirehose` (use `verify(relay:reference:)`).
 
 ## [3.5.0] - 2026-12-26
 
