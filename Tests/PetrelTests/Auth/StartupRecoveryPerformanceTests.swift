@@ -231,18 +231,74 @@ struct StartupRecoveryPerformanceTests {
         #expect(!KeychainManager.isNegativelyCached(key: key, namespace: namespace))
 
         try KeychainManager.delete(key: key, namespace: namespace)
-        #expect(!KeychainManager.isNegativelyCached(key: key, namespace: namespace))
+        let isTempOrBackup = key.hasPrefix("session.temp.")
+            || key.hasPrefix("account.temp.")
+            || key.hasPrefix("session.backup.")
+            || key.hasPrefix("account.backup.")
+        #expect(KeychainManager.isNegativelyCached(key: key, namespace: namespace) == isTempOrBackup)
 
-        #expect(throws: KeychainError.self) {
-            _ = try KeychainManager.retrieve(key: key, namespace: namespace)
+        if !isTempOrBackup {
+            #expect(throws: KeychainError.self) {
+                _ = try KeychainManager.retrieve(key: key, namespace: namespace)
+            }
+            #expect(KeychainManager.isNegativelyCached(key: key, namespace: namespace))
         }
-        #expect(KeychainManager.isNegativelyCached(key: key, namespace: namespace))
 
         let storedPayload = Data("stored-\(key)".utf8)
         try KeychainManager.store(key: key, value: storedPayload, namespace: namespace)
         #expect(!KeychainManager.isNegativelyCached(key: key, namespace: namespace))
         let readBack = try KeychainManager.retrieve(key: key, namespace: namespace)
         #expect(readBack == storedPayload)
+    }
+
+    @Test("Deleted temp and backup keys stay negatively cached and skip subsequent cleanupTemporaryFiles deletes")
+    func deletedTempAndBackupKeysSkipSubsequentCleanupDeletes() async throws {
+        let backend = CountingSecureStorage()
+        try await withSerializedStorageOverrideTest {
+            KeychainManager._setStorageOverride(backend)
+            defer { KeychainManager._setStorageOverride(nil) }
+
+            let namespace = "test.temp.negcache.\(UUID().uuidString)"
+            let did = "did:plc:tempnegcache00000000000"
+            let storage = KeychainStorage(namespace: namespace)
+            try await storage.saveAccount(
+                makeStartupTestAccount(did: did, handle: "temp.example"),
+                for: did
+            )
+            try await storage.saveSession(makeStartupTestFreshSession(did: did), for: did)
+
+            let tempAndBackupKeys = [
+                "session.temp.\(did)",
+                "account.temp.\(did)",
+                "session.backup.\(did)",
+                "account.backup.\(did)",
+            ]
+            for key in tempAndBackupKeys {
+                try KeychainManager.store(key: key, value: Data("transient".utf8), namespace: namespace)
+                #expect(!KeychainManager.isNegativelyCached(key: key, namespace: namespace))
+                try KeychainManager.delete(key: key, namespace: namespace)
+                #expect(KeychainManager.isNegativelyCached(key: key, namespace: namespace))
+            }
+
+            backend.resetCounts()
+            _ = await storage.validateAndRepairAuthenticationState(authMode: .legacy)
+
+            for key in tempAndBackupKeys {
+                #expect(backend.deleteCount(key: key, namespace: namespace) == 0)
+            }
+
+            // Rewriting a temp/backup key clears its negative cache entry.
+            let rewrittenKey = "session.temp.\(did)"
+            try KeychainManager.store(key: rewrittenKey, value: Data("rewritten".utf8), namespace: namespace)
+            #expect(!KeychainManager.isNegativelyCached(key: rewrittenKey, namespace: namespace))
+
+            // Deleting live session and gatewaySession keys must not leave them negatively cached.
+            for liveKey in ["session.\(did)", "gatewaySession.\(did)"] {
+                try KeychainManager.store(key: liveKey, value: Data("live".utf8), namespace: namespace)
+                try KeychainManager.delete(key: liveKey, namespace: namespace)
+                #expect(!KeychainManager.isNegativelyCached(key: liveKey, namespace: namespace))
+            }
+        }
     }
 
     private func seedDeferredCleanupFixture(

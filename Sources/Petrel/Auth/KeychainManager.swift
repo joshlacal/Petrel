@@ -239,14 +239,18 @@ enum KeychainManager {
         key.hasPrefix("pendingGatewayUpgrade.")
     }
 
+    private static func isTransientTempOrBackupKey(_ key: String) -> Bool {
+        key.hasPrefix("session.temp.")
+            || key.hasPrefix("account.temp.")
+            || key.hasPrefix("session.backup.")
+            || key.hasPrefix("account.backup.")
+    }
+
     private static func isSessionOrTempNegativeCacheableKey(_ key: String) -> Bool {
         key.hasPrefix("session.")
             || key.hasPrefix("session.pending.")
-            || key.hasPrefix("session.temp.")
-            || key.hasPrefix("session.backup.")
             || key.hasPrefix("gatewaySession.")
-            || key.hasPrefix("account.temp.")
-            || key.hasPrefix("account.backup.")
+            || isTransientTempOrBackupKey(key)
     }
 
     private static func isNegativeCacheableKey(_ key: String) -> Bool {
@@ -554,8 +558,8 @@ enum KeychainManager {
             bumpWriteVersion(cKey, in: &state)
             dataCache.removeObject(forKey: cKey as NSString)
             _ = state.cachedKeys.remove(cKey)
-            if isHotNonceKey(key) {
-                if state.negativeKeys.count >= maxNegativeCacheSize {
+            if isHotNonceKey(key) || isTransientTempOrBackupKey(key) {
+                if state.negativeKeys.count >= maxNegativeCacheSize, !state.negativeKeys.contains(cKey) {
                     state.negativeKeys.removeAll()
                 }
                 _ = state.negativeKeys.insert(cKey)

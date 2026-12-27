@@ -57,6 +57,10 @@
         private let operations: Operations
         private let defaultAccessGroup: String?
         private let resolvedDefaultAccessGroupCache = Mutex<String?>(nil)
+        #if os(macOS)
+            private static let maxLegacyAbsentKeysSize = 500
+            private let legacyAbsentGenericPasswordKeys = Mutex<Set<String>>([])
+        #endif
 
         init(operations: Operations = .live, defaultAccessGroup: String? = nil) {
             self.operations = operations
@@ -197,12 +201,35 @@
                 ]
             }
 
+            private func isKnownAbsentFromLegacyGenericPasswordKeychain(_ namespacedKey: String) -> Bool {
+                legacyAbsentGenericPasswordKeys.withLock { $0.contains(namespacedKey) }
+            }
+
+            private func markAbsentFromLegacyGenericPasswordKeychain(_ namespacedKey: String) {
+                legacyAbsentGenericPasswordKeys.withLock { keys in
+                    if keys.count >= Self.maxLegacyAbsentKeysSize, !keys.contains(namespacedKey) {
+                        keys.removeAll()
+                    }
+                    keys.insert(namespacedKey)
+                }
+            }
+
+            private func clearLegacyAbsentGenericPasswordKeys(forNamespace namespace: String) {
+                let prefix = "\(namespace)."
+                legacyAbsentGenericPasswordKeys.withLock { keys in
+                    keys = keys.filter { !$0.hasPrefix(prefix) }
+                }
+            }
+
             private func deleteLegacyGenericPasswordIfNeeded(namespacedKey: String) {
                 guard !isFixtureKeychainActive else { return }
+                guard !isKnownAbsentFromLegacyGenericPasswordKeychain(namespacedKey) else { return }
                 let legacyStatus = operations.delete(
                     legacyGenericPasswordQuery(namespacedKey: namespacedKey) as CFDictionary
                 )
-                if legacyStatus != errSecSuccess && legacyStatus != errSecItemNotFound {
+                if legacyStatus == errSecSuccess || legacyStatus == errSecItemNotFound {
+                    markAbsentFromLegacyGenericPasswordKeychain(namespacedKey)
+                } else {
                     LogManager.logWarning(
                         "AppleKeychainStore - Failed to delete legacy item for key \(namespacedKey): \(legacyStatus)"
                     )
@@ -368,6 +395,7 @@
                 var legacyItem: CFTypeRef?
                 let legacyStatus = operations.copyMatching(legacyQuery as CFDictionary, &legacyItem)
                 if legacyStatus == errSecItemNotFound {
+                    markAbsentFromLegacyGenericPasswordKeychain(namespacedKey)
                     LogManager.logDebug("AppleKeychainStore - Item not found for key \(namespacedKey).")
                     throw KeychainError.itemRetrievalError(status: Int(legacyStatus))
                 }
@@ -459,7 +487,9 @@
             }
 
             #if os(macOS)
-                if !isFixtureKeychainActive {
+                if !isFixtureKeychainActive,
+                   !isKnownAbsentFromLegacyGenericPasswordKeychain(namespacedKey)
+                {
                     let legacyStatus = operations.delete(
                         legacyGenericPasswordQuery(namespacedKey: namespacedKey) as CFDictionary
                     )
@@ -472,6 +502,7 @@
                         )
                         throw KeychainError.itemStoreError(status: Int(legacyStatus))
                     }
+                    markAbsentFromLegacyGenericPasswordKeychain(namespacedKey)
                 }
             #endif
 
@@ -481,6 +512,9 @@
         }
 
         func deleteAll(namespace: String, accessGroup: String?) throws {
+            #if os(macOS)
+                clearLegacyAbsentGenericPasswordKeys(forNamespace: namespace)
+            #endif
             // Handle generic passwords first
             let genericSuccess = try deleteGenericPasswords(
                 withNamespacePrefix: namespace,
