@@ -116,14 +116,14 @@ let package = Package(
         .default(enabledTraits: []),
     ],
     dependencies: [
-        .package(url: "https://github.com/valpackett/SwiftCBOR.git", .upToNextMinor(from: "0.7.1")),
+        .package(url: "https://github.com/valpackett/SwiftCBOR.git", .upToNextMinor(from: "0.6.0")),
         .package(
             url: "https://github.com/apple/swift-async-dns-resolver",
             .upToNextMinor(from: "0.8.1")
         ),
         // 3.15.1 is the lowest release tested and the version a sibling consumer
         // pins exactly. The range covers 3.15.1..<6.0.0 under the Swift 6.4
-        // toolchain floor (Package.resolved currently retains 4.5.2).
+        // toolchain floor. The root lockfile records the version used in CI.
         .package(url: "https://github.com/apple/swift-crypto.git", "3.15.1" ..< "6.0.0"),
         .package(url: "https://github.com/apple/swift-log.git", .upToNextMajor(from: "1.15.1")),
         .package(url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.5.0"),
@@ -141,7 +141,7 @@ let package = Package(
         ),
         .package(url: "https://github.com/swiftlang/swift-syntax", "604.0.0" ..< "605.0.0"),
         // Pinned to 1.5.7: release tag ships Package.swift with the `libzstd` product.
-        .package(url: "https://github.com/facebook/zstd.git", .upToNextMinor(from: "1.6.0")),
+        .package(url: "https://github.com/facebook/zstd.git", .upToNextMinor(from: "1.5.7")),
         // Used only with the OAuthServerNIO and OAuthServerHummingbird traits
         // (see the PetrelOAuthServerNIO and PetrelOAuthServerHummingbird
         // targets). Under Petrel's Swift 6.4 toolchain floor (Swift 6.2+),
@@ -454,7 +454,7 @@ let package = Package(
                     ),
                     .allowNetworkConnections(
                         scope: .all(ports: [443]),
-                        reason: "Installs the generator's Python dependencies from PyPI on first use"
+                        reason: "Resolves SwiftGenerator package dependencies on first use"
                     ),
                 ]
             )

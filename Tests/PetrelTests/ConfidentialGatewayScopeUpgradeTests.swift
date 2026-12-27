@@ -64,22 +64,23 @@ private final class GatewayUpgradeTestURLProtocol: URLProtocol {
         }
 
         guard offLoaderThread else {
-            answer(using: currentHandler)
+            deliver(Result { try currentHandler(request) })
             return
         }
         nonisolated(unsafe) let loader = self
         DispatchQueue.global().async {
-            loader.answer(using: currentHandler)
+            let result = Result { try currentHandler(loader.request) }
+            URLSessionLoaderQueue.run { loader.deliver(result) }
         }
     }
 
-    private func answer(using currentHandler: @Sendable (URLRequest) throws -> (HTTPURLResponse, Data)) {
-        do {
-            let (response, data) = try currentHandler(request)
+    private func deliver(_ result: Result<(HTTPURLResponse, Data), any Error>) {
+        switch result {
+        case let .success((response, data)):
             client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: data)
             client?.urlProtocolDidFinishLoading(self)
-        } catch {
+        case let .failure(error):
             client?.urlProtocol(self, didFailWithError: error)
         }
     }
@@ -2613,7 +2614,6 @@ final class ConfidentialGatewayScopeUpgradeTests: XCTestCase {
                 await saveCanProceed.wait()
                 try await storage2.saveGatewaySession(newSession, for: alice)
             }()
-
 
             _ = try await (deleteTask, saveTask)
 

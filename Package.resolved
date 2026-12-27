@@ -1,5 +1,5 @@
 {
-  "originHash" : "c2172a83f4aacd13187d6824136310d2a2d7c2d868c16adc1a08efe61bfd83f8",
+  "originHash" : "23e6ba6b86f7593bde493f9de73028e1ceda8fdde17c4da9cd241f39a47f4b99",
   "pins" : [
     {
       "identity" : "swift-asn1",
@@ -96,8 +96,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/valpackett/SwiftCBOR.git",
       "state" : {
-        "revision" : "f899531b4777b69fe5d03d4262d92c831126200c",
-        "version" : "0.7.1"
+        "revision" : "fd929a6d8f7651ce0f63fc99397fd5762358cc29",
+        "version" : "0.6.0"
       }
     },
     {
@@ -105,8 +105,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/facebook/zstd.git",
       "state" : {
-        "revision" : "916e8e70b33317d469a41ee837e47317807815c8",
-        "version" : "1.6.0"
+        "revision" : "f8745da6ff1ad1e7bab384bd1f9d742439278e99",
+        "version" : "1.5.7"
       }
     }
   ],

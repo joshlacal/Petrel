@@ -58,8 +58,8 @@ swift run StatusphereCLI post \
 From the Petrel repository root:
 
 ```bash
-python3 run.py --manifest Examples/StatusphereOverlay/petrel-manifest.json --language swift
+swift run --package-path SwiftGenerator petrel-gen-swift --manifest Examples/StatusphereOverlay/petrel-manifest.json
 swiftformat Examples/StatusphereOverlay/Sources/PetrelStatusphere/Generated
 ```
 
-In your own external repository, install `petrel-gen` (or invoke the `petrel-codegen` SwiftPM command plugin) so you never need a local clone of Petrel's repository.
+In your own external repository, invoke the `petrel-lexgen` SwiftPM command plugin (`swift package --allow-writing-to-package-directory --allow-network-connections all:443 petrel-lexgen --manifest petrel-manifest.json`) so you never need a local clone of Petrel's repository.

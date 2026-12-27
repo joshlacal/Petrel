@@ -5,13 +5,30 @@ Petrel provides Swift, Kotlin and Rust SDKs for the AT Protocol. This guide cove
 ## Prerequisites
 
 - **Swift**: Swift 6.4 toolchain or later (Xcode 27; macOS 15+, iOS 18+, or Linux). Linux CI uses Swift 6.4.2 on Ubuntu 22.04; on Linux also install `libsecret-1-dev libglib2.0-dev pkg-config` (see [LINUX_SUPPORT.md](LINUX_SUPPORT.md)).
-- **Python**: Python 3 with `jinja2` and `aiofiles`, for the code generator.
+- **Python**: Python 3 with `jinja2` and `aiofiles`, for the Kotlin, Rust, and App Intents generators (Swift codegen runs via `SwiftGenerator/` and needs only Swift).
 - **SwiftFormat**: pinned to **0.61.1**. CI runs
   `nicklockwood/SwiftFormat@0.61.1` (see `.github/workflows/lint.yml` and
   `Scripts/bootstrap-release-tools.sh`), and the generated tree is committed as
   that version formats it. A different SwiftFormat version reformats generated
   sources and fails the regenerate-and-format round-trip gate, which looks like
   a generator bug and is not one.
+
+## Local lint & hooks
+
+Install `lefthook` and `mint` once to run Petrel's CI SwiftLint (`Scripts/run-swiftlint.sh`), pinned SwiftFormat `0.61.1`, hygiene (`print()`/`fputs()` and `Scripts/tests/check-app-specific-names.sh`), and Rust (`cargo fmt --check` on `pre-commit`, `cargo clippy -D warnings` on `pre-push`) gates locally:
+
+```bash
+brew install lefthook mint
+mint bootstrap
+lefthook install
+```
+
+Jujutsu (`jj`) does not invoke native git hooks automatically. Run the hooks manually before pushing:
+
+```bash
+lefthook run pre-commit
+lefthook run pre-push
+```
 
 ## Building and testing
 
@@ -95,13 +112,13 @@ Petrel separates hand-written runtime architecture from schema-generated models 
 **Never edit files in `Sources/Petrel/Generated/` directly.** Hand-written edits to generated files will be overwritten on subsequent generator runs and will cause schema desynchronization. If a generated type or method needs changes:
 
 1. Update the Lexicon JSON schema in `generator/lexicons/`, or
-2. Update the generator template or Python generation logic in `generator/`.
+2. Update the Swift generator in `SwiftGenerator/` (for Swift) or the templates and Python modules in `generator/` (for Kotlin, Rust, or App Intents).
 
 ## Code generation workflow
 
-Petrel uses a manifest-driven generator written in Python. The canonical manifest is `generator/manifests/petrel-core.json`.
+Petrel uses manifest-driven generators: `petrel-gen-swift` (`SwiftGenerator/`) emits Swift bindings, and `generator/` (`run.py` / `petrel-gen`) emits Kotlin, Rust, and App Intents bindings. The canonical manifest is `generator/manifests/petrel-core.json`.
 
-### Setting up the generator environment
+### Setting up the Python generator environment (Kotlin & Rust)
 
 Set up a Python virtual environment with development dependencies:
 
@@ -110,39 +127,42 @@ python3 -m venv .build/generator-dev
 .build/generator-dev/bin/pip install -r generator/requirements.txt
 ```
 
-To run the generator test suite:
+To run the generator test suites:
 
 ```bash
+swift test --package-path SwiftGenerator
 .build/generator-dev/bin/python -m unittest discover -s generator/tests -v
 ```
 
-### Regenerating Swift sources
+### Regenerating Swift, Kotlin, and Rust sources
 
-To project Swift sources from the manifest:
+To regenerate Swift sources from the manifest:
 
 ```bash
-.build/generator-dev/bin/python run.py \
-    --manifest generator/manifests/petrel-core.json \
-    --language swift
+swift run --package-path SwiftGenerator petrel-gen-swift \
+    --manifest generator/manifests/petrel-core.json
 ```
 
-To project both Swift and Kotlin sources:
+To regenerate Kotlin or Rust sources:
 
 ```bash
 .build/generator-dev/bin/python run.py \
     --manifest generator/manifests/petrel-core.json \
-    --language both
+    --language kotlin
+.build/generator-dev/bin/python run.py \
+    --manifest generator/manifests/petrel-core.json \
+    --language rust
 ```
 
 ### Formatting generated code
 
-After code generation, you must run SwiftFormat over the generated sources:
+After Swift code generation, you must run SwiftFormat over the generated sources:
 
 ```bash
-swiftformat Sources/Petrel/Generated
+swiftformat Sources/Petrel/Generated Sources/PetrelLexicon/Generated
 ```
 
-In automated release environments, `Scripts/regenerate-generated.sh` runs the generator and applies the pinned SwiftFormat version.
+To regenerate and format every manifest across Swift, Kotlin, and Rust in one step, run `Scripts/regenerate-generated.sh`.
 
 ## Adding or updating a lexicon
 
@@ -150,7 +170,13 @@ To add a new lexicon or update an existing lexicon:
 
 1. Place or update the Lexicon JSON definition under `generator/lexicons/` in a directory hierarchy matching its NSID (for example, `generator/lexicons/app/bsky/feed/getPostThread.json`).
 2. Verify that the namespace is not excluded in `generator/manifests/petrel-core.json`.
-3. Run `.build/generator-dev/bin/python run.py --manifest generator/manifests/petrel-core.json`. The manifest projects core schemas into Swift, Kotlin and Rust and updates the bundled schema documents.
+3. Regenerate Swift, Kotlin, and Rust projections:
+   ```bash
+   swift run --package-path SwiftGenerator petrel-gen-swift --manifest generator/manifests/petrel-core.json
+   .build/generator-dev/bin/python run.py --manifest generator/manifests/petrel-core.json --language kotlin
+   .build/generator-dev/bin/python run.py --manifest generator/manifests/petrel-core.json --language rust
+   ```
+   (Or run `Scripts/regenerate-generated.sh` to update all manifests and format Swift.)
 4. Run `swiftformat Sources/Petrel/Generated Sources/PetrelLexicon/Generated` with the pinned formatter.
 5. Run the tests for each affected SDK and inspect the generated diff.
 6. Include the schema and its generated changes in your review.
@@ -227,12 +253,11 @@ struct ProfileRetrievalTests {
 
 Before opening a pull request:
 
-1. Ensure all tests pass: `swift test`.
-2. Ensure generator unit tests pass: `python3 -m unittest discover -s generator/tests -v`.
-3. If you modified lexicons or generator templates, ensure the generated code is regenerated and formatted:
+1. Ensure all tests pass: `swift test` and `swift test --package-path SwiftGenerator`.
+2. Ensure Python generator unit tests pass: `python3 -m unittest discover -s generator/tests -v`.
+3. If you modified lexicons or generator code/templates, ensure the generated code is regenerated and formatted:
    ```bash
-   python3 run.py --manifest generator/manifests/petrel-core.json
-   swiftformat Sources/Petrel/Generated Sources/PetrelLexicon/Generated
+   Scripts/regenerate-generated.sh
    ```
 4. Confirm that `git diff` shows no unintended formatting changes or stray files.
 5. Provide a clear PR description explaining the motivation, changes made, and test commands executed.

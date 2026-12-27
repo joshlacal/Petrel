@@ -53,17 +53,16 @@ swift package --allow-writing-to-package-directory --allow-network-connections a
 ```
 
 `--manifest` defaults to `lexgen.json`; `--verbose` prints the generator's
-output. The plugin needs Python 3 on `PATH` (or `--python <path>`). On first use
-it creates a virtual environment in its own work directory and installs the
-generator's two Python dependencies (jinja2, aiofiles) into it, which
-is what the network permission is for; later runs need no network.
+output. On first use the plugin builds `petrel-gen-swift` from Petrel's
+`SwiftGenerator/` package into its own work directory, which is what the
+network permission is for (no Python is needed); later runs need no network.
 
-Without the plugin, run the generator from a Petrel checkout:
+Without the plugin, run `petrel-gen-swift` directly from a Petrel checkout:
 
 ```sh
-python3 -m pip install -r /path/to/Petrel/generator/requirements.txt
 cd /path/to/YourPackage
-python3 /path/to/Petrel/run.py --manifest lexgen.json --language swift
+swift run --package-path /path/to/Petrel/SwiftGenerator petrel-gen-swift \
+    --manifest lexgen.json --generator-dir /path/to/Petrel/generator
 ```
 
 Commit the generated sources. Regenerate when a Lexicon changes; the output is
@@ -71,17 +70,19 @@ deterministic, so the diff shows exactly what changed.
 
 ### Other ways to run it
 
-- `petrel-gen` is the same generator as a standalone command, with the core
-  Lexicons bundled, so it needs no Petrel checkout. Install it with
-  `pipx install "git+https://github.com/joshlacal/Petrel.git@3.4.0"`.
-  `petrel-gen init --namespace com.example.pins --name Pins --petrel-version 3.4.0` scaffolds a
+- `petrel-gen` is the standalone CLI for scaffolding overlays and generating
+  Kotlin, Rust, and App Intents, with the core Lexicons bundled so it needs no
+  Petrel checkout. Install it with
+  `pipx install "git+https://github.com/joshlacal/Petrel.git@3.5.0"`.
+  `petrel-gen init --namespace com.example.pins --name Pins --petrel-version 3.5.0` scaffolds a
   package with a `petrel-manifest.json`, and
-  `petrel-gen generate --manifest petrel-manifest.json --language swift` runs
-  it. Use `--language swift`, `kotlin` or `rust` for one language, `both` for Swift and Kotlin, or `all` for every output configured in the manifest. `--check` verifies that the
+  `petrel-gen generate --manifest petrel-manifest.json --language kotlin` (or
+  `--language rust`) emits Kotlin or Rust bindings. `--check` verifies that the
   sources on disk are current without writing anything.
-- The `PetrelCodegenPlugin` command plugin runs an installed `petrel-gen`:
-  `swift package --allow-writing-to-package-directory petrel-codegen`. Its
-  manifest defaults to `petrel-manifest.json`.
+- The `PetrelCodegenPlugin` command plugin runs an installed `petrel-gen` for
+  Kotlin, Rust, or App Intents:
+  `swift package --allow-writing-to-package-directory petrel-codegen -- --language kotlin`.
+  Its manifest defaults to `petrel-manifest.json`.
 
 ## Depend on Petrel
 
@@ -108,7 +109,7 @@ let package = Package(
     dependencies: [
         .package(
             url: "https://github.com/joshlacal/Petrel.git",
-            .upToNextMinor(from: "3.4.0")
+            .upToNextMinor(from: "3.5.0")
         ),
     ],
     targets: [

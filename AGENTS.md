@@ -2,7 +2,7 @@
 
 Agent instructions for Petrel (`CLAUDE.md` imports this file).
 
-Petrel provides Swift, Rust, and Kotlin SDKs for the AT Protocol and Bluesky, plus the manifest-driven `petrel-gen` Lexicon code generator. Each SDK pairs a hand-written runtime with deterministic bindings generated from the same vendored Lexicon corpus.
+Petrel provides Swift, Rust, and Kotlin SDKs for the AT Protocol and Bluesky, plus manifest-driven Lexicon code generators (`petrel-gen-swift` in `SwiftGenerator/` for Swift; `petrel-gen` in `generator/` for Kotlin, Rust, and App Intents). Each SDK pairs a hand-written runtime with deterministic bindings generated from the same vendored Lexicon corpus.
 
 ## Quick Reference
 
@@ -14,8 +14,11 @@ Petrel provides Swift, Rust, and Kotlin SDKs for the AT Protocol and Bluesky, pl
 | Test Rust workspace | `cd rust && cargo test --workspace --locked --all-features --exclude petrel-e2e` |
 | Check Rust `wasm32` | `cd rust && cargo check --locked --target wasm32-unknown-unknown --no-default-features --features wasm -p petrel-core -p petrel-crypto -p petrel-oauth-scopes -p petrel-api -p petrel-ozone -p petrel-lexicon -p petrel -p petrel-bsky -p petrel-repo -p petrel-server -p petrel-plc -p petrel-spaces -p petrel-firehose -p petrel-jetstream` |
 | Test Kotlin (`JDK 17`) | `cd kotlin && ./gradlew test --no-daemon` |
-| Regenerate core & Ozone | `python3 run.py --manifest generator/manifests/petrel-core.json && python3 run.py --manifest generator/manifests/petrel-ozone.json` |
-| Format generated Swift | `swiftformat Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Tests/LexiconFixture/Generated` |
+| Regenerate all SDKs | `Scripts/regenerate-generated.sh` |
+| Regenerate Swift (core) | `swift run --package-path SwiftGenerator petrel-gen-swift --manifest generator/manifests/petrel-core.json` |
+| Format generated Swift | `swiftformat Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Sources/PetrelGroups/Generated Sources/PetrelGroupsInternal/Generated Tests/LexiconFixture/Generated` |
+| Install local git hooks | `brew install lefthook mint && mint bootstrap && lefthook install` |
+| Run hooks manually (`jj`) | `lefthook run pre-commit && lefthook run pre-push` |
 
 ## Repository Layout and Ownership
 
@@ -40,11 +43,11 @@ Petrel/
 │   ├── PetrelMacrosPlugin/   # Compile-time syntax and attached macros
 │   └── PetrelLoad/           # Internal concurrency and load-testing executable
 ├── Tests/                    # Swift test suites, official atproto-interop-tests vectors, and ReleaseConsumers
-├── generator/                # Python Lexicon code generator (`petrel-gen`: Swift, Kotlin, Rust)
+├── generator/                # Python Lexicon code generator (`petrel-gen`: Kotlin, Rust, App Intents)
 │   ├── lexicons/             # Vendored AT Protocol & Bluesky Lexicon JSON schemas + provenance manifests
-│   ├── manifests/            # petrel-core.json and petrel-ozone.json
-│   └── templates/            # Jinja2 templates for Swift, Kotlin, and Rust output
-├── SwiftGenerator/           # Independent Swift port of the Lexicon generator (byte-identical Swift output; non-release)
+│   ├── manifests/            # petrel-core.json, petrel-ozone.json, petrel-groups.json, petrel-groups-internal.json
+│   └── templates/            # Jinja2 templates for Kotlin, Rust, and App Intents output
+├── SwiftGenerator/           # Swift Lexicon code generator (`petrel-gen-swift`; authoritative Swift backend + model export)
 ├── Benchmarks/               # SwiftSerialization benchmark harness (SIMDSerialization vs Foundation)
 ├── kotlin/                   # Kotlin/JVM 17 SDK (`:petrel-kotlin` and `:petrel-ozone-kotlin`)
 ├── rust/                     # 19-crate Rust workspace (MSRV 1.88, edition 2024, resolver 3, native + wasm32)
@@ -53,31 +56,39 @@ Petrel/
 
 ### Hand-Written vs Generated Boundary
 
-- `**/Generated/`: Machine-generated from Lexicon JSON schemas. Modify `generator/templates/` or `generator/` Python modules (or `generator/lexicons/` via `Scripts/sync-standard-lexicons.sh` / `Scripts/vendor-space-lexicons.sh`) and regenerate.
+- `**/Generated/`: Machine-generated from Lexicon JSON schemas. Modify `SwiftGenerator/` (for Swift), `generator/templates/` or `generator/` Python modules (for Kotlin/Rust), or `generator/lexicons/` (via `Scripts/sync-standard-lexicons.sh` / `Scripts/vendor-space-lexicons.sh`) and regenerate.
 - Hand-written Swift targets (`Sources/Petrel*` outside `Generated/`): Core networking, OAuth/gateway/CAB coordination, `SIMDSerialization` codecs, `draft-holmgren-at-repository-04` repo/firehose engines, and secure credential stores.
 - `Server/`: Independent Swift package implementing the Client Assertion Backend (`petrel-cab-server`) and runnable Hummingbird OAuth example (`petrel-oauth-server-example`). Root `Petrel` products never depend on `Server/`. Test with `cd Server && swift test`.
 
 ## Code Generation Pipeline
 
-The generator reads Lexicon JSON schemas via Python's standard `json` module (`generator/json_io.py`, requiring only `jinja2` and `aiofiles` — `orjson` was retired in 3.2.0) and emits Swift, Kotlin, and Rust projections:
+Swift Lexicon generation is owned by `petrel-gen-swift` (`SwiftGenerator/`), which also exports the canonical Lexicon model consumed by the Python Kotlin and Rust emitters (`generator/`, requiring only `jinja2` and `aiofiles` — `orjson` was retired in 3.2.0):
 
-- **Entry point**: `python3 run.py --manifest <manifest>` (or `petrel-gen generate --manifest <manifest>`).
+- **Swift entry point**: `swift run --package-path SwiftGenerator petrel-gen-swift --manifest <manifest>` (or `swift package --allow-writing-to-package-directory --allow-network-connections all:443 petrel-lexgen --manifest <manifest>` in overlay packages).
+- **Kotlin / Rust entry point**: `python3 run.py --manifest <manifest> --language kotlin|rust` (or `petrel-gen generate --manifest <manifest> --language kotlin|rust`). Passing `--language swift`, `--language both`, or default `--language all` on a manifest with a `swift` section fails closed and directs callers to `petrel-gen-swift` / `petrel-lexgen`.
 - **Manifests**:
   - `generator/manifests/petrel-core.json` → `Sources/Petrel/Generated/`, `Sources/PetrelLexicon/Generated/`, `kotlin/src/main/kotlin/blue/catbird/petrel/generated/`, `rust/petrel-api/src/generated/`, and `rust/petrel-lexicon/src/generated/`.
   - `generator/manifests/petrel-ozone.json` → `Sources/PetrelOzone/Generated/`, `kotlin/ozone/src/main/kotlin/blue/catbird/petrel/generated/`, and `rust/petrel-ozone/src/generated/`.
+  - `generator/manifests/petrel-groups.json` → `Sources/PetrelGroups/Generated/`, `kotlin/groups/src/main/kotlin/blue/catbird/petrel/generated/`, and `rust/petrel-groups/src/generated/`.
+  - `generator/manifests/petrel-groups-internal.json` → `Sources/PetrelGroupsInternal/Generated/` and `kotlin/groups-internal/src/main/kotlin/blue/catbird/petrel/generated/`.
   - `Tests/LexiconFixture/lexgen.json` → `Tests/LexiconFixture/Generated/` and `rust/petrel-lexicon-fixture/src/generated/`.
 
-To regenerate all repository projections (matching `.github/workflows/sync-lexicons.yml` and `release.yml`):
+To regenerate all repository projections (matching `.github/workflows/sync-lexicons.yml` and `release.yml`), run:
 
 ```bash
-python3 run.py --manifest generator/manifests/petrel-core.json --language all
-python3 run.py --manifest generator/manifests/petrel-ozone.json --language all
-python3 run.py --manifest Tests/LexiconFixture/lexgen.json --language swift
-python3 run.py --manifest Tests/LexiconFixture/lexgen.json --language rust
-swiftformat Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Tests/LexiconFixture/Generated
+Scripts/regenerate-generated.sh
 ```
 
-With `--manifest`, `--language` defaults to `all` (every language configured in the manifest); pass `swift`, `kotlin`, `rust`, or `both` (Swift + Kotlin) to scope a run, or pass `--check` via `PYTHONPATH=generator python3 -m cli generate --manifest ... --check` to verify zero drift without writing.
+Or invoke the generators directly for a single manifest:
+
+```bash
+swift run --package-path SwiftGenerator petrel-gen-swift --manifest generator/manifests/petrel-core.json
+python3 run.py --manifest generator/manifests/petrel-core.json --language kotlin
+python3 run.py --manifest generator/manifests/petrel-core.json --language rust
+swiftformat Sources/Petrel/Generated Sources/PetrelLexicon/Generated
+```
+
+To verify zero drift for Kotlin or Rust without writing, pass `--check` via `PYTHONPATH=generator python3 -m cli generate --manifest <manifest> --language kotlin --check` (or `--language rust`).
 
 ### SwiftFormat Rules and Round-Trip Invariant
 
@@ -90,7 +101,7 @@ Formatting across languages and overlays:
 
 ## Release Versioning and Compatibility
 
-Downstream Swift packages consume Petrel using `.upToNextMinor(from: "3.4.0")`. **The minor version component is the API compatibility boundary**:
+Downstream Swift packages consume Petrel using `.upToNextMinor(from: "3.5.0")`. **The minor version component is the API compatibility boundary**:
 
 | Change | Version Bump | Example |
 |---|---|---|

@@ -547,8 +547,27 @@ protocol NetworkServiceProtocol: Sendable {
 public actor NetworkService: NetworkServiceProtocol {
     // MARK: - Properties
 
+    /// Whether loopback hosts (`localhost`, `127.0.0.1`, `::1`) are permitted by default.
+    /// Enabled in Debug builds for local development stacks and disabled in Release builds.
+    public static let defaultAllowsLoopback: Bool = {
+        #if DEBUG
+            return true
+        #else
+            return false
+        #endif
+    }()
+
+    /// Whether a normalized host refers to a loopback address.
+    package static func isLoopbackHost(_ normalizedHost: String) -> Bool {
+        normalizedHost == "localhost"
+            || normalizedHost == "127.0.0.1"
+            || normalizedHost == "::1"
+            || normalizedHost == "[::1]"
+    }
+
     public private(set) var baseURL: URL
     public let limits: NetworkResponseLimits
+    public let allowsLoopback: Bool
     private var authProvider: AuthenticationProvider?
     private var headers: [String: String] = [:]
     /// Header that carries a fresh per-request identifier, or `nil` to send none.
@@ -1174,15 +1193,19 @@ public actor NetworkService: NetworkServiceProtocol {
     ///   - requirePinnedPeerVerification: When `true`, refuses remote HTTPS connections unless
     ///     the transport can verify the final connected peer address (fails closed on Linux
     ///     `FoundationNetworking`, where `libcurl` resolves again without delivering task metrics).
+    ///   - allowsLoopback: Whether loopback hosts (`localhost`, `127.0.0.1`, `::1`) are permitted.
+    ///     Defaults to ``defaultAllowsLoopback`` (`true` in Debug builds, `false` in Release builds).
     public init(
         baseURL: URL,
         authService: AuthenticationProvider? = nil,
         limits: NetworkResponseLimits = .default,
-        requirePinnedPeerVerification: Bool = false
+        requirePinnedPeerVerification: Bool = false,
+        allowsLoopback: Bool = NetworkService.defaultAllowsLoopback
     ) {
         self.baseURL = baseURL
         authProvider = authService
         self.limits = limits
+        self.allowsLoopback = allowsLoopback
 
         // Configure URL session
         let config = URLSessionConfiguration.default
@@ -1209,7 +1232,8 @@ public actor NetworkService: NetworkServiceProtocol {
         let sessionDelegate = HardenedURLSessionDelegate(
             allowsRedirects: true,
             limits: limits,
-            requirePinnedPeerVerification: requirePinnedPeerVerification
+            requirePinnedPeerVerification: requirePinnedPeerVerification,
+            allowsLoopback: allowsLoopback
         )
         self.sessionDelegate = sessionDelegate
         #if DEBUG && canImport(Network) && canImport(Security)
@@ -1235,7 +1259,8 @@ public actor NetworkService: NetworkServiceProtocol {
         let exactAuthDelegate = HardenedURLSessionDelegate(
             allowsRedirects: false,
             limits: limits,
-            requirePinnedPeerVerification: requirePinnedPeerVerification
+            requirePinnedPeerVerification: requirePinnedPeerVerification,
+            allowsLoopback: allowsLoopback
         )
         exactAuthSessionDelegate = exactAuthDelegate
         #if DEBUG && canImport(Network) && canImport(Security)
@@ -1251,7 +1276,8 @@ public actor NetworkService: NetworkServiceProtocol {
         let anonymousDelegate = HardenedURLSessionDelegate(
             allowsRedirects: true,
             limits: limits,
-            requirePinnedPeerVerification: requirePinnedPeerVerification
+            requirePinnedPeerVerification: requirePinnedPeerVerification,
+            allowsLoopback: allowsLoopback
         )
         anonymousSessionDelegate = anonymousDelegate
         anonymousSession = URLSession(configuration: exactConfig, delegate: anonymousDelegate, delegateQueue: nil)
@@ -2397,7 +2423,10 @@ public actor NetworkService: NetworkServiceProtocol {
         guard let url = request.url, let host = url.host?.lowercased() else {
             throw NetworkError.invalidURL
         }
-        let isLocal = host == "localhost" || host == "127.0.0.1" || host == "::1"
+        let isLocal = Self.isLoopbackHost(host)
+        if IPAddress.isDisallowedLoopbackHost(host, allowLoopback: delegate.allowsLoopback) {
+            throw NetworkError.securityViolation
+        }
         let addresses: Set<String>
         if let approvedAddresses {
             addresses = approvedAddresses
@@ -2407,12 +2436,18 @@ public actor NetworkService: NetworkServiceProtocol {
                     addresses = try fixture.approvedAddresses(for: url)
                 } else {
                     addresses = try await Self.resolveApprovedAddresses(
-                        host: host, isLocal: isLocal, exemptHosts: delegate.addressPolicyExemptHosts(covering: url)
+                        host: host,
+                        isLocal: isLocal,
+                        exemptHosts: delegate.addressPolicyExemptHosts(covering: url),
+                        allowLoopback: delegate.allowsLoopback
                     )
                 }
             #else
                 addresses = try await Self.resolveApprovedAddresses(
-                    host: host, isLocal: isLocal, exemptHosts: delegate.addressPolicyExemptHosts(covering: url)
+                    host: host,
+                    isLocal: isLocal,
+                    exemptHosts: delegate.addressPolicyExemptHosts(covering: url),
+                    allowLoopback: delegate.allowsLoopback
                 )
             #endif
         }
@@ -2472,7 +2507,10 @@ public actor NetworkService: NetworkServiceProtocol {
         guard let url = request.url, let host = url.host?.lowercased() else {
             throw NetworkError.invalidURL
         }
-        let isLocal = host == "localhost" || host == "127.0.0.1" || host == "::1"
+        let isLocal = Self.isLoopbackHost(host)
+        if IPAddress.isDisallowedLoopbackHost(host, allowLoopback: delegate.allowsLoopback) {
+            throw NetworkError.securityViolation
+        }
         let addresses: Set<String>
         if let approvedAddresses {
             addresses = approvedAddresses
@@ -2482,12 +2520,18 @@ public actor NetworkService: NetworkServiceProtocol {
                     addresses = try fixture.approvedAddresses(for: url)
                 } else {
                     addresses = try await Self.resolveApprovedAddresses(
-                        host: host, isLocal: isLocal, exemptHosts: delegate.addressPolicyExemptHosts(covering: url)
+                        host: host,
+                        isLocal: isLocal,
+                        exemptHosts: delegate.addressPolicyExemptHosts(covering: url),
+                        allowLoopback: delegate.allowsLoopback
                     )
                 }
             #else
                 addresses = try await Self.resolveApprovedAddresses(
-                    host: host, isLocal: isLocal, exemptHosts: delegate.addressPolicyExemptHosts(covering: url)
+                    host: host,
+                    isLocal: isLocal,
+                    exemptHosts: delegate.addressPolicyExemptHosts(covering: url),
+                    allowLoopback: delegate.allowsLoopback
                 )
             #endif
         }
@@ -3420,7 +3464,11 @@ public actor NetworkService: NetworkServiceProtocol {
                 return fixture.permits(url)
             }
         #endif
-        return try await Self.validateURL(url, addressPolicyExemptHosts: sessionDelegate.addressPolicyExemptHosts)
+        return try await Self.validateURL(
+            url,
+            addressPolicyExemptHosts: sessionDelegate.addressPolicyExemptHosts,
+            allowLoopback: allowsLoopback
+        )
     }
 
     private func validateURLSynchronously(_ url: URL) throws {
@@ -3434,7 +3482,8 @@ public actor NetworkService: NetworkServiceProtocol {
         #endif
         _ = try Self.validateURLSchemeHostAndLiteralIP(
             url,
-            addressPolicyExemptHosts: sessionDelegate.addressPolicyExemptHosts
+            addressPolicyExemptHosts: sessionDelegate.addressPolicyExemptHosts,
+            allowLoopback: allowsLoopback
         )
     }
 
@@ -3449,7 +3498,8 @@ public actor NetworkService: NetworkServiceProtocol {
         #endif
         return try await Self.validateAndResolveURL(
             url,
-            addressPolicyExemptHosts: sessionDelegate.addressPolicyExemptHosts
+            addressPolicyExemptHosts: sessionDelegate.addressPolicyExemptHosts,
+            allowLoopback: allowsLoopback
         )
     }
 
@@ -3476,7 +3526,8 @@ public actor NetworkService: NetworkServiceProtocol {
     /// Returns the normalized host, whether it is a loopback target, and the applicable exempt hosts.
     package static func validateURLSchemeHostAndLiteralIP(
         _ url: URL,
-        addressPolicyExemptHosts: Set<String> = []
+        addressPolicyExemptHosts: Set<String> = [],
+        allowLoopback: Bool = defaultAllowsLoopback
     ) throws -> (normalizedHost: String, isLocalTarget: Bool, exemptHosts: Set<String>) {
         guard let scheme = url.scheme?.lowercased() else {
             LogManager.logError("Missing URL scheme")
@@ -3487,7 +3538,11 @@ public actor NetworkService: NetworkServiceProtocol {
             throw NetworkError.securityViolation
         }
         let normalizedHost = host.lowercased()
-        let isLocalTarget = normalizedHost == "localhost" || normalizedHost == "127.0.0.1" || normalizedHost == "::1"
+        let isLocalTarget = isLoopbackHost(normalizedHost)
+        if IPAddress.isDisallowedLoopbackHost(normalizedHost, allowLoopback: allowLoopback) {
+            LogManager.logError("Rejected loopback target while loopback is disabled: \(host)")
+            throw NetworkError.securityViolation
+        }
 
         // Remote traffic requires HTTPS or WSS. HTTP and WS are only permitted for verified loopback targets.
         if scheme == "http" || scheme == "ws" {
@@ -3495,7 +3550,7 @@ public actor NetworkService: NetworkServiceProtocol {
                 LogManager.logError("Rejected cleartext scheme (\(scheme)) for remote host: \(host)")
                 throw NetworkError.securityViolation
             }
-        } else if scheme != "https" && scheme != "wss" {
+        } else if scheme != "https", scheme != "wss" {
             LogManager.logError("Invalid URL scheme: \(scheme)")
             throw NetworkError.securityViolation
         }
@@ -3519,16 +3574,19 @@ public actor NetworkService: NetworkServiceProtocol {
     /// Throws `NetworkError.securityViolation` when the scheme, host, or resolved addresses violate policy.
     package static func validateAndResolveURL(
         _ url: URL,
-        addressPolicyExemptHosts: Set<String> = []
+        addressPolicyExemptHosts: Set<String> = [],
+        allowLoopback: Bool = defaultAllowsLoopback
     ) async throws -> Set<String> {
         let (normalizedHost, isLocalTarget, exemptHosts) = try validateURLSchemeHostAndLiteralIP(
             url,
-            addressPolicyExemptHosts: addressPolicyExemptHosts
+            addressPolicyExemptHosts: addressPolicyExemptHosts,
+            allowLoopback: allowLoopback
         )
         return try await Self.resolveApprovedAddresses(
             host: normalizedHost,
             isLocal: isLocalTarget,
-            exemptHosts: exemptHosts
+            exemptHosts: exemptHosts,
+            allowLoopback: allowLoopback
         )
     }
 
@@ -3537,8 +3595,13 @@ public actor NetworkService: NetworkServiceProtocol {
     ///   - url: The URL to validate.
     ///   - addressPolicyExemptHosts: Hosts the app names as its own backend. An `https` or
     ///     `wss` URL on one of them skips the private/reserved range check, not the scheme check.
+    ///   - allowLoopback: Whether loopback hosts (`localhost`, `127.0.0.1`, `::1`) are permitted.
     /// - Returns: A boolean indicating whether the URL is valid.
-    package static func validateURL(_ url: URL, addressPolicyExemptHosts: Set<String> = []) async throws -> Bool {
+    package static func validateURL(
+        _ url: URL,
+        addressPolicyExemptHosts: Set<String> = [],
+        allowLoopback: Bool = defaultAllowsLoopback
+    ) async throws -> Bool {
         guard let scheme = url.scheme?.lowercased() else {
             LogManager.logError("Missing URL scheme")
             return false
@@ -3547,7 +3610,11 @@ public actor NetworkService: NetworkServiceProtocol {
         guard let host = url.host, !host.isEmpty else { return false }
         let normalizedHost = host.lowercased()
 
-        let isLocalTarget = normalizedHost == "localhost" || normalizedHost == "127.0.0.1" || normalizedHost == "::1"
+        let isLocalTarget = isLoopbackHost(normalizedHost)
+        if IPAddress.isDisallowedLoopbackHost(normalizedHost, allowLoopback: allowLoopback) {
+            LogManager.logError("Rejected loopback target while loopback is disabled: \(host)")
+            throw NetworkError.securityViolation
+        }
 
         // Remote traffic requires HTTPS or WSS. HTTP and WS are only permitted for verified loopback targets.
         if scheme == "http" || scheme == "ws" {
@@ -3555,7 +3622,7 @@ public actor NetworkService: NetworkServiceProtocol {
                 LogManager.logError("Rejected cleartext scheme (\(scheme)) for remote host: \(host)")
                 return false
             }
-        } else if scheme != "https" && scheme != "wss" {
+        } else if scheme != "https", scheme != "wss" {
             LogManager.logError("Invalid URL scheme: \(scheme)")
             return false
         }
@@ -3563,7 +3630,8 @@ public actor NetworkService: NetworkServiceProtocol {
         _ = try await Self.resolveApprovedAddresses(
             host: normalizedHost,
             isLocal: isLocalTarget,
-            exemptHosts: AddressPolicyExemption.covers(url, hosts: addressPolicyExemptHosts) ? addressPolicyExemptHosts : []
+            exemptHosts: AddressPolicyExemption.covers(url, hosts: addressPolicyExemptHosts) ? addressPolicyExemptHosts : [],
+            allowLoopback: allowLoopback
         )
         return true
     }
@@ -3577,9 +3645,13 @@ public actor NetworkService: NetworkServiceProtocol {
     package static func resolveApprovedAddresses(
         host: String,
         isLocal: Bool,
-        exemptHosts: Set<String> = []
+        exemptHosts: Set<String> = [],
+        allowLoopback: Bool = defaultAllowsLoopback
     ) async throws -> Set<String> {
         let normalizedHost = host.lowercased()
+        if (isLocal && !allowLoopback) || IPAddress.isDisallowedLoopbackHost(normalizedHost, allowLoopback: allowLoopback) {
+            throw NetworkError.securityViolation
+        }
         if !isLocal, AddressPolicyExemption.covers(host: normalizedHost, hosts: exemptHosts) {
             return []
         }

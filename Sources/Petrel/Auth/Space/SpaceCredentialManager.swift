@@ -207,18 +207,21 @@ public actor SpaceCredentialManager {
 
     private let client: ATProtoClient
     private let authorityHostProvider: SpaceAuthorityHostProvider
-    private let urlSession: URLSession
+    let urlSession: URLSession
     let sessionDelegate: HardenedURLSessionDelegate?
+    /// Whether loopback hosts (`localhost`, `127.0.0.1`, `::1`) are permitted.
+    public let allowsLoopback: Bool
     /// Set only when this manager created `urlSession`; invalidates it when
     /// the manager is released. A caller's session stays the caller's.
     private let ownedSession: OwnedSessionInvalidator?
     private let delegationTokenProvider: DelegationTokenProvider
-    private let authorKEMKeyProvider: AuthorKEMKeyProvider
+    let customAuthorKEMKeyProvider: AuthorKEMKeyProvider?
     private let customAuthoritySigningKeyProvider: AuthoritySigningKeyProvider?
     private let authorityDIDDocumentFetcher: (@Sendable (String) async throws -> DIDDocument)?
     private let clientAttestationProvider: ClientAttestationProvider?
 
     private var cache: [SpaceRef: SpaceCredential] = [:]
+    var authorKEMKeys: [String: String] = [:]
     private var authoritySigningKeys: [String: ATProtoJWTVerificationKey] = [:]
     private var inFlight: [SpaceRef: Task<SpaceCredential, Error>] = [:]
     private var generations: [SpaceRef: UInt64] = [:]
@@ -231,7 +234,8 @@ public actor SpaceCredentialManager {
         delegationTokenProvider: DelegationTokenProvider? = nil,
         authorKEMKeyProvider: AuthorKEMKeyProvider? = nil,
         authoritySigningKeyProvider: AuthoritySigningKeyProvider? = nil,
-        clientAttestationProvider: ClientAttestationProvider? = nil
+        clientAttestationProvider: ClientAttestationProvider? = nil,
+        allowsLoopback: Bool? = nil
     ) {
         self.init(
             client: client,
@@ -241,7 +245,8 @@ public actor SpaceCredentialManager {
             authorKEMKeyProvider: authorKEMKeyProvider,
             authoritySigningKeyProvider: authoritySigningKeyProvider,
             authorityDIDDocumentFetcher: nil,
-            clientAttestationProvider: clientAttestationProvider
+            clientAttestationProvider: clientAttestationProvider,
+            allowsLoopback: allowsLoopback
         )
     }
 
@@ -253,16 +258,16 @@ public actor SpaceCredentialManager {
         authorKEMKeyProvider: AuthorKEMKeyProvider?,
         authoritySigningKeyProvider: AuthoritySigningKeyProvider?,
         authorityDIDDocumentFetcher: (@Sendable (String) async throws -> DIDDocument)?,
-        clientAttestationProvider: ClientAttestationProvider?
+        clientAttestationProvider: ClientAttestationProvider?,
+        allowsLoopback: Bool?
     ) {
+        let effectiveAllowsLoopback = allowsLoopback ?? client.networkService.allowsLoopback
         self.client = client
+        self.allowsLoopback = effectiveAllowsLoopback
         self.clientAttestationProvider = clientAttestationProvider
+        customAuthorKEMKeyProvider = authorKEMKeyProvider
         customAuthoritySigningKeyProvider = authoritySigningKeyProvider
         self.authorityDIDDocumentFetcher = authorityDIDDocumentFetcher
-        self.authorKEMKeyProvider = authorKEMKeyProvider ?? { repo, _ in
-            let document = try await SpaceHostResolver.fetchDIDDocument(for: repo)
-            return try SpaceHostResolver.authorKEMKey(from: document, expectedDID: repo)
-        }
         self.authorityHostProvider = authorityHostProvider
         if let urlSession {
             self.urlSession = urlSession
@@ -275,7 +280,11 @@ public actor SpaceCredentialManager {
                     config.protocolClasses = testClasses
                 }
             #endif
-            let delegate = HardenedURLSessionDelegate(allowsRedirects: false, limits: .default)
+            let delegate = HardenedURLSessionDelegate(
+                allowsRedirects: false,
+                limits: .default,
+                allowsLoopback: effectiveAllowsLoopback
+            )
             sessionDelegate = delegate
             let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
             self.urlSession = session
@@ -300,7 +309,8 @@ public actor SpaceCredentialManager {
         delegationTokenProvider: DelegationTokenProvider? = nil,
         authorKEMKeyProvider: AuthorKEMKeyProvider? = nil,
         authoritySigningKeyProvider: AuthoritySigningKeyProvider? = nil,
-        clientAttestationProvider: ClientAttestationProvider? = nil
+        clientAttestationProvider: ClientAttestationProvider? = nil,
+        allowsLoopback: Bool? = nil
     ) {
         self.init(
             client: client,
@@ -314,7 +324,8 @@ public actor SpaceCredentialManager {
             authorityDIDDocumentFetcher: { did in
                 try await resolver.fetchDIDDocument(for: did)
             },
-            clientAttestationProvider: clientAttestationProvider
+            clientAttestationProvider: clientAttestationProvider,
+            allowsLoopback: allowsLoopback ?? (client.networkService.allowsLoopback || resolver.allowsLoopback)
         )
     }
 
@@ -420,10 +431,10 @@ public actor SpaceCredentialManager {
         maximumArchiveBytes: Int? = nil,
         maximumBlobBytes: Int? = nil
     ) async throws -> (Data, HTTPURLResponse) {
-        guard Self.isSecureOrLoopback(url) else {
+        guard Self.isSecureOrLoopback(url, allowLoopback: allowsLoopback) else {
             throw SpaceCredentialError.insecureURL(url.absoluteString)
         }
-        let approvedAddresses = try await NetworkService.validateAndResolveURL(url)
+        let approvedAddresses = try await NetworkService.validateAndResolveURL(url, allowLoopback: allowsLoopback)
         let audience = audience ?? SpaceHTTPSignature.audience(for: url, space: space)
         guard DID.isValidDID(audience) else {
             throw SpaceCredentialError.invalidSpaceRef("invalid space audience DID: \(audience)")
@@ -438,7 +449,7 @@ public actor SpaceCredentialManager {
             do {
                 let context: SpaceMAC.Encapsulation?
                 if needsMAC {
-                    let authorKey = try await authorKEMKeyProvider(audience, attempt > 0)
+                    let authorKey = try await resolveAuthorKEMKey(for: audience, forceRefresh: attempt > 0)
                     context = try SpaceMAC.encapsulate(authorKey: authorKey)
                 } else { context = nil }
                 return try await signedGet(
@@ -604,13 +615,11 @@ public actor SpaceCredentialManager {
 
     // MARK: - Private Helpers
 
-    static func isSecureOrLoopback(_ url: URL) -> Bool {
-        guard let scheme = url.scheme?.lowercased() else { return false }
-        if scheme == "https", let host = url.host, !host.isEmpty { return true }
-        if scheme == "http", let host = url.host?.lowercased() {
-            return host == "127.0.0.1" || host == "localhost" || host == "::1"
-        }
-        return false
+    static func isSecureOrLoopback(
+        _ url: URL,
+        allowLoopback: Bool = NetworkService.defaultAllowsLoopback
+    ) -> Bool {
+        SpaceAuthorityEndpoints.isSecureOrLoopback(url, allowLoopback: allowLoopback)
     }
 
     private func exchangeCredential(for space: SpaceRef) async throws -> SpaceCredential {
@@ -631,10 +640,10 @@ public actor SpaceCredentialManager {
             exchangeURL = spaceHost.appendingPathComponent("xrpc/com.atproto.space.authorizeSpaceSync")
         }
 
-        guard Self.isSecureOrLoopback(exchangeURL) else {
+        guard Self.isSecureOrLoopback(exchangeURL, allowLoopback: allowsLoopback) else {
             throw SpaceCredentialError.insecureURL(exchangeURL.absoluteString)
         }
-        let approvedAddresses = try await NetworkService.validateAndResolveURL(exchangeURL)
+        let approvedAddresses = try await NetworkService.validateAndResolveURL(exchangeURL, allowLoopback: allowsLoopback)
 
         var request = URLRequest(url: exchangeURL)
         request.httpMethod = "POST"
@@ -772,7 +781,8 @@ public actor SpaceCredentialManager {
             document = try await SpaceHostResolver.fetchDIDDocument(
                 for: authorityDID,
                 urlSession: urlSession,
-                sessionDelegate: sessionDelegate
+                sessionDelegate: sessionDelegate,
+                allowsLoopback: allowsLoopback
             )
         }
         let key = try SpaceHostResolver.authoritySigningKey(from: document, expectedDID: authorityDID)
@@ -909,23 +919,32 @@ public actor SpaceCredentialManager {
     }
 
     private func probeServerEvidence(spaceHost: URL) async -> String? {
-        guard Self.isSecureOrLoopback(spaceHost) else { return nil }
+        guard Self.isSecureOrLoopback(spaceHost, allowLoopback: allowsLoopback) else { return nil }
         let describeURL: URL
         if #available(macOS 13.0, iOS 16.0, watchOS 9.0, tvOS 16.0, *) {
             describeURL = spaceHost.appending(path: "xrpc/com.atproto.server.describeServer")
         } else {
             describeURL = spaceHost.appendingPathComponent("xrpc/com.atproto.server.describeServer")
         }
-        guard Self.isSecureOrLoopback(describeURL) else { return nil }
+        guard Self.isSecureOrLoopback(describeURL, allowLoopback: allowsLoopback) else { return nil }
 
         var request = URLRequest(url: describeURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 2.0)
         request.httpMethod = "GET"
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
         do {
+            let approvedAddresses = try await NetworkService.validateAndResolveURL(
+                describeURL, allowLoopback: allowsLoopback
+            )
+            let delegate = sessionDelegate ?? (urlSession.delegate as? HardenedURLSessionDelegate)
             let (data, response) = try await withThrowingTaskGroup(of: (Data, URLResponse).self) { group in
-                group.addTask { [request, urlSession] in
-                    try await urlSession.data(for: request)
+                group.addTask { [request, urlSession, delegate, approvedAddresses] in
+                    if let delegate {
+                        return try await NetworkService.executeDataTask(
+                            request, using: urlSession, delegate: delegate, approvedAddresses: approvedAddresses
+                        )
+                    }
+                    return try await urlSession.data(for: request)
                 }
                 group.addTask {
                     try await Task.sleep(nanoseconds: 2_000_000_000)

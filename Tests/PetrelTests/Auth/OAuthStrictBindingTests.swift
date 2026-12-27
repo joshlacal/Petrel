@@ -230,9 +230,4 @@ struct OAuthStrictBindingTests {
     }
 }
 
-// Older toolchains require the explicit conformance for strict-concurrency;
-// newer SDKs mark URLProtocol's inherited Sendable unavailable and warn on it.
-#if compiler(<6.2)
-extension OAuthBindingTestURLProtocol: @unchecked Sendable {}
-#endif
 #endif

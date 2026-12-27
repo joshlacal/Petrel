@@ -1,0 +1,8 @@
+# OSV Scanner configuration for Petrel.
+# Documented, time-bounded waivers for transitive advisories in non-shipped
+# test/interop dependencies that cannot be upgraded until upstream migrates.
+
+[[IgnoredVulns]]
+id = "GHSA-mrhx-c7xc-m3w5"
+effectiveUntil = 2027-06-30
+reason = "Transitive zod@3.25.76 via @atproto/* in CI-only interop test harnesses (Server/Scripts/ts-client-interop and Tests/PetrelRepoTests/Vectors/repo-ts-interop); fixed in zod >= 4.6.6, pending upstream @atproto/* zod v4 migration."

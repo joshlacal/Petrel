@@ -770,10 +770,10 @@ struct NetworkPolicyTests {
         #expect(!HardenedURLSessionDelegate.transportAddressesAreApproved(["10.0.0.1"], approved: approved))
     }
 
-    @Test("Transport DNS resolver rejects public-to-different-public rebinding (disjoint)")
-    func transportResolverRejectsDisjointPublicRebinding() {
+    @Test("Transport DNS resolver accepts rotating public address sets without requiring overlap")
+    func transportResolverAcceptsDisjointPublicRotation() {
         let approved: Set = ["93.184.216.34"]
-        #expect(!HardenedURLSessionDelegate.transportAddressesAreApproved(["198.51.100.7"], approved: approved))
+        #expect(HardenedURLSessionDelegate.transportAddressesAreApproved(["93.184.216.35"], approved: approved))
     }
 
     @Test("Transport DNS resolver accepts intersecting public address rotation")
@@ -918,12 +918,6 @@ private final class PolicyTestURLProtocol: URLProtocol {
 
     override func stopLoading() {}
 }
-
-// Older toolchains require the explicit conformance for strict-concurrency;
-// newer SDKs mark URLProtocol's inherited Sendable unavailable and warn on it.
-#if compiler(<6.2)
-    extension PolicyTestURLProtocol: @unchecked Sendable {}
-#endif
 
 /// Carries a non-Sendable value across a task boundary in tests where the
 /// URLProtocol machinery guarantees exclusive access.
