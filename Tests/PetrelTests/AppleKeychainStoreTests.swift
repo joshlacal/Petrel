@@ -26,7 +26,11 @@ struct AppleKeychainStoreTests {
 
         try store.store(key: "session", value: Data("new".utf8), namespace: "test", accessGroup: nil)
 
-        #expect(recorder.calls == [.update, .add])
+        #if os(macOS)
+            #expect(recorder.calls == [.update, .add, .delete])
+        #else
+            #expect(recorder.calls == [.update, .add])
+        #endif
     }
 
     @Test("duplicate add retries update")
@@ -36,7 +40,11 @@ struct AppleKeychainStoreTests {
 
         try store.store(key: "session", value: Data("new".utf8), namespace: "test", accessGroup: nil)
 
-        #expect(recorder.calls == [.update, .add, .update])
+        #if os(macOS)
+            #expect(recorder.calls == [.update, .add, .update, .delete])
+        #else
+            #expect(recorder.calls == [.update, .add, .update])
+        #endif
     }
 
     @Test("successful replacement only updates")
@@ -46,7 +54,11 @@ struct AppleKeychainStoreTests {
 
         try store.store(key: "session", value: Data("new".utf8), namespace: "test", accessGroup: nil)
 
-        #expect(recorder.calls == [.update])
+        #if os(macOS)
+            #expect(recorder.calls == [.update, .delete])
+        #else
+            #expect(recorder.calls == [.update])
+        #endif
     }
 
     @Test("queries include named access group explicitly")
@@ -65,7 +77,14 @@ struct AppleKeychainStoreTests {
 
         #expect(recorder.updateQueries.first?.0[kSecAttrAccessGroup as String] as? String == "group.test.named")
         #expect(recorder.copyMatchingQueries.first?[kSecAttrAccessGroup as String] as? String == "group.test.named")
-        #expect(recorder.deleteQueries.first?[kSecAttrAccessGroup as String] as? String == "group.test.named")
+        #if os(macOS)
+            let primaryDeleteQuery = recorder.deleteQueries.first {
+                ($0[kSecUseDataProtectionKeychain as String] as? Bool) == true
+            }
+            #expect(primaryDeleteQuery?[kSecAttrAccessGroup as String] as? String == "group.test.named")
+        #else
+            #expect(recorder.deleteQueries.first?[kSecAttrAccessGroup as String] as? String == "group.test.named")
+        #endif
     }
 
     @Test("queries include resolved default access group when accessGroup is nil")
@@ -84,7 +103,14 @@ struct AppleKeychainStoreTests {
 
         #expect(recorder.updateQueries.first?.0[kSecAttrAccessGroup as String] as? String == "TEAM12345.blue.catbird.default")
         #expect(recorder.copyMatchingQueries.first?[kSecAttrAccessGroup as String] as? String == "TEAM12345.blue.catbird.default")
-        #expect(recorder.deleteQueries.first?[kSecAttrAccessGroup as String] as? String == "TEAM12345.blue.catbird.default")
+        #if os(macOS)
+            let primaryDeleteQuery = recorder.deleteQueries.first {
+                ($0[kSecUseDataProtectionKeychain as String] as? Bool) == true
+            }
+            #expect(primaryDeleteQuery?[kSecAttrAccessGroup as String] as? String == "TEAM12345.blue.catbird.default")
+        #else
+            #expect(recorder.deleteQueries.first?[kSecAttrAccessGroup as String] as? String == "TEAM12345.blue.catbird.default")
+        #endif
     }
 
     @Test("retrieve routes through operations seam")
@@ -138,15 +164,11 @@ struct AppleKeychainStoreTests {
         for query in recorder.updateQueries {
             #expect(query.0[kSecAttrAccessGroup as String] != nil)
         }
-        for query in recorder.copyMatchingQueries {
-            if (query[kSecAttrAccount as String] as? String)?.hasPrefix("petrel.defaultGroupProbe.") != true {
-                #expect(query[kSecAttrAccessGroup as String] != nil)
-            }
+        for query in recorder.copyMatchingQueries where (query[kSecAttrAccount as String] as? String)?.hasPrefix("petrel.defaultGroupProbe.") != true {
+            #expect(query[kSecAttrAccessGroup as String] != nil)
         }
-        for query in recorder.deleteQueries {
-            if (query[kSecAttrAccount as String] as? String)?.hasPrefix("petrel.defaultGroupProbe.") != true {
-                #expect(query[kSecAttrAccessGroup as String] != nil)
-            }
+        for query in recorder.deleteQueries where (query[kSecAttrAccount as String] as? String)?.hasPrefix("petrel.defaultGroupProbe.") != true {
+            #expect(query[kSecAttrAccessGroup as String] != nil)
         }
     }
 
@@ -248,7 +270,7 @@ struct AppleKeychainStoreTests {
     }
 }
 
-private final class KeychainOperationRecorder: @unchecked Sendable {
+final class KeychainOperationRecorder: @unchecked Sendable {
     enum Call: Equatable { case copyMatching, update, add, delete }
 
     private(set) var calls: [Call] = []

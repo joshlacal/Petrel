@@ -913,7 +913,7 @@ public actor KeychainStorage {
     /// - Throws: The underlying storage error when the session could not be read.
     ///   Legacy migration is deliberately not attempted in that case: it would
     ///   overwrite a per-DID session that is present but momentarily unreadable.
-    func getGatewaySession(for did: String) async throws -> String? {
+    public func getGatewaySession(for did: String) async throws -> String? {
         let scopeDID = accountScopeDID(for: did)
         let currentGen = AccountMutationHub.shared.generation(for: scopeDID)
         if let cached = gatewaySessionCache[did], cached.generation == currentGen {
