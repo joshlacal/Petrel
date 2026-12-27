@@ -25,6 +25,7 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
         self.extraFields = extraFields
     }
 
+    @_optimize(size)
     public init(from decoder: Decoder) throws {
         let strict = decoder.isATProtoStrictDecoding
         if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -42,6 +43,7 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
         }
     }
 
+    @_optimize(size)
     public init(
         _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
         strict _: Bool,
@@ -51,14 +53,16 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
         extraFields = try ATProtoData._decodeExtraFields(from: container, knownKeys: Self.knownFieldKeys)
     }
 
+    @_optimize(size)
     public func encode(to encoder: Encoder) throws {
         try _encode(to: encoder, withTypeTag: nil)
     }
 
+    @_optimize(size)
     public func _encode(to encoder: Encoder, withTypeTag _: String?) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(Self.typeIdentifier, forKey: .typeIdentifier)
-        try container.encode(policy, forKey: .policy)
+        var container = encoder.container(keyedBy: LexiconCodingKey.self)
+        try container.encode(Self.typeIdentifier, forKey: "$type")
+        try container.encode(policy, forKey: "policy")
         if !extraFields.isEmpty {
             try ATProtoData.encodeExtraFields(extraFields, to: encoder)
         }
@@ -106,57 +110,10 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inline(never)
-    @_optimize(size)
-    public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-        from decoder: inout D,
-        hidingTypeTag _: Bool
-    ) throws(CodingError.Decoding) -> Self {
-        return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var _nc_policy: ComAtprotoSpacePolicyPolicyUnion?
-            var _ncExtraFields: [String: ATProtoData] = [:]
-            var _ncSeen: UInt32 = 0
-            var _field: _NewCodableFields = ._petrelUnknown
-            var _ncUnknownKey: String?
-            try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                _field = try fieldDecoder.decode(_NewCodableFields.self)
-                if _field == ._petrelUnknown {
-                    _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
-                }
-            } andValue: { valueDecoder throws(CodingError.Decoding) in
-                switch _field {
-                case .policy:
-                    if (_ncSeen & (1 << 0)) != 0 { return }
-                    _ncSeen |= 1 << 0
-                    _nc_policy = try valueDecoder.decode(ComAtprotoSpacePolicyPolicyUnion.self)
-                case ._petrelDollarType:
-                    break
-                case ._petrelUnknown:
-                    guard let _ncKey = _ncUnknownKey else {
-                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                    }
-                    if _ncExtraFields.index(forKey: _ncKey) == nil {
-                        _ncExtraFields[_ncKey] = try ATProtoData._decodeExtraFieldValue(from: &valueDecoder)
-                    } else {
-                        _PetrelPureDecodeScope.markImpure()
-                    }
-                }
-            }
-            guard let _nc_policy else {
-                try _LexiconNewCodableHelpers.throwMissingRequiredField("policy", at: structDecoder.codingPath)
-            }
-            return Self(
-                policy: _nc_policy,
-                extraFields: _ncExtraFields
-            )
-        }
-    }
-
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     @_optimize(size)
     public static func _decodeNewCodable(
         from decoder: inout JSONParserDecoder,
-        hidingTypeTag: Bool
+        hidingTypeTag _: Bool
     ) throws(CodingError.Decoding) -> Self {
         return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
             var _nc_policy: ComAtprotoSpacePolicyPolicyUnion?
@@ -189,6 +146,7 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+    @_optimize(size)
     public func _encodeNewCodable(
         to encoder: inout JSONDirectEncoder,
         withTypeTag _: String?
@@ -202,53 +160,6 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
                     try d.encode(key: key, value: value)
                 }
             }
-        }
-    }
-
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inline(never)
-    @_optimize(size)
-    public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-        from decoder: inout D,
-        hidingTypeTag _: Bool
-    ) throws(CodingError.Decoding) -> Self {
-        return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var _nc_policy: ComAtprotoSpacePolicyPolicyUnion?
-            var _ncExtraFields: [String: ATProtoData] = [:]
-            var _ncSeen: UInt32 = 0
-            var _field: _NewCodableFields = ._petrelUnknown
-            var _ncUnknownKey: String?
-            try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                _field = try fieldDecoder.decode(_NewCodableFields.self)
-                if _field == ._petrelUnknown {
-                    _ncUnknownKey = try fieldDecoder.decode(_PetrelRawKeyField.self).key
-                }
-            } andValue: { valueDecoder throws(CodingError.Decoding) in
-                switch _field {
-                case .policy:
-                    if (_ncSeen & (1 << 0)) != 0 { return }
-                    _ncSeen |= 1 << 0
-                    _nc_policy = try valueDecoder.decode(ComAtprotoSpacePolicyPolicyUnion.self)
-                case ._petrelDollarType:
-                    break
-                case ._petrelUnknown:
-                    guard let _ncKey = _ncUnknownKey else {
-                        throw CodingError.dataCorrupted(at: valueDecoder.codingPath, debugDescription: "Unknown field value arrived without its key")
-                    }
-                    if _ncExtraFields.index(forKey: _ncKey) == nil {
-                        _ncExtraFields[_ncKey] = try ATProtoData._decodeExtraFieldValue(from: &valueDecoder)
-                    } else {
-                        _PetrelPureDecodeScope.markImpure()
-                    }
-                }
-            }
-            guard let _nc_policy else {
-                try _LexiconCBORHelpers.throwMissingRequiredField("policy", at: structDecoder.codingPath)
-            }
-            return Self(
-                policy: _nc_policy,
-                extraFields: _ncExtraFields
-            )
         }
     }
 
@@ -305,35 +216,39 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
     }
 
     @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-    @inline(never)
-    @_optimize(size)
-    func _encodeDAGCBORWithExtraFields(
-        to encoder: inout CBORDirectEncoder,
-        withTypeTag _: String?
-    ) throws(CodingError.Encoding) {
-        try encoder.encodeStructFields(count: nil) { d throws(CodingError.Encoding) in
-            try d.encode(field: _NewCodableFields._petrelDollarType, value: Self.typeIdentifier)
-            try d.encode(field: _NewCodableFields.policy, value: self.policy)
-            for (key, value) in extraFields {
-                try d.encode(key: key, value: value)
-            }
-        }
-    }
-
-    @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
     public func _encodeDAGCBOR(
         to encoder: inout CBORDirectEncoder,
         withTypeTag _: String?
     ) throws(CodingError.Encoding) {
-        if _slowPath(!extraFields.isEmpty) {
-            try _encodeDAGCBORWithExtraFields(to: &encoder, withTypeTag: nil)
-            return
+        let _cborDynamic = _slowPath(!extraFields.isEmpty)
+        var _cborDynHdr = 0
+        if _cborDynamic {
+            _cborDynHdr = try encoder._beginDynamicCanonicalMap(estimatedCapacity: 58)
+        } else {
+            try encoder._beginCanonicalMap(count: 2, estimatedCapacity: 58)
         }
-        try encoder._beginCanonicalMap(count: 2, estimatedCapacity: 58)
-        encoder._appendPreformattedCBOR("\u{65}$type\u{78}\u{18}com.atproto.space.policy")
-        encoder._appendPreformattedCBOR("\u{66}policy")
-        try encoder.encode(policy)
-        encoder._endCanonicalMap()
+        do throws(CodingError.Encoding) {
+            encoder._appendPreformattedCBOR("\u{65}$type\u{78}\u{18}com.atproto.space.policy")
+            encoder._appendPreformattedCBOR("\u{66}policy")
+            try encoder.encode(self.policy)
+            if _cborDynamic {
+                for (key, value) in extraFields {
+                    try encoder._encodeDynamicMapEntry(key: key, value: value)
+                }
+            }
+        } catch {
+            if _cborDynamic {
+                encoder._abortDynamicCanonicalMap(headerOffset: _cborDynHdr)
+            } else {
+                encoder._endCanonicalMap()
+            }
+            throw error
+        }
+        if _cborDynamic {
+            try encoder._endDynamicCanonicalMap(headerOffset: _cborDynHdr)
+        } else {
+            encoder._endCanonicalMap()
+        }
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -353,6 +268,7 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
         return lhs.extraFields == rhs.extraFields
     }
 
+    @_optimize(size)
     public func toCBORValue() throws -> Any {
         var map = OrderedCBORMap(minimumCapacity: 2)
         map.append(key: "$type", value: Self.typeIdentifier)
@@ -365,11 +281,6 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
     }
 
     private static let knownFieldKeys: Swift.Set<String> = ["$type", "policy"]
-
-    private enum CodingKeys: String, CodingKey {
-        case typeIdentifier = "$type"
-        case policy
-    }
 
     public enum ComAtprotoSpacePolicyPolicyUnion: Codable, ATProtocolCodable, ATProtocolValue, Sendable, Equatable {
         case comAtprotoPersonalspacePolicy(ComAtprotoPersonalspacePolicy)
@@ -390,6 +301,7 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
             self = .comAtprotoManagedspacePolicy(value)
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: LexiconCodingKey.self)
             let typeValue = try container.decode(String.self, forKey: "$type")
@@ -410,6 +322,7 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
             }
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             switch self {
             case let .comAtprotoPersonalspacePolicy(value):
@@ -471,36 +384,7 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
         @inline(never)
         @_optimize(size)
         public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ComAtprotoSpacePolicyPolicyUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "ComAtprotoSpacePolicyPolicyUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(d.decode(ATProtocolUnknown.self))
-                    }
-                }
-                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case .comAtprotoPersonalspacePolicy:
-                        return try .comAtprotoPersonalspacePolicy(
-                            _LexiconUnionNewCoding.decodeMember(ComAtprotoPersonalspacePolicy.self, from: &d)
-                        )
-                    case .comAtprotoMemberspacePolicy:
-                        return try .comAtprotoMemberspacePolicy(
-                            _LexiconUnionNewCoding.decodeMember(ComAtprotoMemberspacePolicy.self, from: &d)
-                        )
-                    case .comAtprotoManagedspacePolicy:
-                        return try .comAtprotoManagedspacePolicy(
-                            _LexiconUnionNewCoding.decodeMember(ComAtprotoManagedspacePolicy.self, from: &d)
-                        )
-                    case ._petrelUnknown:
-                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "ComAtprotoSpacePolicyPolicyUnion: unexpected unknown tag")
-                    }
-                }
-            }
+            try _LexiconUnionNewCoding.decodeFromGeneric(Self.self, from: &decoder)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -539,6 +423,7 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
             switch self {
             case let .comAtprotoPersonalspacePolicy(value):
@@ -556,36 +441,7 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
         @inline(never)
         @_optimize(size)
         public static func decode(from decoder: inout some CBORDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> ComAtprotoSpacePolicyPolicyUnion {
-            try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                guard let tag = try structDecoder.peekField(key: "$type", decodeValue: { d throws(CodingError.Decoding) in
-                    try d.decodeString(_NewCodableTypeTagVisitor())
-                }) else {
-                    throw CodingError.dataCorrupted(at: structDecoder.codingPath, debugDescription: "ComAtprotoSpacePolicyPolicyUnion: missing '$type'")
-                }
-                if case ._petrelUnknown = tag {
-                    return try structDecoder.withWrappingDecoder { d throws(CodingError.Decoding) in
-                        try .unexpected(ATProtocolUnknown.decode(from: &d))
-                    }
-                }
-                return try structDecoder.withWrappingDecoderSkippingPeekedField { d throws(CodingError.Decoding) in
-                    switch tag {
-                    case .comAtprotoPersonalspacePolicy:
-                        return try .comAtprotoPersonalspacePolicy(
-                            _LexiconUnionCBORCoding.decodeMember(ComAtprotoPersonalspacePolicy.self, from: &d)
-                        )
-                    case .comAtprotoMemberspacePolicy:
-                        return try .comAtprotoMemberspacePolicy(
-                            _LexiconUnionCBORCoding.decodeMember(ComAtprotoMemberspacePolicy.self, from: &d)
-                        )
-                    case .comAtprotoManagedspacePolicy:
-                        return try .comAtprotoManagedspacePolicy(
-                            _LexiconUnionCBORCoding.decodeMember(ComAtprotoManagedspacePolicy.self, from: &d)
-                        )
-                    case ._petrelUnknown:
-                        throw CodingError.dataCorrupted(at: d.codingPath, debugDescription: "ComAtprotoSpacePolicyPolicyUnion: unexpected unknown tag")
-                    }
-                }
-            }
+            try _LexiconUnionCBORCoding.decodeFromGeneric(Self.self, from: &decoder)
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -684,6 +540,7 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
 
         /// DAG-CBOR encoding with field ordering: `$type` first, then the variant's
         /// own entries in order (see OrderedCBORMap.unionVariant).
+        @_optimize(size)
         public func toCBORValue() throws -> Any {
             switch self {
             case let .comAtprotoPersonalspacePolicy(value):
@@ -712,32 +569,36 @@ public struct ComAtprotoSpacePolicy: ATProtocolCodable, ATProtocolValue, _Lexico
 extension ComAtprotoSpacePolicy.ComAtprotoSpacePolicyPolicyUnion: PetrelJSONCodable, PetrelCBORCodable {}
 
 extension ComAtprotoSpacePolicy.ComAtprotoSpacePolicyPolicyUnion: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }
 }
 
 extension ComAtprotoSpacePolicy.ComAtprotoSpacePolicyPolicyUnion: _PetrelFastDAGCBORCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+            return try PetrelDAGCBOR._fastDecodeHook(Self.self, from: bytes)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeDAGCBOR() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelDAGCBOR._fastEncodeHook(self)
         }
         return nil
     }
@@ -747,32 +608,36 @@ extension ComAtprotoSpacePolicy.ComAtprotoSpacePolicyPolicyUnion: _PetrelFastDAG
 extension ComAtprotoSpacePolicy: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
 
 extension ComAtprotoSpacePolicy: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }
 }
 
 extension ComAtprotoSpacePolicy: _PetrelFastDAGCBORCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
+            return try PetrelDAGCBOR._fastDecodeHook(Self.self, from: bytes)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeDAGCBOR() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelDAGCBOR._fastEncodeHook(self)
         }
         return nil
     }

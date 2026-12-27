@@ -9,13 +9,13 @@ import SIMDSerialization
 /// can decode and encode without re-scanning or duplicating `$type`.
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public protocol _LexiconObjectNewCodable: PetrelJSONCodable {
-    static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-        from decoder: inout D,
+    static func _decodeNewCodable(
+        from decoder: inout JSONParserDecoder,
         hidingTypeTag: Bool
     ) throws(CodingError.Decoding) -> Self
 
-    static func _decodeNewCodable(
-        from decoder: inout JSONParserDecoder,
+    static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
+        from decoder: inout D,
         hidingTypeTag: Bool
     ) throws(CodingError.Decoding) -> Self
 
@@ -27,25 +27,8 @@ public protocol _LexiconObjectNewCodable: PetrelJSONCodable {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public extension _LexiconObjectNewCodable {
-    @inlinable
-    @inline(__always)
-    static func _decodeNewCodable(
-        from decoder: inout JSONParserDecoder,
-        hidingTypeTag: Bool
-    ) throws(CodingError.Decoding) -> Self {
-        try _decodeNewCodableFromGeneric(from: &decoder, hidingTypeTag: hidingTypeTag)
-    }
-
-    @inlinable
-    @inline(__always)
-    internal static func _decodeNewCodableFromGeneric<D: JSONDecoderProtocol & ~Escapable>(
-        from decoder: inout D,
-        hidingTypeTag: Bool
-    ) throws(CodingError.Decoding) -> Self {
-        try _decodeNewCodable(from: &decoder, hidingTypeTag: hidingTypeTag)
-    }
-
-    @inlinable
+    @inline(never)
+    @_optimize(size)
     static func decode(
         from decoder: inout some JSONDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> Self {
@@ -69,7 +52,8 @@ public extension _LexiconObjectNewCodable {
 /// Zero-overhead adapter routing generic `D: JSONDecoderProtocol` union-member decodes
 /// through `JSONDecoderProtocol.decode(_:)` so `JSONParserDecoder` dispatches to the
 /// concrete `_LexiconObjectNewCodable._decodeNewCodable(from: inout JSONParserDecoder, ...)`
-/// entry point even across overlay module boundaries.
+/// entry point even across overlay module boundaries, while non-`JSONParserDecoder` inputs
+/// (`JSONPrimitiveDecoder`) bridge through temporary UTF-8 bytes into `JSONParserDecoder`.
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 @usableFromInline
 struct _LexiconUnionMemberAdapter<T: _LexiconObjectNewCodable>: JSONDecodable {
@@ -90,12 +74,23 @@ struct _LexiconUnionMemberAdapter<T: _LexiconObjectNewCodable>: JSONDecodable {
         try Self(T._decodeNewCodable(from: &decoder, hidingTypeTag: true))
     }
 
-    @inlinable
-    @inline(__always)
+    @usableFromInline
+    @inline(never)
+    @_optimize(size)
     static func decode<D: JSONDecoderProtocol & ~Escapable>(
         from decoder: inout D
     ) throws(CodingError.Decoding) -> Self {
-        try Self(T._decodeNewCodable(from: &decoder, hidingTypeTag: true))
+        let primitive = try decoder.decodeJSONPrimitive()
+        let bytes: GrowableEncodingBytes
+        do {
+            bytes = try NewJSONEncoder(options: .init(withoutEscapingSlashes: true)).encode(primitive)
+        } catch {
+            throw CodingError.dataCorrupted(
+                at: decoder.codingPath,
+                debugDescription: "Failed to bridge JSONPrimitive union member to JSONParserDecoder: \(error)"
+            )
+        }
+        return try _petrelNewJSONDecoder().decode(_LexiconUnionMemberAdapter<T>.self, from: bytes.bytes)
     }
 }
 
@@ -189,7 +184,8 @@ public enum _LexiconUnionNewCoding {
 /// Helper for Lexicon `strict_decode` reference properties under `NewCodable`.
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public enum _LexiconStrictRefNewCoding {
-    @inlinable
+    @inline(never)
+    @_optimize(size)
     public static func decodeStrictReference<T: JSONDecodable, D: JSONDecoderProtocol & ~Escapable>(
         _ type: T.Type,
         from decoder: inout D,
@@ -227,8 +223,16 @@ public enum _LexiconStrictRefNewCoding {
                 )
             }
         }
-        var primDecoder = JSONPrimitiveDecoder(value: primitive, options: _petrelNewJSONDecoderOptions())
-        return try type.decode(from: &primDecoder)
+        let bytes: GrowableEncodingBytes
+        do {
+            bytes = try NewJSONEncoder(options: .init(withoutEscapingSlashes: true)).encode(primitive)
+        } catch {
+            throw CodingError.dataCorrupted(
+                at: decoder.codingPath,
+                debugDescription: "Failed to encode strict reference JSONPrimitive: \(error)"
+            )
+        }
+        return try _petrelNewJSONDecoder().decode(type, from: bytes.bytes)
     }
 }
 
@@ -1961,114 +1965,6 @@ extension TokenType: PetrelJSONCodable {
 // XRPCErrorBody, OAuthErrorResponse, and PARResponse synthesize their NewCodable
 // conformances via `@PetrelWireCodable`.
 
-@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension TokenResponse: PetrelJSONDecodable {
-    enum _Fields: UInt32, JSONOptimizedCodingField {
-        case accessToken = 0
-        case tokenType
-        case expiresIn
-        case refreshToken
-        case scope
-        case sub
-        case dpopJkt
-        case unknown
-
-        @_transparent
-        var staticString: StaticString {
-            switch self {
-            case .accessToken: "access_token"
-            case .tokenType: "token_type"
-            case .expiresIn: "expires_in"
-            case .refreshToken: "refresh_token"
-            case .scope: "scope"
-            case .sub: "sub"
-            case .dpopJkt: "dpop_jkt"
-            // Invariant: `.unknown` comes only from decode-side key lookup; encoders never write it.
-            case .unknown: fatalError()
-            }
-        }
-
-        static func field(for key: UTF8Span) throws(CodingError.Decoding) -> _Fields {
-            switch UTF8SpanComparator(key) {
-            case "access_token": .accessToken
-            case "token_type": .tokenType
-            case "expires_in": .expiresIn
-            case "refresh_token": .refreshToken
-            case "scope": .scope
-            case "sub": .sub
-            case "dpop_jkt": .dpopJkt
-            default: .unknown
-            }
-        }
-    }
-
-    static func decode(
-        from decoder: inout some JSONDecoderProtocol & ~Escapable
-    ) throws(CodingError.Decoding) -> TokenResponse {
-        try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-            var accessTokenVal: String?
-            var tokenTypeVal: String?
-            var expiresInVal: Int?
-            var refreshTokenVal: String?
-            var scopeVal: String?
-            var subVal: String?
-            var dpopJktVal: String?
-            var seen: UInt32 = 0
-            var _field: _Fields = .unknown
-            try structDecoder.decodeEachField { fieldDecoder throws(CodingError.Decoding) in
-                _field = try fieldDecoder.decode(_Fields.self)
-            } andValue: { valueDecoder throws(CodingError.Decoding) in
-                guard _field != .unknown, _petrelClaimFirstField(&seen, bit: _field.rawValue) else {
-                    return
-                }
-                switch _field {
-                case .accessToken:
-                    accessTokenVal = try valueDecoder.decode(String.self)
-                case .tokenType:
-                    tokenTypeVal = try valueDecoder.decode(String.self)
-                case .expiresIn:
-                    expiresInVal = try valueDecoder.decode(Int?.self)
-                case .refreshToken:
-                    refreshTokenVal = try valueDecoder.decode(String?.self)
-                case .scope:
-                    scopeVal = try valueDecoder.decode(String.self)
-                case .sub:
-                    subVal = try valueDecoder.decode(String?.self)
-                case .dpopJkt:
-                    dpopJktVal = try valueDecoder.decode(String?.self)
-                case .unknown:
-                    break
-                }
-            }
-            guard let accessTokenVal else {
-                throw CodingError.keyNotFound("access_token", at: structDecoder.codingPath)
-            }
-            guard let tokenTypeVal else {
-                throw CodingError.keyNotFound("token_type", at: structDecoder.codingPath)
-            }
-            guard let scopeVal else {
-                throw CodingError.keyNotFound("scope", at: structDecoder.codingPath)
-            }
-            let result = TokenResponse(
-                accessToken: accessTokenVal,
-                tokenType: tokenTypeVal,
-                expiresIn: expiresInVal,
-                refreshToken: refreshTokenVal,
-                scope: scopeVal,
-                sub: subVal,
-                dpopJkt: dpopJktVal
-            )
-            guard result.grantedScopes.contains("atproto") else {
-                throw CodingError.dataCorrupted(
-                    at: structDecoder.codingPath,
-                    debugDescription: "OAuth token response scope must contain atproto"
-                )
-            }
-            return result
-        }
-    }
-}
-
 // ProtectedResourceMetadata and AuthorizationServerMetadata synthesize their NewCodable
 // conformances via `@PetrelWireCodable(keyStrategy: .snakeCase)`.
 
@@ -2078,13 +1974,13 @@ extension TokenResponse: PetrelJSONDecodable {
 /// object, record, input, and output structs.
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public protocol _LexiconObjectCBORCodable: PetrelCBORCodable {
-    static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-        from decoder: inout D,
+    static func _decodeDAGCBOR(
+        from decoder: inout CBORParserDecoder,
         hidingTypeTag: Bool
     ) throws(CodingError.Decoding) -> Self
 
-    static func _decodeDAGCBOR(
-        from decoder: inout CBORParserDecoder,
+    static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
+        from decoder: inout D,
         hidingTypeTag: Bool
     ) throws(CodingError.Decoding) -> Self
 
@@ -2096,25 +1992,8 @@ public protocol _LexiconObjectCBORCodable: PetrelCBORCodable {
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public extension _LexiconObjectCBORCodable {
-    @inlinable
-    @inline(__always)
-    static func _decodeDAGCBOR(
-        from decoder: inout CBORParserDecoder,
-        hidingTypeTag: Bool
-    ) throws(CodingError.Decoding) -> Self {
-        try _decodeDAGCBORFromGeneric(from: &decoder, hidingTypeTag: hidingTypeTag)
-    }
-
-    @inlinable
-    @inline(__always)
-    internal static func _decodeDAGCBORFromGeneric<D: CBORDecoderProtocol & ~Escapable>(
-        from decoder: inout D,
-        hidingTypeTag: Bool
-    ) throws(CodingError.Decoding) -> Self {
-        try _decodeDAGCBOR(from: &decoder, hidingTypeTag: hidingTypeTag)
-    }
-
-    @inlinable
+    @inline(never)
+    @_optimize(size)
     static func decode(
         from decoder: inout some CBORDecoderProtocol & ~Escapable
     ) throws(CodingError.Decoding) -> Self {
@@ -2155,12 +2034,13 @@ struct _LexiconUnionMemberCBORAdapter<T: _LexiconObjectCBORCodable>: CBORDecodab
         try Self(T._decodeDAGCBOR(from: &decoder, hidingTypeTag: true))
     }
 
-    @inlinable
-    @inline(__always)
+    @usableFromInline
+    @inline(never)
+    @_optimize(size)
     static func decode<D: CBORDecoderProtocol & ~Escapable>(
         from decoder: inout D
     ) throws(CodingError.Decoding) -> Self {
-        try Self(T._decodeDAGCBOR(from: &decoder, hidingTypeTag: true))
+        try _petrelBridgeCBORPrimitiveToConcrete(Self.self, from: &decoder)
     }
 }
 
@@ -2246,7 +2126,8 @@ public enum _LexiconUnionCBORCoding {
 /// Helper for Lexicon `strict_decode` reference properties under DAG-CBOR.
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
 public enum _LexiconStrictRefCBORCoding {
-    @inlinable
+    @inline(never)
+    @_optimize(size)
     public static func decodeStrictReference<T: CBORDecodable, D: CBORDecoderProtocol & ~Escapable>(
         _ type: T.Type,
         from decoder: inout D,
@@ -2291,8 +2172,8 @@ public enum _LexiconStrictRefCBORCoding {
                 )
             }
         }
-        var primDecoder = CBORPrimitiveDecoder(value: primitive)
-        return try type.decode(from: &primDecoder)
+        let bytes = try petrelEncodeStrictReference(primitive, from: &decoder)
+        return try NewCBORDecoder(options: .rfc8949).decode(type, from: bytes.bytes)
     }
 }
 

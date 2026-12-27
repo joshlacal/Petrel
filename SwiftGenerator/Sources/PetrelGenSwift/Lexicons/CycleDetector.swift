@@ -38,7 +38,7 @@ final class CycleDetector {
         guard let schema = value.objectValue else {
             throw LexiconModelError.invalidDocument(path: lexiconID, reason: "definition '\(defName)' is not an object")
         }
-        if let existing = schemasByRef[refKey], !Python.equal(.object(existing), value) {
+        if let existing = schemasByRef[refKey], !JSONValue.object(existing).structurallyEquals(value) {
             throw LexiconModelError.invalidDocument(path: lexiconID, reason: "conflicting schema registration for '\(refKey)'")
         }
         schemasByRef[refKey] = schema
@@ -110,11 +110,11 @@ final class CycleDetector {
         }
     }
 
-    private func base(_ type: String) -> String { Python.strip(type, characters: Python.brackets) }
+    private func base(_ type: String) -> String { type.trimming(scalars: String.bracketScalars) }
 
     func detectCycles() {
         var graph: [String: Set<String>] = [:]
-        for typeName in Python.sorted(typeProperties.keys) {
+        for typeName in typeProperties.keys.sortedUTF8() {
             var deps: Set<String> = []
             for (_, propType) in typeProperties[typeName]! {
                 let baseType = base(propType)
@@ -122,7 +122,7 @@ final class CycleDetector {
             }
             graph[typeName] = deps
         }
-        for unionName in Python.sorted(unionVariants.keys) {
+        for unionName in unionVariants.keys.sortedUTF8() {
             var deps: Set<String> = []
             for variant in unionVariants[unionName]! where typeProperties[variant] != nil || unionVariants[variant] != nil {
                 deps.insert(variant)
@@ -143,14 +143,14 @@ final class CycleDetector {
             }
             if colors[node] == .black { return }
             colors[node] = .gray
-            for neighbor in Python.sorted(graph[node] ?? []) {
+            for neighbor in (graph[node] ?? []).sortedUTF8() {
                 if let property = propertyToType(node, neighbor), !property.isEmpty {
                     dfs(neighbor, path + [Member(type: node, property: property)])
                 }
             }
             colors[node] = .black
         }
-        for node in Python.sorted(graph.keys) where colors[node] == .white {
+        for node in graph.keys.sortedUTF8() where colors[node] == .white {
             dfs(node, [])
         }
 
@@ -180,8 +180,8 @@ final class CycleDetector {
         var changed = true
         while changed {
             changed = false
-            for unionName in Python.sorted(unionVariants.keys) where !indirectEnums.contains(unionName) {
-                for variant in Python.sorted(unionVariants[unionName]!) {
+            for unionName in unionVariants.keys.sortedUTF8() where !indirectEnums.contains(unionName) {
+                for variant in unionVariants[unionName]!.sortedUTF8() {
                     if indirectEnums.contains(variant) {
                         indirectEnums.insert(unionName)
                         changed = true
@@ -225,7 +225,7 @@ final class CycleDetector {
                     result = 8
                 } else {
                     var maxVariant = 24
-                    for variant in Python.sorted(variants) { maxVariant = max(maxVariant, estimate(variant)) }
+                    for variant in variants.sortedUTF8() { maxVariant = max(maxVariant, estimate(variant)) }
                     if maxVariant > unionInlineThreshold {
                         sizeIndirectEnums.insert(typeName)
                         result = 8
@@ -239,7 +239,7 @@ final class CycleDetector {
                 let optionalNonTristate = propOptionalNonTristate[typeName] ?? []
                 var schemaByName: [String: JSONValue] = [:]
                 for (name, schema) in schemas { schemaByName[name] = schema }
-                for propName in Python.sorted(schemaByName.keys) {
+                for propName in schemaByName.keys.sortedUTF8() {
                     let member = Member(type: typeName, property: propName)
                     if circularProperties.contains(member) || sizeBoxedProperties.contains(member) {
                         total += 8
@@ -276,7 +276,7 @@ final class CycleDetector {
             return result
         }
 
-        for name in Python.sorted(Set(typeProperties.keys).union(unionVariants.keys)) { _ = estimate(name) }
+        for name in Set(typeProperties.keys).union(unionVariants.keys).sortedUTF8() { _ = estimate(name) }
     }
 
     private func propertyToType(_ source: String, _ target: String) -> String? {

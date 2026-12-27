@@ -5,8 +5,15 @@ import PetrelGenModel
 /// client, registry and compatibility files.
 public enum OverlayEmitter {
     /// `Client/ATProtoClient+<Package>.swift` before the header is added.
-    public static func renderClient(packageName: String, emit: NamespaceTree, reference: NamespaceTree, coreNamespaceRoots: [String]) -> String {
-        "import Foundation\nimport Petrel\n\n"
+    public static func renderClient(
+        packageName: String,
+        emit: NamespaceTree,
+        reference: NamespaceTree,
+        coreNamespaceRoots: [String],
+        extraImports: [String] = []
+    ) -> String {
+        let imports = (["import Foundation", "import Petrel"] + extraImports.map { "import \($0)" }).joined(separator: "\n")
+        return imports + "\n\n"
             + "// Generated namespace extensions for the \(packageName) overlay package.\n\n"
             + namespaces(emit: emit, reference: reference, coreNamespaceRoots: coreNamespaceRoots)
     }
@@ -66,15 +73,21 @@ public enum OverlayEmitter {
 
     /// `Client/<Package>Lexicons.swift` before the header is added: registers every emitted
     /// object and record type with the core decoder registry.
-    public static func renderRegistration(packageName: String, registry: [(typeKey: String, swiftType: String)]) -> String {
+    public static func renderRegistration(
+        packageName: String,
+        registry: [(typeKey: String, swiftType: String)],
+        extraImports: [String] = []
+    ) -> String {
         var lines = [
             "import Foundation",
             "import Petrel",
+        ] + extraImports.map { "import \($0)" } + [
             "",
             "/// Registers all \(packageName) lexicon types with Petrel's ATProtocolUnknown",
             "/// decoder registry so they decode eagerly into typed boxes when embedded in core responses.",
             "/// Call once at app startup, before decoding any responses containing these types.",
             "public enum \(packageName)Lexicons {",
+            "    @_optimize(size)",
             "    public static func register() {",
         ]
         for (typeKey, swiftType) in registry {

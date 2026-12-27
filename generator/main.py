@@ -5,12 +5,8 @@ import sys
 import os
 import asyncio
 import aiofiles
-import fnmatch
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
-from base_code_generator import validate_lexicon_schema
-from swift_code_generator import SwiftCodeGenerator, compute_dag_cbor_hot_defs, convert_json_to_swift
 from kotlin_code_generator import KotlinCodeGenerator
 from kotlin_type_converter import convert_to_pascal_case
 from rust_type_converter import (
@@ -18,9 +14,9 @@ from rust_type_converter import (
     rust_module_file_segments,
     rust_module_segments,
 )
-from utils import convert_to_camel_case, swift_member_name, namespace_type_name
+from utils import convert_to_camel_case, swift_member_name
 from cycle_detector import CycleDetector
-from generated_projection import write_swift_projection, write_kotlin_projection, write_rust_projection
+from generated_projection import write_kotlin_projection, write_rust_projection
 
 def get_namespace_path(lexicon_id: str) -> str:
     """Convert lexicon ID to hierarchical path.
@@ -34,165 +30,14 @@ def get_namespace_path(lexicon_id: str) -> str:
 
 DEFAULT_EXCLUDED_NAMESPACES = ('tools.ozone',)
 
-# Default hot-namespace allowlist for `swift.inlinable_new_codable = "tiered"`.
-# Keeps cross-module `NewJSONDecoder` / overlay specialization fast on timeline,
-# profile, embed, notification, graph, richtext, labeler, label, and repo types
-# while leaving cold namespaces module-local to save `.swiftmodule` size and
-# clean Release build time (WMO still specializes `JSONCoders`/`ATProtoClient`
-# for every namespace inside the defining module).
-DEFAULT_INLINABLE_NEW_CODABLE_NAMESPACES: tuple[str, ...] = (
-    'app.bsky.feed',
-    'app.bsky.actor',
-    'app.bsky.notification',
-    'app.bsky.graph',
-    'app.bsky.embed',
-    'app.bsky.richtext',
-    'app.bsky.labeler',
-    'com.atproto.repo',
-    'com.atproto.label',
+SWIFT_BACKEND_RETIRED_MESSAGE = (
+    "Swift lexicon generation has moved to petrel-gen-swift (SwiftGenerator/). "
+    "For overlay packages, run `swift package --allow-writing-to-package-directory "
+    "--allow-network-connections all:443 petrel-lexgen --manifest <manifest>` "
+    "(or from a Petrel checkout, `swift run --package-path SwiftGenerator "
+    "petrel-gen-swift --manifest <manifest>`). "
+    "Use `--language kotlin` or `--language rust` with the Python generator."
 )
-
-_INLINABLE_GLOB_CHARS = frozenset('*?[')
-_INLINABLE_PATTERN_RE = re.compile(r'^[A-Za-z0-9._*?\[\]-]+$')
-
-
-def _normalize_namespace_patterns(
-    value: Sequence[str],
-    source: str = 'swift.inlinable_new_codable',
-) -> tuple[str, ...]:
-    if isinstance(value, (str, bytes, bytearray)) or not isinstance(value, Sequence):
-        raise ValueError(f"{source} must be a list of namespace prefix/glob strings")
-    patterns: list[str] = []
-    seen: set[str] = set()
-    for index, raw in enumerate(value):
-        if not isinstance(raw, str) or not raw.strip():
-            raise ValueError(f"{source}[{index}] must be a non-empty namespace pattern string")
-        if raw != raw.strip():
-            raise ValueError(
-                f"{source}[{index}] must not contain leading or trailing whitespace: {raw!r}"
-            )
-        if not _INLINABLE_PATTERN_RE.fullmatch(raw) or raw.startswith('.') or raw.endswith('.') or '..' in raw:
-            raise ValueError(
-                f"{source}[{index}] is not a valid namespace prefix, NSID, or glob pattern: {raw!r}"
-            )
-        if raw not in seen:
-            seen.add(raw)
-            patterns.append(raw)
-    return tuple(patterns)
-
-
-def _matches_namespace_pattern(lexicon_id: str, pattern: str) -> bool:
-    if any(ch in _INLINABLE_GLOB_CHARS for ch in pattern):
-        return fnmatch.fnmatchcase(lexicon_id, pattern)
-    return lexicon_id == pattern or lexicon_id.startswith(f"{pattern}.")
-
-
-@dataclass(frozen=True)
-class InlinableNewCodablePolicy:
-    """Resolved policy deciding which generated Swift lexicons emit `@inlinable` NewCodable bodies."""
-
-    mode: str
-    include: tuple[str, ...] = ()
-    exclude: tuple[str, ...] = ()
-
-    def matches(self, lexicon_id: str) -> bool:
-        if self.mode == 'all':
-            included = True
-        elif self.mode == 'tiered':
-            included = any(
-                _matches_namespace_pattern(lexicon_id, pattern)
-                for pattern in DEFAULT_INLINABLE_NEW_CODABLE_NAMESPACES
-            ) or any(
-                _matches_namespace_pattern(lexicon_id, pattern)
-                for pattern in self.include
-            )
-        else:
-            included = any(
-                _matches_namespace_pattern(lexicon_id, pattern)
-                for pattern in self.include
-            )
-        if not included:
-            return False
-        return not any(
-            _matches_namespace_pattern(lexicon_id, pattern)
-            for pattern in self.exclude
-        )
-
-
-def normalize_inlinable_new_codable(
-    value,
-    source: str = 'swift.inlinable_new_codable',
-) -> InlinableNewCodablePolicy:
-    """Normalize `swift.inlinable_new_codable` from a manifest or Python caller.
-
-    Accepted forms:
-      - ``"all"`` or ``True``: emit ``@inlinable`` on every generated lexicon.
-      - ``"none"`` or ``False`` or ``[]``: emit ``@inlinable`` on no generated lexicon.
-      - ``"tiered"``: emit ``@inlinable`` on ``DEFAULT_INLINABLE_NEW_CODABLE_NAMESPACES``.
-      - ``[pattern, ...]``: explicit allowlist of namespace prefixes, exact NSIDs, or globs.
-      - ``{"mode": "all"|"tiered"|"none", "include": [...], "exclude": [...]}``:
-        structured policy where ``exclude`` overrides ``mode`` and ``include``.
-    """
-    if isinstance(value, InlinableNewCodablePolicy):
-        return value
-    if isinstance(value, bool):
-        return InlinableNewCodablePolicy(mode='all' if value else 'none')
-    if isinstance(value, str):
-        if value in ('all', 'tiered', 'none'):
-            return InlinableNewCodablePolicy(mode=value)
-        raise ValueError(
-            f"{source} string must be 'all', 'tiered', or 'none', got {value!r}"
-        )
-    if isinstance(value, dict):
-        allowed_keys = {'mode', 'include', 'exclude'}
-        unknown_keys = sorted(set(value) - allowed_keys)
-        if unknown_keys:
-            raise ValueError(
-                f"{source} contains unsupported keys {unknown_keys}; allowed keys are {sorted(allowed_keys)}"
-            )
-        mode = value.get('mode', 'tiered')
-        if not isinstance(mode, str) or mode not in ('all', 'tiered', 'none'):
-            raise ValueError(
-                f"{source}.mode must be 'all', 'tiered', or 'none', got {mode!r}"
-            )
-        include = (
-            _normalize_namespace_patterns(value['include'], source=f"{source}.include")
-            if 'include' in value
-            else ()
-        )
-        exclude = (
-            _normalize_namespace_patterns(value['exclude'], source=f"{source}.exclude")
-            if 'exclude' in value
-            else ()
-        )
-        return InlinableNewCodablePolicy(mode=mode, include=include, exclude=exclude)
-    if isinstance(value, Sequence) and not isinstance(value, (bytes, bytearray)):
-        patterns = _normalize_namespace_patterns(value, source=source)
-        if not patterns:
-            return InlinableNewCodablePolicy(mode='none')
-        return InlinableNewCodablePolicy(mode='list', include=patterns)
-    raise ValueError(
-        f"{source} must be 'all', 'tiered', 'none', a bool, a list of namespace patterns, "
-        f"or an object with mode/include/exclude, got {type(value).__name__}"
-    )
-
-
-def normalize_concrete_new_codable_decode(
-    value,
-    source: str = 'swift.concrete_new_codable_decode',
-) -> bool:
-    """Validate `swift.concrete_new_codable_decode` from a manifest or Python caller.
-
-    When enabled, generated `NewCodable` conformers also emit concrete
-    `JSONParserDecoder` entry points (`_decodeNewCodable(from: inout JSONParserDecoder, hidingTypeTag:)`
-    and `decode(from: inout JSONParserDecoder)`) so cross-module callers can dispatch directly
-    to defining-module specializations without `@inlinable`.
-    """
-    if not isinstance(value, bool):
-        raise ValueError(
-            f"{source} must be a bool, got {type(value).__name__}"
-        )
-    return value
 
 BUNDLED_CORE_LEXICONS_TOKEN = '@petrel/core-lexicons'
 BUNDLED_LEXICONS_ALIASES = frozenset({
@@ -373,12 +218,13 @@ def resolve_reference_dirs(reference_dirs, exclude_namespaces):
     return resolved, tuple(exclude)
 
 
-async def load_lexicons(dirs, exclude_namespaces, cycle_detector, skip_ids=()):
+async def load_lexicons(dirs, exclude_namespaces, cycle_detector, skip_ids=(), include_ids=()):
     """Load lexicon JSONs from `dirs`, registering all types with `cycle_detector`.
 
     Returns [(filepath, lexicon)]. `skip_ids` skips lexicons by id — used so an
     overlay's emit set shadows identically-named lexicons in the reference set
-    (avoids double type registration). Both emit and reference sets register
+    (avoids double type registration). `include_ids` exempts specific lexicon
+    ids from `exclude_namespaces`. Both emit and reference sets register
     types for cross-package type resolution.
     """
     loaded = []
@@ -386,7 +232,7 @@ async def load_lexicons(dirs, exclude_namespaces, cycle_detector, skip_ids=()):
         async for filepath, lexicon in _read_lexicon_dir(folder_path):
             lexicon_id = lexicon.get('id', '')
 
-            if is_excluded(lexicon_id, exclude_namespaces):
+            if is_excluded(lexicon_id, exclude_namespaces) and lexicon_id not in include_ids:
                 continue
             if lexicon_id in skip_ids:
                 continue
@@ -451,427 +297,6 @@ def build_namespace_hierarchy(lexicon_ids):
             current = current.setdefault(part, {})
     return hierarchy
 
-async def generate_swift_from_lexicons_recursive(
-    folder_path,
-    output_folder: str,
-    exclude_namespaces=DEFAULT_EXCLUDED_NAMESPACES,
-    reference_dirs=(),
-    overlay=False,
-    package_name='Petrel',
-    core_namespace_roots: Sequence[str] = (),
-    emit_server_contracts=False,
-    emit_xrpc_error_parsing=False,
-    property_type_overrides=None,
-    lexicon_documents=None,
-    inlinable_new_codable='tiered',
-    concrete_new_codable_decode=False,
-):
-    """
-    lexicon_documents: `{"output": <dir>, "type": <Swift enum name>, "access": "internal"|"public"}`
-    from the manifest (`swift.lexicon_documents`). Writes one Swift file holding
-    every emitted Lexicon document as JSON, so a runtime validator can check data
-    against exactly the schemas the generated types were built from (lengths,
-    ranges, enums and the other constraints the types themselves do not carry).
-
-    property_type_overrides: `{nsid: {"<StructName>.<property>": "<SwiftType>"}}`
-    from the manifest (`swift.property_type_overrides`). Replaces the generated
-    Swift type of individual properties, for a package that ships a hand-written
-    model of an `unknown` field (Petrel core types `didDoc` as `DIDDocument`).
-    Every entry must match an emitted lexicon and property.
-    """
-    property_type_overrides = dict(property_type_overrides or {})
-    inlinable_policy = normalize_inlinable_new_codable(inlinable_new_codable)
-    concrete_decode = normalize_concrete_new_codable_decode(concrete_new_codable_decode)
-    type_dict = {}
-    namespace_hierarchy = {}
-    expected_files = {}
-    cycle_detector = CycleDetector()
-    core_namespace_roots = normalize_core_namespace_roots(core_namespace_roots)
-
-    for root in core_namespace_roots:
-        namespace_hierarchy[root] = {}
-
-    emit_dirs = folder_path if isinstance(folder_path, (list, tuple)) else [folder_path]
-
-    # First pass: load the emit set, then the reference set (type resolution only).
-    # The emit set shadows the reference set: a lexicon present in both (e.g. while
-    # custom lexicons still live in the core tree during migration) is treated as
-    # overlay-owned and excluded from the reference hierarchy.
-    lexicons = await load_lexicons(emit_dirs, exclude_namespaces, cycle_detector)
-    emit_ids = {lex.get('id', '') for _, lex in lexicons}
-    reference_dirs, reference_exclude = resolve_reference_dirs(reference_dirs, exclude_namespaces)
-    reference_lexicons = await load_lexicons(
-        reference_dirs, reference_exclude, cycle_detector, skip_ids=emit_ids
-    )
-    reference_hierarchy = build_namespace_hierarchy(
-        lex.get('id', '') for _, lex in reference_lexicons
-    )
-
-    # Detect circular dependencies
-    cycle_detector.detect_cycles()
-    hot_dag_cbor_defs = compute_dag_cbor_hot_defs(
-        [lex for _, lex in lexicons + reference_lexicons],
-        seed_ids=HOT_CORE_UNKNOWN_TYPES,
-    )
-
-    # Debug output
-    print(f"Loaded {len(cycle_detector.type_properties)} types, {len(cycle_detector.union_variants)} unions")
-
-    # Debug: show some union examples
-    union_list = list(cycle_detector.union_variants.keys())
-    if union_list:
-        print(f"Sample unions: {union_list[:3]}")
-
-    if cycle_detector.circular_properties:
-        print(f"Detected {len(cycle_detector.circular_properties)} circular properties:")
-        for type_name, prop_name in sorted(cycle_detector.circular_properties):
-            print(f"  - {type_name}.{prop_name}")
-    if cycle_detector.indirect_enums:
-        print(f"Detected {len(cycle_detector.indirect_enums)} indirect enums:")
-        for enum_name in sorted(cycle_detector.indirect_enums):
-            print(f"  - {enum_name}")
-    else:
-        print("No indirect enums detected")
-
-    def add_expected_file(relative_path, content):
-        if relative_path in expected_files:
-            raise ValueError(f"duplicate generated Swift target: {relative_path}")
-        expected_files[relative_path] = content
-
-    def process_lexicon(filepath, lexicon):
-        lexicon_id = lexicon.get('id', '')
-        defs = lexicon.get('defs', {})
-
-        namespace_parts = namespace_segments(lexicon_id)
-        current_level = namespace_hierarchy
-        for part in namespace_parts:
-            if part not in current_level:
-                current_level[part] = {}
-            current_level = current_level[part]
-
-        for type_name, type_info in defs.items():
-            type_kind = type_info.get('type', '')
-            swift_lex_id = convert_to_camel_case(lexicon_id)
-            swift_type_name = "." + convert_to_camel_case(type_name) if type_name != 'main' else ""
-            # Only objects and records are ever named by a `$type` on the wire. A
-            # union or array definition is not: its members carry their own types.
-            if type_kind in ['object', 'record']:
-                type_key = f"{lexicon_id}#{type_name}" if type_name != 'main' else lexicon_id
-                type_dict[type_key] = f"{swift_lex_id}{swift_type_name}"
-
-        should_emit_server_contracts = False
-        if isinstance(emit_server_contracts, bool):
-            should_emit_server_contracts = emit_server_contracts
-        elif isinstance(emit_server_contracts, (list, tuple, set)):
-            should_emit_server_contracts = any(
-                lexicon_id == ns or lexicon_id.startswith(f"{ns}.")
-                for ns in emit_server_contracts
-            )
-
-        should_emit_xrpc_error_parsing = False
-        if isinstance(emit_xrpc_error_parsing, bool):
-            should_emit_xrpc_error_parsing = emit_xrpc_error_parsing
-        elif isinstance(emit_xrpc_error_parsing, (list, tuple, set)):
-            should_emit_xrpc_error_parsing = any(
-                lexicon_id == ns or lexicon_id.startswith(f"{ns}.")
-                for ns in emit_xrpc_error_parsing
-            )
-
-        swift_code = SwiftCodeGenerator(
-            lexicon,
-            cycle_detector,
-            emit_server_contracts=should_emit_server_contracts,
-            emit_xrpc_error_parsing=should_emit_xrpc_error_parsing,
-            property_type_overrides=property_type_overrides.pop(lexicon_id, None),
-            inlinable_new_codable=inlinable_policy.matches(lexicon_id),
-            concrete_new_codable_decode=concrete_decode,
-            hot_dag_cbor_defs=hot_dag_cbor_defs,
-        ).convert()
-        if overlay:
-            # Overlay files compile in a separate module and need the core import.
-            swift_code = swift_code.replace('import Foundation', 'import Foundation\nimport Petrel', 1)
-
-        # Create hierarchical output path based on lexicon namespace
-        # e.g., "app.bsky.feed.post" -> "Lexicons/App/Bsky/"
-        namespace_path = get_namespace_path(lexicon_id)
-        output_filename = f"{convert_to_camel_case(lexicon_id)}.swift"
-        output_file_path = f"Lexicons/{namespace_path}/{output_filename}"
-        add_expected_file(output_file_path, swift_code)
-
-    # Second pass: Generate code with cycle information
-    for filepath, lexicon in lexicons:
-        process_lexicon(filepath, lexicon)
-
-    if property_type_overrides:
-        raise ValueError(
-            "swift.property_type_overrides names lexicons this manifest does not emit: "
-            f"{sorted(property_type_overrides)}"
-        )
-
-    if overlay:
-        # Overlay: extend the core client's namespace tree instead of regenerating it,
-        # and register this package's types with the core decoder registry.
-        overlay_namespaces = generate_swift_overlay_namespaces(
-            namespace_hierarchy,
-            reference_hierarchy,
-            core_namespace_roots=core_namespace_roots,
-        )
-        overlay_client = (
-            "import Foundation\nimport Petrel\n\n"
-            f"// Generated namespace extensions for the {package_name} overlay package.\n\n"
-            + overlay_namespaces
-        )
-        overlay_client_path = f'Client/ATProtoClient+{package_name}.swift'
-        add_expected_file(overlay_client_path, overlay_client)
-
-        registration_code = generate_overlay_registration(type_dict, package_name)
-        registration_path = f'Client/{package_name}Lexicons.swift'
-        add_expected_file(registration_path, registration_code)
-    else:
-        inlinable_registry = any(
-            inlinable_policy.matches(type_key.split('#', 1)[0])
-            for type_key in HOT_CORE_UNKNOWN_TYPES
-            if type_key in type_dict
-        )
-        type_factory_code = generate_ATProtocolUnknownRegistry(
-            type_dict,
-            inlinable_registry=inlinable_registry,
-            concrete_registry=concrete_decode,
-        )
-        swift_namespace_classes = generate_swift_namespace_classes(namespace_hierarchy)
-        atproto_client = render_atproto_client(swift_namespace_classes)
-
-        # Output ATProtocolUnknownRegistry to Core/Types within output folder
-        type_factory_file_path = 'Core/Types/ATProtocolUnknownRegistry.swift'
-        add_expected_file(type_factory_file_path, type_factory_code)
-
-        # Output main client file to Client directory within output folder
-        class_factory_file_path = 'Client/ATProtoClient+Generated.swift'
-        add_expected_file(class_factory_file_path, atproto_client)
-
-        # Compatibility shims are generator-owned so a closed regeneration
-        # cannot silently discard the legacy source surface they preserve.
-        compatibility_file_path = 'Compatibility/Petrel020Compatibility.swift'
-        add_expected_file(compatibility_file_path, render_petrel_020_compatibility())
-
-    await write_swift_projection(output_folder, expected_files)
-
-    if lexicon_documents:
-        type_name = lexicon_documents.get('type', 'BundledLexiconDocuments')
-        await write_swift_projection(
-            lexicon_documents['output'],
-            {
-                f'{type_name}.swift': render_lexicon_documents(
-                    [lexicon for _, lexicon in lexicons],
-                    type_name=type_name,
-                    access=lexicon_documents.get('access', 'internal'),
-                )
-            },
-        )
-
-
-LEXICON_DOCUMENT_CHUNK = 20
-
-
-def render_lexicon_documents(lexicons, type_name='BundledLexiconDocuments', access='internal'):
-    """Swift source holding Lexicon documents as minified JSON string literals.
-
-    Documents are ordered by NSID and appended in chunks, each in its own
-    function: one array literal with hundreds of long strings is slow to type-check.
-    """
-    if access not in ('internal', 'public'):
-        raise ValueError(f"lexicon_documents.access must be 'internal' or 'public', not {access!r}")
-    if not re.fullmatch(r'[A-Z][A-Za-z0-9_]*', type_name):
-        raise ValueError(f"lexicon_documents.type must be a Swift type name, not {type_name!r}")
-    from templates import escape_swift_string_literal
-    modifier = 'public ' if access == 'public' else ''
-    ordered = sorted(lexicons, key=lambda lexicon: lexicon.get('id', ''))
-    literals = [
-        escape_swift_string_literal(json_io.dumps_compact(lexicon))
-        for lexicon in ordered
-    ]
-    chunks = [literals[i:i + LEXICON_DOCUMENT_CHUNK] for i in range(0, len(literals), LEXICON_DOCUMENT_CHUNK)]
-    lines = [
-        'import Foundation',
-        '',
-        '/// The Lexicon documents the generated types of this package were built from, as JSON.',
-        '///',
-        '/// A runtime validator loads them to check data against the same schemas: the',
-        '/// generated types enforce shape, the schemas also carry lengths, ranges and enums.',
-        f'{modifier}enum {type_name} {{',
-        '    /// The number of documents.',
-        f'    {modifier}static let count = {len(literals)}',
-        '',
-        '    /// Every document as minified JSON, ordered by NSID.',
-        f'    {modifier}static var all: [String] {{',
-        '        var documents: [String] = []',
-        '        documents.reserveCapacity(count)',
-    ]
-    lines += [f'        appendChunk{index}(to: &documents)' for index in range(len(chunks))]
-    lines += ['        return documents', '    }']
-    for index, chunk in enumerate(chunks):
-        lines += ['', f'    private static func appendChunk{index}(to documents: inout [String]) {{']
-        lines += [f'        documents.append("{literal}")' for literal in chunk]
-        lines += ['    }']
-    lines += ['}', '']
-    return '\n'.join(lines)
-
-
-def render_atproto_client(generated_classes):
-    from templates import TemplateManager
-    template_manager = TemplateManager()
-    template = template_manager.env.get_template('ATProtoClientGeneratedMain.jinja')
-    rendered_code = template.render(generated_classes=generated_classes)
-    return rendered_code
-
-def render_petrel_020_compatibility():
-    from templates import TemplateManager
-    template_manager = TemplateManager()
-    template = template_manager.env.get_template('Petrel020Compatibility.jinja')
-    return template.render()
-
-def _core_dispatch_prefix(type_key: str) -> str:
-    head = type_key.split('#', 1)[0]
-    parts = head.split('.')
-    return '.'.join(parts[:3])
-
-HOT_CORE_UNKNOWN_TYPES = (
-    "app.bsky.feed.post",
-    "app.bsky.feed.threadgate",
-    "app.bsky.actor.status",
-    "app.bsky.actor.profile",
-    "app.bsky.feed.like",
-    "app.bsky.feed.repost",
-    "app.bsky.feed.generator",
-    "app.bsky.graph.list",
-    "app.bsky.graph.starterpack",
-)
-
-def generate_ATProtocolUnknownRegistry(
-    type_dict,
-    inlinable_registry: bool = True,
-    concrete_registry: bool = False,
-):
-    from templates import TemplateManager
-    template_manager = TemplateManager()
-    template = template_manager.env.get_template('ATProtocolUnknownRegistry.jinja')
-    grouped = {}
-    all_cases = []
-    cases_by_type = {}
-    for idx, (type_key, swift_type) in enumerate(type_dict.items()):
-        entry = {
-            'id_case': f't{idx}',
-            'type_name': type_key,
-            'swift_type': swift_type,
-        }
-        all_cases.append(entry)
-        cases_by_type[type_key] = entry
-        grouped.setdefault(_core_dispatch_prefix(type_key), []).append(entry)
-    dispatch_groups = [
-        {'index': idx, 'prefix': prefix, 'cases': cases}
-        for idx, (prefix, cases) in enumerate(grouped.items())
-    ]
-    hot_cases = [
-        cases_by_type[type_key]
-        for type_key in HOT_CORE_UNKNOWN_TYPES
-        if type_key in cases_by_type
-    ]
-
-    return template.render(
-        dispatch_groups=dispatch_groups,
-        all_cases=all_cases,
-        hot_cases=hot_cases,
-        inlinable_registry=bool(inlinable_registry),
-        concrete_registry=bool(concrete_registry),
-    )
-
-def generate_swift_overlay_namespaces(
-    emit_hierarchy,
-    reference_hierarchy,
-    core_namespace_roots: Sequence[str] = (),
-):
-    """Namespace tree for an overlay package, as extensions on the core client.
-
-    Nodes that already exist in the core (reference) hierarchy are extended;
-    new nodes become nested values declared inside an extension, so e.g.
-    ATProtoClient.Com.Example.Chat resolves exactly like a core namespace
-    and the per-lexicon method extensions attach unchanged.
-    """
-    sections = []
-    owned_reference_hierarchy = dict(reference_hierarchy)
-    for root in normalize_core_namespace_roots(core_namespace_roots):
-        owned_reference_hierarchy.setdefault(root, {})
-
-    def class_path(parts):
-        return 'ATProtoClient' + ''.join('.' + namespace_type_name(p) for p in parts)
-
-    def render_new_value_tree(name, sub, depth):
-        indent = '    ' * depth
-        class_name = namespace_type_name(name)
-        # A direct member inherits the public extension's visibility. Nested values do not.
-        visibility = "" if depth == 1 else "public "
-        code = f"{indent}{visibility}struct {class_name}: Sendable {{\n"
-        code += f"{indent}    public let networkService: NetworkService\n"
-        code += f"{indent}    public init(networkService: NetworkService) {{\n"
-        code += f"{indent}        self.networkService = networkService\n"
-        code += f"{indent}    }}\n\n"
-        for child_name, child_sub in sub.items():
-            child_class = namespace_type_name(child_name)
-            code += (
-                f"{indent}    public var {lower_camel(child_name)}: {child_class} "
-                f"{{ {child_class}(networkService: networkService) }}\n\n"
-            )
-            code += render_new_value_tree(child_name, child_sub, depth + 1)
-        code += f"{indent}}}\n\n"
-        return code
-
-    def render_extension(parent_parts, name, sub):
-        target = class_path(parent_parts)
-        class_name = namespace_type_name(name)
-        prop = lower_camel(name)
-        code = f"public extension {target} {{\n"
-        # Computed access preserves immutable value semantics. On the actor this is
-        # actor-isolated, matching the core root accessor (`await client.blue`).
-        code += f"    var {prop}: {class_name} {{ {class_name}(networkService: networkService) }}\n\n"
-        code += render_new_value_tree(name, sub, 1)
-        code += "}\n\n"
-        return code
-
-    def walk(emit_node, ref_node, parts):
-        for name, sub in emit_node.items():
-            if ref_node is not None and name in ref_node:
-                walk(sub, ref_node[name], parts + [name])
-            else:
-                sections.append(render_extension(parts, name, sub))
-
-    walk(emit_hierarchy, owned_reference_hierarchy, [])
-    return ''.join(sections)
-
-
-def generate_overlay_registration(type_dict, package_name):
-    """Startup registration of overlay types with the core decoder registry."""
-    lines = [
-        'import Foundation',
-        'import Petrel',
-        '',
-        f'/// Registers all {package_name} lexicon types with Petrel\'s ATProtocolUnknown',
-        '/// decoder registry so they decode eagerly into typed boxes when embedded in core responses.',
-        '/// Call once at app startup, before decoding any responses containing these types.',
-        f'public enum {package_name}Lexicons {{',
-        '    public static func register() {',
-    ]
-    for type_key, swift_type in type_dict.items():
-        lines.append(
-            f'        ATProtocolUnknown.registerDecoder(forType: "{type_key}", as: {swift_type}.self)'
-        )
-    lines += [
-        '    }',
-        '}',
-        '',
-    ]
-    return '\n'.join(lines)
-
-
 def lower_camel(segment):
     """Lexicon namespace segment -> lowerCamelCase Swift/Kotlin property name.
 
@@ -883,6 +308,7 @@ def lower_camel(segment):
     name = swift_member_name(segment)
     name = name[0].lower() + name[1:] if name else name
     return f'`{name}`' if name in SWIFT_RESERVED_IDENTIFIERS else name
+
 
 def legacy_lowercase_alias(namespace, prop_name):
     """All-lowercase spelling earlier releases used for a namespace property, or None.
@@ -898,32 +324,6 @@ def legacy_lowercase_alias(namespace, prop_name):
         return None
     return alias
 
-
-def generate_swift_namespace_classes(namespace_hierarchy, network_manager="NetworkService", depth=0):
-    swift_code = ""
-    indent = "    " * depth if depth else ""
-
-    for namespace, sub_namespaces in namespace_hierarchy.items():
-        class_name = namespace_type_name(namespace)
-        prop_name = lower_camel(namespace)
-        swift_code += (
-            f"{indent}public var {prop_name}: {class_name} "
-            f"{{ {class_name}(networkService: networkService) }}\n\n"
-        )
-        alias = legacy_lowercase_alias(namespace, prop_name)
-        if alias is not None:
-            swift_code += f"{indent}@available(*, deprecated, renamed: \"{prop_name}\")\n"
-            swift_code += f"{indent}public var {alias}: {class_name} {{ {prop_name} }}\n\n"
-        swift_code += f"{indent}public struct {class_name}: Sendable {{\n"
-        swift_code += f"{indent}    public let networkService: NetworkService\n"
-        swift_code += f"{indent}    public init(networkService: NetworkService) {{\n"
-        swift_code += f"{indent}        self.networkService = networkService\n{indent}    }}\n\n"
-        if sub_namespaces:
-            swift_code += generate_swift_namespace_classes(sub_namespaces, network_manager, depth + 1)
-        swift_code += f"{indent}}}\n\n"
-
-    return swift_code
-
 async def generate_kotlin_from_lexicons_recursive(
     folder_path,
     output_folder: str,
@@ -931,6 +331,8 @@ async def generate_kotlin_from_lexicons_recursive(
     reference_dirs=(),
     overlay=False,
     package_name='Petrel',
+    include_ids=(),
+    exclude_emit_ids=(),
 ):
     """Generate Kotlin code from lexicons."""
     namespace_hierarchy = {}
@@ -943,11 +345,21 @@ async def generate_kotlin_from_lexicons_recursive(
 
     # First pass: load the emit set, then the reference set (type resolution only).
     # Emit shadows reference (see Swift counterpart).
-    lexicons = await load_lexicons(emit_dirs, exclude_namespaces, cycle_detector)
+    lexicons = await load_lexicons(
+        emit_dirs,
+        exclude_namespaces,
+        cycle_detector,
+        skip_ids=exclude_emit_ids,
+        include_ids=include_ids,
+    )
     emit_ids = {lex.get('id', '') for _, lex in lexicons}
     reference_dirs, reference_exclude = resolve_reference_dirs(reference_dirs, exclude_namespaces)
     reference_lexicons = await load_lexicons(
-        reference_dirs, reference_exclude, cycle_detector, skip_ids=emit_ids
+        reference_dirs,
+        reference_exclude,
+        cycle_detector,
+        skip_ids=emit_ids,
+        include_ids=include_ids,
     )
     reference_hierarchy = build_namespace_hierarchy(
         lex.get('id', '') for _, lex in reference_lexicons
@@ -1158,6 +570,9 @@ async def generate_rust_from_lexicons_recursive(
     property_type_overrides=None,
     features=False,
     lexicon_documents=None,
+    include_ids=(),
+    exclude_emit_ids=(),
+    feature_gates=None,
 ):
     """Generate Rust module tree from AT Protocol lexicons."""
     from rust_type_converter import (
@@ -1175,11 +590,21 @@ async def generate_rust_from_lexicons_recursive(
 
     emit_dirs = folder_path if isinstance(folder_path, (list, tuple)) else [folder_path]
 
-    lexicons = await load_lexicons(emit_dirs, exclude_namespaces, cycle_detector)
+    lexicons = await load_lexicons(
+        emit_dirs,
+        exclude_namespaces,
+        cycle_detector,
+        skip_ids=exclude_emit_ids,
+        include_ids=include_ids,
+    )
     emit_ids = {lex.get('id', '') for _, lex in lexicons}
     reference_dirs, reference_exclude = resolve_reference_dirs(reference_dirs, exclude_namespaces)
     await load_lexicons(
-        reference_dirs, reference_exclude, cycle_detector, skip_ids=emit_ids
+        reference_dirs,
+        reference_exclude,
+        cycle_detector,
+        skip_ids=emit_ids,
+        include_ids=include_ids,
     )
     cycle_detector.detect_cycles()
     boxed_fields = compute_rust_boxed_fields(cycle_detector.schemas_by_ref)
@@ -1242,11 +667,20 @@ async def generate_rust_from_lexicons_recursive(
 
     for dir_parts in sorted(dir_children):
         children = sorted(dir_children[dir_parts], key=lambda item: item[0])
+        dir_key = "/".join(dir_parts)
+        gate = (feature_gates or {}).get(dir_key)
+        gate_excluded = set(gate.get("exclude", ())) if gate else set()
         mod_lines = []
         for child_stem, child_ident in children:
             if features and len(dir_parts) == 1:
                 feat_name = f"{dir_parts[0]}_{child_stem}"
                 mod_lines.append(f'#[cfg(feature = "{feat_name}")]')
+            elif gate and child_stem not in gate_excluded:
+                mod_lines.append(f'#[cfg(feature = "{gate["feature"]}")]')
+            if child_stem == "mod" and (*dir_parts, child_stem) in dir_children:
+                # Avoid E0761: inside `<dir>/mod.rs`, `pub mod r#mod;` resolves
+                # both `<dir>/mod.rs` and `<dir>/mod/mod.rs` unless disambiguated.
+                mod_lines.append('#[path = "mod/mod.rs"]')
             mod_lines.append(f"pub mod {child_ident};")
         body = prefix_module_bodies.get(dir_parts)
         if body:
@@ -1407,6 +841,8 @@ async def run_manifest(
     emit_dirs = lex.get('emit', [])
     reference_dirs = lex.get('reference', [])
     exclude = tuple(lex.get('exclude_namespaces', []))
+    include_ids = frozenset(lex.get('include_ids', ()))
+    exclude_emit_ids = frozenset(lex.get('exclude_emit_ids', ()))
     package = manifest.get('package', {})
     kind = package.get('kind', 'core')
     package_name = package.get('name', 'Petrel')
@@ -1436,37 +872,18 @@ async def run_manifest(
     if overlay and not reference_dirs:
         raise ValueError(f"overlay manifest {manifest_path} must declare lexicons.reference dirs")
 
+    if language in ('swift', 'both') or (language == 'all' and manifest.get('swift')):
+        raise ValueError(SWIFT_BACKEND_RETIRED_MESSAGE)
+
     tasks = []
-    swift_cfg = manifest.get('swift')
-    if swift_cfg and language in ('swift', 'both', 'all'):
-        swift_inlinable = (
-            swift_cfg['inlinable_new_codable']
-            if 'inlinable_new_codable' in swift_cfg
-            else 'tiered'
-        )
-        swift_concrete_decode = (
-            swift_cfg['concrete_new_codable_decode']
-            if 'concrete_new_codable_decode' in swift_cfg
-            else False
-        )
-        tasks.append(generate_swift_from_lexicons_recursive(
-            emit_dirs, swift_cfg['output'],
-            exclude_namespaces=exclude, reference_dirs=reference_dirs,
-            overlay=overlay, package_name=package_name,
-            core_namespace_roots=core_namespace_roots,
-            emit_server_contracts=swift_cfg.get('emit_server_contracts', False),
-            emit_xrpc_error_parsing=swift_cfg.get('emit_xrpc_error_parsing', False),
-            property_type_overrides=swift_cfg.get('property_type_overrides'),
-            lexicon_documents=swift_cfg.get('lexicon_documents'),
-            inlinable_new_codable=swift_inlinable,
-            concrete_new_codable_decode=swift_concrete_decode,
-        ))
     kotlin_cfg = manifest.get('kotlin')
-    if kotlin_cfg and language in ('kotlin', 'both', 'all'):
+    if kotlin_cfg and language in ('kotlin', 'all'):
         tasks.append(generate_kotlin_from_lexicons_recursive(
             emit_dirs, kotlin_cfg['output'],
             exclude_namespaces=exclude, reference_dirs=reference_dirs,
             overlay=overlay, package_name=package_name,
+            include_ids=include_ids,
+            exclude_emit_ids=exclude_emit_ids,
         ))
     rust_cfg = manifest.get('rust')
     if rust_cfg and language in ('rust', 'all'):
@@ -1484,39 +901,48 @@ async def run_manifest(
         validated_overrides = validate_rust_property_type_overrides(
             rust_cfg.get('property_type_overrides'), lexicon_scoped=True
         )
+        rust_exclude = (
+            tuple(rust_cfg['exclude_namespaces'])
+            if 'exclude_namespaces' in rust_cfg
+            else exclude
+        )
+        rust_include_ids = (
+            frozenset(rust_cfg['include_ids'])
+            if 'include_ids' in rust_cfg
+            else include_ids
+        )
+        rust_exclude_emit_ids = (
+            frozenset(rust_cfg['exclude_emit_ids'])
+            if 'exclude_emit_ids' in rust_cfg
+            else exclude_emit_ids
+        )
         tasks.append(generate_rust_from_lexicons_recursive(
             emit_dirs, rust_cfg['output'],
-            exclude_namespaces=exclude, reference_dirs=reference_dirs,
+            exclude_namespaces=rust_exclude, reference_dirs=reference_dirs,
             overlay=overlay, package_name=package_name,
             crate_path=validated_crate_path,
             reference_crate=validated_reference_crate,
             property_type_overrides=validated_overrides,
             features=bool(rust_cfg.get('features', False)),
             lexicon_documents=rust_cfg.get('lexicon_documents'),
+            include_ids=rust_include_ids,
+            exclude_emit_ids=rust_exclude_emit_ids,
+            feature_gates=rust_cfg.get('feature_gates'),
         ))
     await asyncio.gather(*tasks)
 
 
-async def main(input_dir, output_dir, language='swift'):
-    """Main entry point supporting multiple languages (legacy positional CLI)."""
+async def main(input_dir, output_dir, language='kotlin'):
+    """Main entry point supporting Kotlin generation (legacy positional CLI)."""
     if language == 'rust':
         raise ValueError(
             "Rust code generation requires --manifest (legacy positional CLI does not support --language rust)"
         )
-    if language == 'swift':
-        await generate_swift_from_lexicons_recursive(input_dir, output_dir)
-    elif language == 'kotlin':
+    if language in ('swift', 'both'):
+        raise ValueError(SWIFT_BACKEND_RETIRED_MESSAGE)
+    if language == 'kotlin':
         kotlin_output = _resolve_kotlin_output()
         await generate_kotlin_from_lexicons_recursive(input_dir, kotlin_output)
-    elif language == 'both':
-        # Swift goes directly to output_dir (same as --language swift)
-        # Kotlin goes to petrel-kotlin/ package directory
-        kotlin_output = _resolve_kotlin_output()
-
-        await asyncio.gather(
-            generate_swift_from_lexicons_recursive(input_dir, output_dir),
-            generate_kotlin_from_lexicons_recursive(input_dir, kotlin_output)
-        )
     else:
         raise ValueError(f"Unsupported legacy positional language: {language!r}")
 

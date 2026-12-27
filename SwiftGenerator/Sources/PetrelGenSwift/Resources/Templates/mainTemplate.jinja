@@ -1,0 +1,76 @@
+import Foundation
+
+
+// lexicon: {{ lexicon_version }}, id: {{ lexicon_id }}
+
+{% if description %}/// {{ description | escapeComment }}
+{% endif %}public struct {{ struct_name }}{{ conformance }} {
+
+    public static let typeIdentifier = "{{ lexicon_id | escapeStringLiteral }}"
+{%- if lexicon_nsid_authority is not none %}
+    public static let typeNSID = NSID(_validatedNSID: "{{ lexicon_id | escapeStringLiteral }}", authority: "{{ lexicon_nsid_authority | escapeStringLiteral }}", name: "{{ lexicon_nsid_name | escapeStringLiteral }}")
+{%- endif %}
+
+{{ main_properties }}
+{{ record_struct }}
+{{ lex_definitions }}
+{{ query_parameters }}
+{{ input_struct }}
+{{ output_struct }}
+{{ message_union }}
+{{ errors_enum }}
+{{ permission_set }}
+{{ space_declaration }}
+{{ server_contracts }}
+
+{{ enums }}
+}
+
+{{ procedure }}
+{{ query }}
+{{ subscription }}
+{% for type_name, proto, cbor_proto in new_codable_conformances %}
+@available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+extension {{ type_name }}: {{ proto }}{% if cbor_proto %}, {{ cbor_proto }}{% endif %} {}
+
+extension {{ type_name }}: _PetrelFastJSONCodable {
+    {#- Intentionally non-@inlinable: routes through `@inline(never)` `_fastDecodeHook` /
+        `_fastEncodeHook` so each conformer emits a minimal witness stub. #}
+    @_optimize(size)
+    public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
+        }
+        return nil
+    }
+
+    @_optimize(size)
+    public func _petrelFastEncodeJSON() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelJSON._fastEncodeHook(self)
+        }
+        return nil
+    }
+}
+{%- if cbor_proto and not (message_union and type_name == struct_name ~ '.Message') %}
+
+extension {{ type_name }}: _PetrelFastDAGCBORCodable {
+    {#- Intentionally non-@inlinable: emitted only on IPLD / DAG-CBOR-reachable types. #}
+    @_optimize(size)
+    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR._fastDecodeHook(Self.self, from: bytes)
+        }
+        return nil
+    }
+
+    @_optimize(size)
+    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
+        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
+            return try PetrelDAGCBOR._fastEncodeHook(self)
+        }
+        return nil
+    }
+}
+{%- endif %}
+{% endfor %}

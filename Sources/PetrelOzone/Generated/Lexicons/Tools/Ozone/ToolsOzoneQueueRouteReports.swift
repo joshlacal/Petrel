@@ -23,6 +23,7 @@ public struct ToolsOzoneQueueRouteReports {
             self.endReportId = endReportId
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -40,6 +41,7 @@ public struct ToolsOzoneQueueRouteReports {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
             strict _: Bool,
@@ -49,14 +51,16 @@ public struct ToolsOzoneQueueRouteReports {
             endReportId = try container.decode(Int.self, forKey: "endReportId")
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(startReportId, forKey: .startReportId)
-            try container.encode(endReportId, forKey: .endReportId)
+            var container = encoder.container(keyedBy: LexiconCodingKey.self)
+            try container.encode(startReportId, forKey: "startReportId")
+            try container.encode(endReportId, forKey: "endReportId")
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -107,109 +111,9 @@ public struct ToolsOzoneQueueRouteReports {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
         @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_startReportId: Int?
-                var _nc_endReportId: Int?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .startReportId:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_startReportId = try valueDecoder.decode(Int.self)
-                    case .endReportId:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_endReportId = try valueDecoder.decode(Int.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_startReportId else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("startReportId", at: structDecoder.codingPath)
-                }
-                guard let _nc_endReportId else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("endReportId", at: structDecoder.codingPath)
-                }
-                return Self(
-                    startReportId: _nc_startReportId,
-                    endReportId: _nc_endReportId
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public func _encodeNewCodable(
-            to encoder: inout JSONDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d._encodePreformatted("\"startReportId\":", value: self.startReportId)
-                try d._encodePreformatted(",\"endReportId\":", value: self.endReportId)
-                if let typeTag {
-                    try d._encodePreformatted(",\"$type\":", value: typeTag)
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_startReportId: Int?
-                var _nc_endReportId: Int?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .startReportId:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_startReportId = try valueDecoder.decode(Int.self)
-                    case .endReportId:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_endReportId = try valueDecoder.decode(Int.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_startReportId else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("startReportId", at: structDecoder.codingPath)
-                }
-                guard let _nc_endReportId else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("endReportId", at: structDecoder.codingPath)
-                }
-                return Self(
-                    startReportId: _nc_startReportId,
-                    endReportId: _nc_endReportId
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
@@ -217,7 +121,7 @@ public struct ToolsOzoneQueueRouteReports {
                 var _nc_endReportId: Int?
                 var _ncSeen: UInt32 = 0
                 while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .startReportId:
                         if (_ncSeen & (1 << 0)) != 0 {
                             try _d._skipUnknownValue(&_c)
@@ -239,51 +143,33 @@ public struct ToolsOzoneQueueRouteReports {
                     }
                     _c.hasMore = try _d._advanceObjectField(&_c)
                 }
-                guard let _nc_startReportId else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("startReportId", at: _d.codingPath)
-                }
-                guard let _nc_endReportId else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("endReportId", at: _d.codingPath)
+                if _slowPath((_ncSeen & 0x3) != 0x3) {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField(
+                        missingBit: (0x3 & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "startReportId\0endReportId",
+                        at: _d.codingPath
+                    )
                 }
                 return Self(
-                    startReportId: _nc_startReportId,
-                    endReportId: _nc_endReportId
+                    startReportId: _nc_startReportId.unsafelyUnwrapped,
+                    endReportId: _nc_endReportId.unsafelyUnwrapped
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
-            var _mapCount = 2
-            _mapCount &+= (typeTag != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 52)
-            if let typeTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(typeTag)
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d._encodePreformatted("\"startReportId\":", value: self.startReportId)
+                try d._encodePreformatted(",\"endReportId\":", value: self.endReportId)
+                if let typeTag {
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
+                }
             }
-            encoder._appendPreformattedCBOR("\u{6b}endReportId")
-            try encoder.encode(endReportId)
-            encoder._appendPreformattedCBOR("\u{6d}startReportId")
-            try encoder.encode(startReportId)
-            encoder._endCanonicalMap()
-        }
-
-        public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 2)
-            let startReportIdValue = try startReportId.toCBORValue()
-            map.append(key: "startReportId", value: startReportIdValue)
-            let endReportIdValue = try endReportId.toCBORValue()
-            map.append(key: "endReportId", value: endReportIdValue)
-            return map
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case startReportId
-            case endReportId
         }
     }
 
@@ -301,6 +187,7 @@ public struct ToolsOzoneQueueRouteReports {
             self.unmatched = unmatched
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -318,6 +205,7 @@ public struct ToolsOzoneQueueRouteReports {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
             strict _: Bool,
@@ -327,14 +215,16 @@ public struct ToolsOzoneQueueRouteReports {
             unmatched = try container.decode(Int.self, forKey: "unmatched")
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(assigned, forKey: .assigned)
-            try container.encode(unmatched, forKey: .unmatched)
+            var container = encoder.container(keyedBy: LexiconCodingKey.self)
+            try container.encode(assigned, forKey: "assigned")
+            try container.encode(unmatched, forKey: "unmatched")
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -385,109 +275,9 @@ public struct ToolsOzoneQueueRouteReports {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
         @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_assigned: Int?
-                var _nc_unmatched: Int?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .assigned:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_assigned = try valueDecoder.decode(Int.self)
-                    case .unmatched:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_unmatched = try valueDecoder.decode(Int.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_assigned else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("assigned", at: structDecoder.codingPath)
-                }
-                guard let _nc_unmatched else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("unmatched", at: structDecoder.codingPath)
-                }
-                return Self(
-                    assigned: _nc_assigned,
-                    unmatched: _nc_unmatched
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public func _encodeNewCodable(
-            to encoder: inout JSONDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                try d._encodePreformatted("\"assigned\":", value: self.assigned)
-                try d._encodePreformatted(",\"unmatched\":", value: self.unmatched)
-                if let typeTag {
-                    try d._encodePreformatted(",\"$type\":", value: typeTag)
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_assigned: Int?
-                var _nc_unmatched: Int?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .assigned:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_assigned = try valueDecoder.decode(Int.self)
-                    case .unmatched:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_unmatched = try valueDecoder.decode(Int.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_assigned else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("assigned", at: structDecoder.codingPath)
-                }
-                guard let _nc_unmatched else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("unmatched", at: structDecoder.codingPath)
-                }
-                return Self(
-                    assigned: _nc_assigned,
-                    unmatched: _nc_unmatched
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
@@ -495,7 +285,7 @@ public struct ToolsOzoneQueueRouteReports {
                 var _nc_unmatched: Int?
                 var _ncSeen: UInt32 = 0
                 while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .assigned:
                         if (_ncSeen & (1 << 0)) != 0 {
                             try _d._skipUnknownValue(&_c)
@@ -517,51 +307,33 @@ public struct ToolsOzoneQueueRouteReports {
                     }
                     _c.hasMore = try _d._advanceObjectField(&_c)
                 }
-                guard let _nc_assigned else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("assigned", at: _d.codingPath)
-                }
-                guard let _nc_unmatched else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("unmatched", at: _d.codingPath)
+                if _slowPath((_ncSeen & 0x3) != 0x3) {
+                    try _LexiconNewCodableHelpers.throwMissingRequiredField(
+                        missingBit: (0x3 & ~_ncSeen).trailingZeroBitCount,
+                        nulSeparatedNames: "assigned\0unmatched",
+                        at: _d.codingPath
+                    )
                 }
                 return Self(
-                    assigned: _nc_assigned,
-                    unmatched: _nc_unmatched
+                    assigned: _nc_assigned.unsafelyUnwrapped,
+                    unmatched: _nc_unmatched.unsafelyUnwrapped
                 )
             }
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
-            var _mapCount = 2
-            _mapCount &+= (typeTag != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 45)
-            if let typeTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(typeTag)
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                try d._encodePreformatted("\"assigned\":", value: self.assigned)
+                try d._encodePreformatted(",\"unmatched\":", value: self.unmatched)
+                if let typeTag {
+                    try d._encodePreformatted(",\"$type\":", value: typeTag)
+                }
             }
-            encoder._appendPreformattedCBOR("\u{68}assigned")
-            try encoder.encode(assigned)
-            encoder._appendPreformattedCBOR("\u{69}unmatched")
-            try encoder.encode(unmatched)
-            encoder._endCanonicalMap()
-        }
-
-        public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 2)
-            let assignedValue = try assigned.toCBORValue()
-            map.append(key: "assigned", value: assignedValue)
-            let unmatchedValue = try unmatched.toCBORValue()
-            map.append(key: "unmatched", value: unmatchedValue)
-            return map
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case assigned
-            case unmatched
         }
     }
 
@@ -654,70 +426,42 @@ public extension ATProtoClient.Tools.Ozone.Queue {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ToolsOzoneQueueRouteReports.Input: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension ToolsOzoneQueueRouteReports.Input: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneQueueRouteReports.Input: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ToolsOzoneQueueRouteReports.Input: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ToolsOzoneQueueRouteReports.Output: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension ToolsOzoneQueueRouteReports.Output: _LexiconObjectNewCodable {}
 
 extension ToolsOzoneQueueRouteReports.Output: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ToolsOzoneQueueRouteReports.Output: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }

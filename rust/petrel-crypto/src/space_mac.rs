@@ -1,7 +1,7 @@
 //! Spaces response authentication via HPKE secret export
 //! (DHKEM P-256 / HKDF-SHA256 / Export-only) and HMAC-SHA256.
 
-use hmac::{Hmac, Mac};
+use hmac::{Hmac, KeyInit, Mac};
 use p256::elliptic_curve::sec1::ToSec1Point as _;
 use p256::{PublicKey as P256PublicKey, SecretKey as P256SecretKey};
 use sha2::Sha256;

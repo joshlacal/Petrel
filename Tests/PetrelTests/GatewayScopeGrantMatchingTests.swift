@@ -132,4 +132,29 @@ final class GatewayScopeGrantMatchingTests: XCTestCase {
             GatewayScopeGrantMatching.grants(granted, coverAll: ["atproto", mailbox, "identity:handle"], accountDID: did)
         )
     }
+
+    func testSplitManagementGrantCoversCombinedRequest() {
+        let combined = "space:online.tidder.communitySpace?authority=self"
+            + "&collection=online.tidder.post&manage=create&manage=update"
+        let recordsHalf = "space:online.tidder.communitySpace?authority=\(did)"
+            + "&collection=online.tidder.post&action=read&action=create&action=update&action=delete"
+        let manageHalfNarrow = "space:online.tidder.communitySpace?authority=\(did)&action=read&manage=create&manage=update"
+        let manageHalfFull = "space:online.tidder.communitySpace?authority=\(did)&manage=create&manage=update"
+
+        // Covered when granted holds both halves (narrowed action=read or preserved default action)
+        XCTAssertTrue(covers([recordsHalf, manageHalfNarrow], combined))
+        XCTAssertTrue(covers([recordsHalf, manageHalfFull], combined))
+
+        // Missing either half fails closed
+        XCTAssertFalse(covers([recordsHalf], combined))
+        XCTAssertFalse(covers([manageHalfNarrow], combined))
+
+        // Narrower manage op or wrong/wildcard authority fails closed
+        let narrowManage = "space:online.tidder.communitySpace?authority=\(did)&action=read&manage=create"
+        XCTAssertFalse(covers([recordsHalf, narrowManage], combined))
+        let wildcardManage = "space:online.tidder.communitySpace?authority=*&action=read&manage=create&manage=update"
+        XCTAssertFalse(covers([recordsHalf, wildcardManage], combined))
+        let otherManage = "space:online.tidder.communitySpace?authority=\(otherDID)&action=read&manage=create&manage=update"
+        XCTAssertFalse(covers([recordsHalf, otherManage], combined))
+    }
 }

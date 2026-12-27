@@ -114,6 +114,43 @@ extension OAuthCoreBackedStrategy {
         await core.revokeSession(for: did)
     }
 
+    func prepareEphemeralOAuthRequestAuth(
+        method: String,
+        endpoint: URL,
+        issuer: String,
+        ephemeralKey: OAuthEphemeralDPoPKey,
+        nonce: String?
+    ) async throws -> (dpopProof: String, clientCredentials: OAuthClientCredentials) {
+        try await core.prepareEphemeralOAuthRequestAuth(
+            method: method,
+            endpoint: endpoint,
+            issuer: issuer,
+            ephemeralKey: ephemeralKey,
+            nonce: nonce
+        )
+    }
+
+    func adoptOAuthSession(
+        _ adopted: OAuthAdoptedSession,
+        ephemeralKey: OAuthEphemeralDPoPKey,
+        switchToAccount: Bool
+    ) async throws -> OAuthAdoptedAccount {
+        try await core.adoptOAuthSession(
+            adopted,
+            ephemeralKey: ephemeralKey,
+            switchToAccount: switchToAccount
+        )
+    }
+
+    @discardableResult
+    func revokeEphemeralOAuthToken(
+        _ token: String,
+        pdsURL: URL,
+        ephemeralKey: OAuthEphemeralDPoPKey
+    ) async -> Bool {
+        await core.revokeEphemeralOAuthToken(token, pdsURL: pdsURL, ephemeralKey: ephemeralKey)
+    }
+
     func cancelOAuthFlow() async {
         await core.cancelAuthorizationFlows()
     }

@@ -20,10 +20,43 @@ public enum GatewayScopeGrantMatching {
         if granted.contains(required) {
             return true
         }
-        guard let wanted = canonicalSpaceScope(required, accountDID: accountDID) else {
+        guard AtprotoSyntax.isValidDID(accountDID),
+              let parsed = try? SpacePermission.parse(required),
+              let resolved = try? parsed.withResolvedAuthority(accountDID),
+              let wanted = try? resolved.canonicalScopeString()
+        else {
             return false
         }
-        return granted.contains { canonicalSpaceScope($0, accountDID: accountDID) == wanted }
+        let grantedCanonical = Set(granted.compactMap { canonicalSpaceScope($0, accountDID: accountDID) })
+        if grantedCanonical.contains(wanted) {
+            return true
+        }
+        // Support `group-host`'s `separate_management` split: a combined `collection=` + `manage=`
+        // request is covered when the grant holds both halves for the same resolved authority.
+        let split = resolved.splitManagement()
+        guard split.count == 2,
+              let recordsCanonical = try? split[0].canonicalScopeString(),
+              let manageNarrowCanonical = try? split[1].canonicalScopeString(),
+              grantedCanonical.contains(recordsCanonical)
+        else {
+            return false
+        }
+        if grantedCanonical.contains(manageNarrowCanonical) {
+            return true
+        }
+        let managePreservingAction = SpacePermission(
+            spaceType: resolved.spaceType,
+            authority: resolved.authority,
+            skey: resolved.skey,
+            collection: [],
+            action: resolved.action,
+            manage: resolved.manage
+        )
+        let manageFullCanonical = try? managePreservingAction.canonicalScopeString()
+        if let manageFullCanonical, grantedCanonical.contains(manageFullCanonical) {
+            return true
+        }
+        return false
     }
 
     /// Apply the same consent boundary at exchange and commit, including a recovered commit.
@@ -40,50 +73,16 @@ public enum GatewayScopeGrantMatching {
         return explicit.union(prior.filter { !grants(retired, cover: $0, accountDID: accountDID) })
     }
 
-    private static func parseParameter(_ pair: Substring) -> (String, String)? {
-        let fields = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-        guard fields.count == 2, !fields[0].isEmpty,
-              let value = String(fields[1]).removingPercentEncoding, !value.isEmpty,
-              !value.contains("&")
+    /// A `space:` scope as its canonical form with an absent or `self`
+    /// authority resolved to `accountDID`. `nil` for any non-space scope,
+    /// invalid syntax, or an invalid `accountDID`.
+    static func canonicalSpaceScope(_ scope: String, accountDID: String) -> String? {
+        guard AtprotoSyntax.isValidDID(accountDID),
+              let parsed = try? SpacePermission.parse(scope),
+              let resolved = try? parsed.withResolvedAuthority(accountDID)
         else {
             return nil
         }
-        return (String(fields[0]), value)
-    }
-
-    /// A `space:` scope as its type plus sorted parameters, with an absent or `self`
-    /// authority written as `accountDID`. `nil` for any other scope, or one with a
-    /// parameter that is not `name=value`.
-    static func canonicalSpaceScope(_ scope: String, accountDID: String) -> String? {
-        guard scope.hasPrefix("space:"), !accountDID.isEmpty else {
-            return nil
-        }
-        let parts = scope.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
-        let spaceType = String(parts[0])
-        var parameters: [String] = []
-        var names: Set<String> = []
-        if parts.count == 2 {
-            for pair in parts[1].split(separator: "&", omittingEmptySubsequences: false) {
-                guard let (name, value) = parseParameter(pair) else { return nil }
-                let firstOccurrence = names.insert(name).inserted
-                if !firstOccurrence, name == "authority" || name == "skey" {
-                    return nil
-                }
-                let normalized = name == "authority" && value == "self" ? accountDID : value
-                parameters.append("\(name)=\(normalized)")
-            }
-        }
-        if !names.contains("authority") {
-            parameters.append("authority=\(accountDID)")
-        }
-        // AT Protocol SpacePermission defaults. An explicit read_self action is narrower
-        // than read, so never add defaults to a grant that already lists any action.
-        if !names.contains("action") {
-            parameters += ["action=read", "action=create", "action=update", "action=delete"]
-        }
-        if !names.contains("skey") {
-            parameters.append("skey=*")
-        }
-        return spaceType + "?" + parameters.sorted().joined(separator: "&")
+        return try? resolved.canonicalScopeString()
     }
 }

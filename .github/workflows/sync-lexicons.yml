@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 45
     runs-on: xcode-27
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -60,16 +60,31 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          "$PETREL_PYTHON" run.py \
+          models_dir="$(mktemp -d)"
+          trap 'rm -rf "$models_dir"' EXIT
+          "$RELEASE_SWIFT" build --package-path SwiftGenerator -c release
+          ./SwiftGenerator/.build/release/petrel-gen-swift \
             --manifest generator/manifests/petrel-core.json \
-            --language all
-          "$PETREL_PYTHON" run.py \
+            --model-out "$models_dir/core.json"
+          PETREL_LEXICON_MODEL="$models_dir/core.json" "$PETREL_PYTHON" run.py \
+            --manifest generator/manifests/petrel-core.json \
+            --language kotlin
+          PETREL_LEXICON_MODEL="$models_dir/core.json" "$PETREL_PYTHON" run.py \
+            --manifest generator/manifests/petrel-core.json \
+            --language rust
+          ./SwiftGenerator/.build/release/petrel-gen-swift \
             --manifest generator/manifests/petrel-ozone.json \
-            --language all
-          "$PETREL_PYTHON" run.py \
+            --model-out "$models_dir/ozone.json"
+          PETREL_LEXICON_MODEL="$models_dir/ozone.json" "$PETREL_PYTHON" run.py \
+            --manifest generator/manifests/petrel-ozone.json \
+            --language kotlin
+          PETREL_LEXICON_MODEL="$models_dir/ozone.json" "$PETREL_PYTHON" run.py \
+            --manifest generator/manifests/petrel-ozone.json \
+            --language rust
+          ./SwiftGenerator/.build/release/petrel-gen-swift \
             --manifest Tests/LexiconFixture/lexgen.json \
-            --language swift
-          "$PETREL_PYTHON" run.py \
+            --model-out "$models_dir/fixture.json"
+          PETREL_LEXICON_MODEL="$models_dir/fixture.json" "$PETREL_PYTHON" run.py \
             --manifest Tests/LexiconFixture/lexgen.json \
             --language rust
           "$RELEASE_MINT" run --executable swiftformat nicklockwood/SwiftFormat@0.61.1 \
@@ -90,12 +105,12 @@ jobs:
       - name: Mint GitHub App token
         id: app-token
         if: ${{ steps.app-creds.outputs.has_app_creds == 'true' }}
-        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ secrets.LEXICON_SYNC_APP_ID }}
           private-key: ${{ secrets.LEXICON_SYNC_APP_PRIVATE_KEY }}
       - name: Open PR if changed
-        uses: peter-evans/create-pull-request@22a9089034f40e5a961c8808d113e2c98fb63676 # v7.0.11
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           token: ${{ steps.app-token.outputs.token || github.token }}
           branch: bot/sync-lexicons

@@ -239,6 +239,46 @@ public extension ATProtoScopeSet {
             )
         }
     }
+
+    /// All parsed `space:` permissions in this grant, in deterministic order.
+    var spacePermissions: [SpacePermission] {
+        grants.compactMap { grant in
+            guard case let .space(permission) = grant else { return nil }
+            return permission
+        }
+    }
+
+    /// Whether the token may perform `target.operation` on `target.space`.
+    ///
+    /// `transition:generic` predates ATProto Spaces and never grants space access.
+    func allowsSpace(_ target: SpacePermission.Target) -> Bool {
+        allowsSpace(target.space, operation: target.operation)
+    }
+
+    /// Whether the token may perform `operation` on `target`.
+    ///
+    /// `transition:generic` predates ATProto Spaces and never grants space access.
+    func allowsSpace(_ target: SpaceTarget, operation: SpaceOperation) -> Bool {
+        grants.contains { grant in
+            guard case let .space(permission) = grant else { return false }
+            return permission.matches(target, operation: operation)
+        }
+    }
+
+    /// Throws ``ScopeDenied`` unless ``allowsSpace(_:)``.
+    func requireSpace(_ target: SpacePermission.Target) throws {
+        try requireSpace(target.space, operation: target.operation)
+    }
+
+    /// Throws ``ScopeDenied`` unless ``allowsSpace(_:operation:)``.
+    func requireSpace(_ target: SpaceTarget, operation: SpaceOperation) throws {
+        guard allowsSpace(target, operation: operation) else {
+            throw ScopeDenied(
+                needed: (try? SpacePermission.scopeNeeded(for: target, operation: operation))
+                    ?? "space:<unrenderable target>"
+            )
+        }
+    }
 }
 
 /// A scope check that failed, carrying the minimal scope string that would

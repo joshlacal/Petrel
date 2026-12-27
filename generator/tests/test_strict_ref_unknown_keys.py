@@ -11,9 +11,6 @@ GENERATOR_DIR = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(GENERATOR_DIR))
 
 from kotlin_code_generator import KotlinCodeGenerator
-from swift_code_generator import SwiftCodeGenerator
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from swift_test_stubs import CONTAINER_STUB
 from cycle_detector import CycleDetector
 
 
@@ -143,13 +140,7 @@ class StrictRefUnknownKeysTests(unittest.TestCase):
             },
         )
 
-        swift = SwiftCodeGenerator(lexicon, registry).convert()
         kotlin = KotlinCodeGenerator(lexicon, registry).convert()
-        self.assertIn('allowedKeys: ["value"]', swift)
-        self.assertIn(
-            'expectedTypeIdentifier: "blue.catbird.test.record"', swift
-        )
-        self.assertIn("if nestedContainer.contains(discriminatorKey)", swift)
         self.assertIn('allowedKeys: Set<String> = hashSetOf("value", "\\$type")', kotlin)
         self.assertIn(
             'expectedTypeIdentifier = "blue.catbird.test.record"', kotlin
@@ -193,241 +184,14 @@ class StrictRefUnknownKeysTests(unittest.TestCase):
             },
         )
 
-        swift = SwiftCodeGenerator(external, registry).convert()
         kotlin = KotlinCodeGenerator(external, registry).convert()
-        self.assertIn('allowedKeys: ["sequence", "signature"]', swift)
-        self.assertIn(
-            'expectedTypeIdentifier: "blue.catbird.test.receipt"', swift
-        )
         self.assertIn('allowedKeys: Set<String> = hashSetOf("sequence", "signature", "\\$type")', kotlin)
         self.assertIn(
             'expectedTypeIdentifier = "blue.catbird.test.receipt"', kotlin
         )
 
         with self.assertRaisesRegex(ValueError, "cannot be resolved"):
-            SwiftCodeGenerator(external).convert()
-        with self.assertRaisesRegex(ValueError, "cannot be resolved"):
             KotlinCodeGenerator(external).convert()
-
-    def test_swift_strict_refs_reject_unknown_nested_keys_but_ordinary_ref_accepts(self):
-        generated = SwiftCodeGenerator(
-            strict_ref_lexicon(), BoxedStrictRefCycleDetector()
-        ).convert()
-        head, _, tail = generated.partition("extension ATProtoClient")
-        ext_idx = tail.find("\n@available(macOS 26")
-        trailing_exts = tail[ext_idx:] if ext_idx != -1 else ""
-        declarations = head + trailing_exts
-        source = textwrap.dedent(
-            f"""
-            public protocol ATProtocolCodable: Codable {{}}
-            public protocol ATProtocolValue: Equatable, Hashable {{
-                func isEqual(to other: any ATProtocolValue) -> Bool
-                func toCBORValue() throws -> Any
-            }}
-            public struct OrderedCBORMap {{
-                public init() {{}}
-                public func adding(key: String, value: Any) -> Self {{ self }}
-            }}
-            public final class IndirectBox<T: Codable & Equatable & Hashable>:
-                Codable, Equatable, Hashable {{
-                public let value: T
-                public init(_ value: T) {{ self.value = value }}
-                public static func == (lhs: IndirectBox, rhs: IndirectBox) -> Bool {{
-                    lhs.value == rhs.value
-                }}
-                public func hash(into hasher: inout Hasher) {{ hasher.combine(value) }}
-            }}
-            public enum LogManager {{
-                public static func logError(_ message: String) {{}}
-                public static func logWarning(_ message: String) {{}}
-            }}
-            {CONTAINER_STUB}
-            extension Int {{ public func toCBORValue() throws -> Any {{ self }} }}
-            extension String {{ public func toCBORValue() throws -> Any {{ self }} }}
-
-            {declarations}
-
-            let decoder = JSONDecoder()
-            let receipt = BlueCatbirdTestStrictRefUnknownKeys.Receipt(
-                sequence: 1,
-                note: nil,
-                child: nil
-            )
-            let strictRoundTrip = BlueCatbirdTestStrictRefUnknownKeys.Input(
-                requiredStrict: receipt,
-                optionalStrict: receipt,
-                ordinary: nil
-            )
-            let strictRoundTripData = try! JSONEncoder().encode(strictRoundTrip)
-            let strictRoundTripDecoded = try! decoder.decode(
-                BlueCatbirdTestStrictRefUnknownKeys.Input.self,
-                from: strictRoundTripData
-            )
-            precondition(strictRoundTripDecoded.requiredStrict.sequence == 1)
-            precondition(strictRoundTripDecoded.optionalStrict?.sequence == 1)
-
-            let boxedRoundTrip = BlueCatbirdTestStrictRefUnknownKeys.Envelope(
-                requiredStrict: receipt,
-                optionalStrict: receipt,
-                ordinary: nil
-            )
-            let boxedRoundTripData = try! JSONEncoder().encode(boxedRoundTrip)
-            let boxedRoundTripDecoded = try! decoder.decode(
-                BlueCatbirdTestStrictRefUnknownKeys.Envelope.self,
-                from: boxedRoundTripData
-            )
-            precondition(boxedRoundTripDecoded.optionalStrict?.sequence == 1)
-
-            let clean = Data(#"{{"requiredStrict":{{"sequence":1,"note":null}}}}"#.utf8)
-            precondition(
-                (try? decoder.decode(
-                    BlueCatbirdTestStrictRefUnknownKeys.Input.self,
-                    from: clean
-                )) != nil
-            )
-
-            let requiredInjection = Data(
-                #"{{"requiredStrict":{{"sequence":1,"extension":"attacker"}}}}"#.utf8
-            )
-            precondition(
-                (try? decoder.decode(
-                    BlueCatbirdTestStrictRefUnknownKeys.Input.self,
-                    from: requiredInjection
-                )) == nil
-            )
-
-            let optionalInjection = Data(
-                #"{{"requiredStrict":{{"sequence":1}},"optionalStrict":{{"sequence":2,"extension":"attacker"}}}}"#.utf8
-            )
-            precondition(
-                (try? decoder.decode(
-                    BlueCatbirdTestStrictRefUnknownKeys.Input.self,
-                    from: optionalInjection
-                )) == nil
-            )
-
-            let namedOptionalInjection = Data(
-                #"{{"requiredStrict":{{"sequence":1}},"optionalStrict":{{"sequence":2,"extension":"attacker"}}}}"#.utf8
-            )
-            precondition(
-                (try? decoder.decode(
-                    BlueCatbirdTestStrictRefUnknownKeys.Envelope.self,
-                    from: namedOptionalInjection
-                )) == nil
-            )
-
-            let boxedStorageInjection = Data(
-                #"{{"requiredStrict":{{"sequence":1,"_child":null}}}}"#.utf8
-            )
-
-            let exactDiscriminator = Data(
-                #"{{"requiredStrict":{{"$type":"blue.catbird.test.strictRefUnknownKeys#receipt","sequence":1}}}}"#.utf8
-            )
-            precondition(
-                (try? decoder.decode(
-                    BlueCatbirdTestStrictRefUnknownKeys.Input.self,
-                    from: exactDiscriminator
-                )) != nil
-            )
-
-            let wrongDiscriminator = Data(
-                #"{{"requiredStrict":{{"$type":"blue.catbird.test.attacker#receipt","sequence":1}}}}"#.utf8
-            )
-            precondition(
-                (try? decoder.decode(
-                    BlueCatbirdTestStrictRefUnknownKeys.Input.self,
-                    from: wrongDiscriminator
-                )) == nil
-            )
-
-            let optionalWrongDiscriminator = Data(
-                #"{{"requiredStrict":{{"sequence":1}},"optionalStrict":{{"$type":"blue.catbird.test.attacker#receipt","sequence":2}}}}"#.utf8
-            )
-            precondition(
-                (try? decoder.decode(
-                    BlueCatbirdTestStrictRefUnknownKeys.Envelope.self,
-                    from: optionalWrongDiscriminator
-                )) == nil
-            )
-
-            let nonStringDiscriminator = Data(
-                #"{{"requiredStrict":{{"$type":7,"sequence":1}}}}"#.utf8
-            )
-            precondition(
-                (try? decoder.decode(
-                    BlueCatbirdTestStrictRefUnknownKeys.Input.self,
-                    from: nonStringDiscriminator
-                )) == nil
-            )
-
-            let ordinaryWrongDiscriminator = Data(
-                #"{{"requiredStrict":{{"sequence":1}},"ordinary":{{"$type":"blue.catbird.test.attacker#receipt","sequence":3}}}}"#.utf8
-            )
-            let ordinaryWrongDecoded = try! decoder.decode(
-                BlueCatbirdTestStrictRefUnknownKeys.Input.self,
-                from: ordinaryWrongDiscriminator
-            )
-            precondition(ordinaryWrongDecoded.ordinary?.sequence == 3)
-            precondition(
-                (try? decoder.decode(
-                    BlueCatbirdTestStrictRefUnknownKeys.Input.self,
-                    from: boxedStorageInjection
-                )) == nil
-            )
-
-            let ordinaryExtension = Data(
-                #"{{"requiredStrict":{{"sequence":1}},"ordinary":{{"sequence":3,"extension":"compatible"}}}}"#.utf8
-            )
-            let decoded = try! decoder.decode(
-                BlueCatbirdTestStrictRefUnknownKeys.Input.self,
-                from: ordinaryExtension
-            )
-            precondition(decoded.ordinary?.sequence == 3)
-
-            precondition(
-                (try? decoder.decode(
-                    BlueCatbirdTestStrictRefUnknownKeys.Envelope.self,
-                    from: requiredInjection
-                )) == nil
-            )
-            precondition(
-                (try? decoder.decode(
-                    BlueCatbirdTestStrictRefUnknownKeys.Envelope.self,
-                    from: ordinaryExtension
-                )) != nil
-            )
-            """
-        )
-
-        with tempfile.TemporaryDirectory() as directory:
-            source_path = pathlib.Path(directory) / "StrictRef.swift"
-            executable_path = pathlib.Path(directory) / "StrictRef"
-            source_path.write_text(source)
-            compile_result = subprocess.run(
-                [
-                    "xcrun",
-                    "--toolchain",
-                    "XcodeDefault",
-                    "swiftc",
-                    str(source_path),
-                    "-o",
-                    str(executable_path),
-                ],
-                capture_output=True,
-                text=True,
-            )
-            self.assertEqual(compile_result.returncode, 0, compile_result.stderr)
-            run_result = subprocess.run(
-                [str(executable_path)], capture_output=True, text=True
-            )
-            numbered_source = "\n".join(
-                f"{number}: {line}"
-                for number, line in enumerate(source.splitlines(), start=1)
-                if 440 <= number <= 470
-            )
-            self.assertEqual(
-                run_result.returncode, 0, run_result.stderr + "\n" + numbered_source
-            )
 
     def test_kotlin_strict_refs_reject_unknown_nested_keys_with_production_json(self):
         generated = KotlinCodeGenerator(strict_ref_lexicon()).convert()

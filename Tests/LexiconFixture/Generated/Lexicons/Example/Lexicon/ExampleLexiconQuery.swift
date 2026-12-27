@@ -54,6 +54,7 @@ public struct ExampleLexiconQuery {
             self.b = b
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -71,38 +72,29 @@ public struct ExampleLexiconQuery {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
             strict: Bool,
             hidingTypeTag _: Bool
         ) throws {
-            do {
-                a = try container.decodeIfPresent(Int.self, forKey: "a", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("a", error)
-                a = nil
-            }
-            do {
-                b = try container.decodeIfPresent(Int.self, forKey: "b", rejectingNull: strict)
-            } catch {
-                guard !strict else { throw error }
-                _LexiconDecodeDiagnostics.optionalPropertyDegraded("b", error)
-                b = nil
-            }
+            a = try container.decodeOptionalLenient(Int.self, forKey: "a", strict: strict, rejectingNull: true)
+            b = try container.decodeOptionalLenient(Int.self, forKey: "b", strict: strict, rejectingNull: true)
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
+            var container = encoder.container(keyedBy: LexiconCodingKey.self)
             if let value = a {
-                try container.encode(value, forKey: .a)
+                try container.encode(value, forKey: "a")
             }
             if let value = b {
-                try container.encode(value, forKey: .b)
+                try container.encode(value, forKey: "b")
             }
         }
 
@@ -155,103 +147,9 @@ public struct ExampleLexiconQuery {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
         @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_a: Int?
-                var _nc_b: Int?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .a:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_a = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "a", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .b:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_b = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtra(Int.self, name: "b", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                return Self(
-                    a: _nc_a,
-                    b: _nc_b
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        public func _encodeNewCodable(
-            to encoder: inout JSONDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
-                if let value = self.a {
-                    try d.encode(field: _NewCodableFields.a, value: value)
-                }
-                if let value = self.b {
-                    try d.encode(field: _NewCodableFields.b, value: value)
-                }
-                if let typeTag {
-                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
-                }
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            let strict = _PetrelNewCodableStrictScope.isStrict
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_a: Int?
-                var _nc_b: Int?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .a:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_a = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(Int.self, name: "a", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case .b:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_b = try _LexiconCBORHelpers.decodeOptionalLenientNoExtra(Int.self, name: "b", from: &valueDecoder, strict: strict, rejectingNull: true)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                return Self(
-                    a: _nc_a,
-                    b: _nc_b
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
+        public static func _decodeNewCodable(
+            from decoder: inout JSONParserDecoder,
             hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             let strict = _PetrelNewCodableStrictScope.isStrict
@@ -260,20 +158,20 @@ public struct ExampleLexiconQuery {
                 var _nc_b: Int?
                 var _ncSeen: UInt32 = 0
                 while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .a:
                         if (_ncSeen & (1 << 0)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 0
-                            _nc_a = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "a", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                            _nc_a = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "a", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
                         }
                     case .b:
                         if (_ncSeen & (1 << 1)) != 0 {
                             try _d._skipUnknownValue(&_c)
                         } else {
                             _ncSeen |= 1 << 1
-                            _nc_b = try _LexiconCBORHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "b", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
+                            _nc_b = try _LexiconNewCodableHelpers.decodeOptionalLenientNoExtraFast(Int.self, name: "b", from: &_d, cursor: &_c, strict: strict, rejectingNull: true)
                         }
                     case ._petrelDollarType:
                         try _d._skipUnknownValue(&_c)
@@ -291,46 +189,21 @@ public struct ExampleLexiconQuery {
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
+        public func _encodeNewCodable(
+            to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
         ) throws(CodingError.Encoding) {
-            var _mapCount = 0
-            _mapCount &+= (typeTag != nil ? 1 : 0)
-            _mapCount &+= (a != nil ? 1 : 0)
-            _mapCount &+= (b != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 30)
-            if let value = a {
-                encoder._appendPreformattedCBOR("\u{61}a")
-                try encoder.encode(value)
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                if let value = self.a {
+                    try d.encode(field: _NewCodableFields.a, value: value)
+                }
+                if let value = self.b {
+                    try d.encode(field: _NewCodableFields.b, value: value)
+                }
+                if let typeTag {
+                    try d.encode(field: _NewCodableFields._petrelDollarType, value: typeTag)
+                }
             }
-            if let value = b {
-                encoder._appendPreformattedCBOR("\u{61}b")
-                try encoder.encode(value)
-            }
-            if let typeTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(typeTag)
-            }
-            encoder._endCanonicalMap()
-        }
-
-        public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 2)
-            if let value = a {
-                let aValue = try value.toCBORValue()
-                map.append(key: "a", value: aValue)
-            }
-            if let value = b {
-                let bValue = try value.toCBORValue()
-                map.append(key: "b", value: bValue)
-            }
-            return map
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case a
-            case b
         }
     }
 
@@ -405,35 +278,21 @@ public extension ATProtoClient.Example.Lexicon {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ExampleLexiconQuery.Output: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension ExampleLexiconQuery.Output: _LexiconObjectNewCodable {}
 
 extension ExampleLexiconQuery.Output: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ExampleLexiconQuery.Output: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }

@@ -84,7 +84,10 @@ public struct IdentityOAuthLexiconAuthorityResolver: OAuthLexiconAuthorityResolv
             throw OAuthLexiconAuthorityError.documentUnavailable
         }
         do {
-            let endpoint = try document.serviceEndpoint(.pds)
+            let endpoint = try document.serviceEndpoint(
+                .pds,
+                allowLoopback: identity.options.allowsDevelopmentIdentifiers
+            )
             let key = try document.atprotoSigningKey().publicKey()
             return OAuthLexiconAuthority(pdsEndpoint: endpoint, signingKey: key)
         } catch {

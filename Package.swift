@@ -75,6 +75,14 @@ let package = Package(
             targets: ["PetrelOzone"]
         ),
         .library(
+            name: "PetrelGroups",
+            targets: ["PetrelGroups"]
+        ),
+        .library(
+            name: "PetrelGroupsInternal",
+            targets: ["PetrelGroupsInternal"]
+        ),
+        .library(
             name: "PetrelLexicon",
             targets: ["PetrelLexicon"]
         ),
@@ -123,13 +131,13 @@ let package = Package(
         // minor. Only Sources/PetrelCrypto/K256Backend.swift uses the module.
         .package(url: "https://github.com/21-DOT-DEV/swift-secp256k1.git", .upToNextMinor(from: "0.25.0")),
         // swift-serialization-simd: the fork of swiftlang/swift-serialization that Petrel builds
-        // against. Pre-1.0 minor range (`0.3.0..<0.4.0`): 0.3 hardens CBOR and JSON decoding
+        // against. Pre-1.0 minor range (`0.3.1..<0.4.0`): 0.3 hardens CBOR and JSON decoding
         // against hostile input, and its JSON decoder refuses an object that repeats a key
         // unless told otherwise. Petrel tells it otherwise (`_petrelNewJSONDecoderOptions()`)
         // and keeps the first occurrence. The fork README lists every change.
         .package(
             url: "https://github.com/joshlacal/swift-serialization-simd.git",
-            .upToNextMinor(from: "0.3.0")
+            .upToNextMinor(from: "0.3.1")
         ),
         .package(url: "https://github.com/swiftlang/swift-syntax", "604.0.0" ..< "605.0.0"),
         // Pinned to 1.5.7: release tag ships Package.swift with the `libzstd` product.
@@ -359,6 +367,33 @@ let package = Package(
                 .swiftLanguageMode(.v6),
             ]
         ),
+        // The org.atgrp public Atmosphere Groups lexicons and GroupHostClient
+        // overlay on Petrel (generator/manifests/petrel-groups.json).
+        .target(
+            name: "PetrelGroups",
+            dependencies: [
+                "Petrel",
+                "PetrelCrypto",
+                "PetrelOAuthScopes",
+                .product(name: "SIMDSerialization", package: "swift-serialization-simd"),
+            ],
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ]
+        ),
+        // Opt-in unstable org.atgrp.internal.* XRPC endpoints
+        // (generator/manifests/petrel-groups-internal.json).
+        .target(
+            name: "PetrelGroupsInternal",
+            dependencies: [
+                "Petrel",
+                "PetrelGroups",
+                .product(name: "SIMDSerialization", package: "swift-serialization-simd"),
+            ],
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ]
+        ),
         .target(
             name: "PetrelLexicon",
             dependencies: [
@@ -419,7 +454,7 @@ let package = Package(
                     ),
                     .allowNetworkConnections(
                         scope: .all(ports: [443]),
-                        reason: "Installs the generator's Python dependencies from PyPI on first use"
+                        reason: "Resolves SwiftGenerator package dependencies on first use"
                     ),
                 ]
             )
@@ -550,6 +585,20 @@ let package = Package(
             name: "PetrelLexiconFixtureTests",
             dependencies: ["PetrelLexiconFixture", "PetrelOzone", "Petrel"],
             resources: [.copy("Vectors")]
+        ),
+        .testTarget(
+            name: "PetrelGroupsTests",
+            dependencies: [
+                "PetrelGroups",
+                "PetrelGroupsInternal",
+                "Petrel",
+                "PetrelCrypto",
+                "PetrelOAuthScopes",
+                .product(name: "Crypto", package: "swift-crypto"),
+            ],
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ]
         ),
         .testTarget(
             name: "PetrelAttachedMacrosTests",

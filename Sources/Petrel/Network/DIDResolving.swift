@@ -48,12 +48,7 @@ final class DIDResolutionService: DIDResolving {
         networkService: NetworkService,
         dnsTXTLookup: (@Sendable (String) async throws -> [String])? = nil
     ) async {
-        #if DEBUG
-            // Local development stacks use `.test` handles and `did:web:localhost`.
-            let allowsDevelopmentIdentifiers = true
-        #else
-            let allowsDevelopmentIdentifiers = false
-        #endif
+        let allowsDevelopmentIdentifiers = networkService.allowsLoopback
         let userAgent = await networkService.getHeader(name: "User-Agent")
         identityResolver = IdentityResolver(
             options: IdentityResolver.Options(
@@ -63,7 +58,10 @@ final class DIDResolutionService: DIDResolving {
                 ),
                 allowsDevelopmentIdentifiers: allowsDevelopmentIdentifiers
             ),
-            httpTransport: HardenedIdentityHTTPTransport(userAgent: userAgent),
+            httpTransport: HardenedIdentityHTTPTransport(
+                userAgent: userAgent,
+                allowsLoopback: allowsDevelopmentIdentifiers
+            ),
             dnsResolver: dnsTXTLookup.map(ClosureIdentityDNSResolver.init)
         )
     }

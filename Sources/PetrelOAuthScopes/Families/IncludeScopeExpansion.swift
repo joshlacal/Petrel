@@ -17,20 +17,24 @@ public enum IncludedPermission: Sendable, Equatable {
     case repo(RepoPermission)
     /// An `rpc:` permission.
     case rpc(RpcPermission)
+    /// A `space:` permission.
+    case space(SpacePermission)
 }
 
 extension IncludedPermission {
     /// Parses a permission-set entry as its resource's permission. `nil` on
-    /// any failure: a malformed `collection`, `action` or `lxm` makes the
-    /// entry ignored, not the set invalid (`scopes/include-scope.ts:59-60`).
+    /// any failure: a malformed `collection`, `action`, `lxm`, or space field
+    /// makes the entry ignored, not the set invalid (`scopes/include-scope.ts:59-60`).
     init?(_ syntax: LexPermissionSyntax) {
         do {
             if syntax.prefix.isByteEqual(to: RepoPermission.prefix) {
                 self = .repo(try RepoPermission(parameters: RepoPermission.schema.parse(syntax)))
             } else if syntax.prefix.isByteEqual(to: RpcPermission.prefix) {
                 self = .rpc(try RpcPermission(parameters: RpcPermission.schema.parse(syntax)))
+            } else if syntax.prefix.isByteEqual(to: SpacePermission.prefix) {
+                self = .space(try SpacePermission(parameters: SpacePermission.schema.parse(syntax)))
             } else {
-                // `lexSyntax(for:)` produces only these two resources. The
+                // `lexSyntax(for:)` produces only these three resources. The
                 // value still derives from an untrusted document, so this is
                 // total rather than a trap.
                 return nil
@@ -48,6 +52,7 @@ extension IncludedPermission {
         switch self {
         case let .repo(permission): try permission.canonicalScopeString()
         case let .rpc(permission): try permission.canonicalScopeString()
+        case let .space(permission): try permission.canonicalScopeString()
         }
     }
 
@@ -56,6 +61,7 @@ extension IncludedPermission {
         switch self {
         case let .repo(permission): .repo(permission)
         case let .rpc(permission): .rpc(permission)
+        case let .space(permission): .space(permission)
         }
     }
 
@@ -176,13 +182,18 @@ extension IncludeScope {
 
             return LexPermissionSyntax(permission: entry)
         }
+        if entry.resource.isByteEqual(to: SpacePermission.prefix) {
+            return LexPermissionSyntax(permission: entry)
+        }
         return nil
     }
 
     /// Whether every NSID `permission` names is under this include's
     /// namespace authority (`isAllowedPermission`,
     /// `scopes/include-scope.ts:110-122`): every `lxm` of an `rpc`
-    /// permission, every `collection` of a `repo` permission.
+    /// permission, every `collection` of a `repo` permission, and `spaceType`
+    /// of a `space` permission (`collection` and `authority` on a `space`
+    /// entry may be wildcards or live under foreign namespaces).
     ///
     /// The check is per entry. One NSID outside the namespace makes the whole
     /// entry it appears in ignored; other entries are unaffected.
@@ -192,6 +203,8 @@ extension IncludeScope {
             return rpc.lxm.allSatisfy { isParentAuthorityOf($0.stringValue) }
         case let .repo(repo):
             return repo.collection.allSatisfy { isParentAuthorityOf($0.stringValue) }
+        case let .space(space):
+            return isParentAuthorityOf(space.spaceType.stringValue)
         }
     }
 

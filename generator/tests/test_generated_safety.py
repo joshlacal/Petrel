@@ -23,6 +23,7 @@ import unittest
 GENERATOR_DIR = pathlib.Path(__file__).resolve().parents[1]
 REPO_ROOT = GENERATOR_DIR.parent
 TEMPLATES_DIR = GENERATOR_DIR / "templates"
+SWIFT_TEMPLATES_DIR = REPO_ROOT / "SwiftGenerator" / "Sources" / "PetrelGenSwift" / "Resources" / "Templates"
 GENERATED_SWIFT = REPO_ROOT / "Sources" / "Petrel" / "Generated"
 GENERATED_SWIFT_TREES_MIN_FILES = (
     (REPO_ROOT / "Sources" / "Petrel" / "Generated", 350),
@@ -332,11 +333,11 @@ class GeneratedSwiftSafetyTests(unittest.TestCase):
         return sorted(tree.rglob("*.swift"))
 
     def test_templates_have_no_fatal_error_or_unknown_key_unwrap(self):
-        templates = sorted(TEMPLATES_DIR.glob("*.jinja"))
+        templates = sorted(SWIFT_TEMPLATES_DIR.glob("*.jinja")) + sorted(TEMPLATES_DIR.glob("*.jinja"))
         self.assertGreaterEqual(
             len(templates),
             MIN_SWIFT_TEMPLATE_FILES,
-            f"expected at least {MIN_SWIFT_TEMPLATE_FILES} Swift Jinja templates in {TEMPLATES_DIR}",
+            f"expected at least {MIN_SWIFT_TEMPLATE_FILES} Swift Jinja templates in {SWIFT_TEMPLATES_DIR} and {TEMPLATES_DIR}",
         )
         for path in templates:
             text = path.read_text()

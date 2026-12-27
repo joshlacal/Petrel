@@ -1,17 +1,22 @@
 package blue.catbird.petrel.auth.gateway
 
+import blue.catbird.petrel.oauth.scopes.ScopeIdentifiers
+import blue.catbird.petrel.oauth.scopes.SpacePermission
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 
 /**
  * Decides whether the scopes a gateway reports cover the scopes an upgrade asked for.
  *
- * Scopes compare as exact strings, with one allowance. An authorization server replaces a
- * `space:` scope's own-account authority (`self`, the default when no `authority` is given)
- * with the account's DID in the token it issues, so a request for
- * `space:<type>?action=read` is granted as `space:<type>?action=read&authority=<did>`.
- * That grant is the request, for this account, and is accepted as covering it. Every
- * other difference (a missing action or collection, another account's DID, a wildcard
+ * Scopes compare as exact strings, with two allowances:
+ * 1. An authorization server replaces a `space:` scope's own-account authority (`self`, the
+ *    default when no `authority` is given) with the account's DID in the token it issues, so a
+ *    request for `space:<type>?action=read` is granted as `space:<type>?action=read&authority=<did>`.
+ * 2. A `group-host` authorization server splits a combined `space:` scope that names both
+ *    `collection` and `manage` into separate record and management scopes (`separateManagement`),
+ *    so both halves together cover the combined request when each matches for `accountDid`.
+ *
+ * Every other difference (a missing action or collection, another account's DID, a wildcard
  * authority the request did not name) is not a match.
  */
 object GatewayScopeGrantMatching {
@@ -32,7 +37,18 @@ object GatewayScopeGrantMatching {
             return true
         }
         val wanted = canonicalSpaceScope(cover, accountDid) ?: return false
-        return granted.any { canonicalSpaceScope(it, accountDid) == wanted }
+        if (granted.any { canonicalSpaceScope(it, accountDid) == wanted }) {
+            return true
+        }
+        if (!ScopeIdentifiers.isDid(accountDid)) return false
+        val parsed = runCatching { SpacePermission.parse(cover) }.getOrNull() ?: return false
+        val parts = parsed.withResolvedAuthority(accountDid).separateManagement()
+        val grantedSpace = granted.mapNotNull { token ->
+            runCatching { SpacePermission.parse(token).withResolvedAuthority(accountDid) }.getOrNull()
+        }
+        return parts.all { part ->
+            grantedSpace.any { it.sameGrant(part) }
+        }
     }
 
     /**

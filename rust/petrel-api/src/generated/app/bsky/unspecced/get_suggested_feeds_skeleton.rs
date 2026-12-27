@@ -45,6 +45,8 @@ impl petrel_core::FromQueryParams for Parameters {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Output {
     pub feeds: Vec<petrel_core::AtUri>,
+    /// Snowflake for this recommendation, use when submitting recommendation events.
+    pub rec_id_str: Option<String>,
 }
 
 impl Output {
@@ -53,6 +55,7 @@ impl Output {
     pub fn new(feeds: Vec<petrel_core::AtUri>) -> Self {
         Self {
             feeds,
+            rec_id_str: None,
         }
     }
 }
@@ -61,11 +64,12 @@ impl petrel_core::ToValue for Output {
     fn to_value(&self) -> Result<petrel_core::Value, petrel_core::EncodeError> {
         let mut writer = petrel_core::ObjectWriter::new();
         writer.field("feeds", &self.feeds)?;
+        writer.optional("recIdStr", &self.rec_id_str)?;
         Ok(writer.finish())
     }
 
     fn serialize_value<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let len = 1usize;
+        let len = 1usize + usize::from(self.rec_id_str.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, None)?;
         serde::ser::SerializeMap::end(map)
@@ -86,7 +90,7 @@ impl petrel_core::ToValue for Output {
                 serializer,
             );
         }
-        let len = 2;
+        let len = 2 + usize::from(self.rec_id_str.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, Some(type_id))?;
         serde::ser::SerializeMap::end(map)
@@ -103,6 +107,7 @@ impl Output {
             map.serialize_entry("$type", tag)?;
         }
         petrel_core::serde_bridge::ser_field(map, "feeds", &self.feeds)?;
+        petrel_core::serde_bridge::ser_optional(map, "recIdStr", &self.rec_id_str)?;
         Ok(())
     }
 
@@ -111,6 +116,7 @@ impl Output {
     fn decode_fields(mut reader: petrel_core::ObjectReader) -> Result<Self, petrel_core::DecodeError> {
         Ok(Self {
             feeds: reader.required("feeds")?,
+            rec_id_str: reader.optional("recIdStr")?,
         })
     }
 }
@@ -126,6 +132,7 @@ impl petrel_core::serde_bridge::StreamLenientMap for Output {
         let _depth = petrel_core::serde_bridge::enter_stream_depth::<A::Error>()?;
         let mut seen_mask: u64 = 0;
         let mut f_0 = None;
+        let mut f_1 = None;
         while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
             state.note_key();
             match &*key {
@@ -137,6 +144,13 @@ impl petrel_core::serde_bridge::StreamLenientMap for Output {
                     seen_mask |= 1_u64 << 0;
                     f_0 = petrel_core::serde_bridge::de_required_field(&mut access, "feeds", &mut state)?;
                 }
+                "recIdStr" => {
+                    if (seen_mask & (1_u64 << 1)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 1;
+                    f_1 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "recIdStr", 1, &mut state)?;
+                }
                 _ => state.read_unknown(&mut access, key)?,
             }
         }
@@ -147,12 +161,14 @@ impl petrel_core::serde_bridge::StreamLenientMap for Output {
             && ((seen_mask & 1_u64) != 1_u64
                 || state.has_failed_required())
         {
-            let mut map = state.into_degraded_map(&["feeds"]);
+            let mut map = state.into_degraded_map(&["feeds", "recIdStr"]);
             petrel_core::serde_bridge::recover_field(&mut map, "feeds", f_0.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "recIdStr", f_1.as_ref());
             return Ok(Err(petrel_core::Value::Object(map)));
         }
         Ok(Ok(Self {
             feeds: f_0.ok_or_else(|| serde::de::Error::missing_field("feeds"))?,
+            rec_id_str: f_1,
         }))
     }
 }

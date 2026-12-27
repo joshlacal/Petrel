@@ -154,6 +154,11 @@ pub(super) fn nonce_header(headers: &HeaderMap) -> Result<Option<&str>, DpopErro
     Ok(Some(nonce))
 }
 
+/// Extracts and validates a single `DPoP-Nonce` header value from an HTTP response.
+pub fn dpop_nonce_header(headers: &HeaderMap) -> Result<Option<&str>, DpopError> {
+    nonce_header(headers)
+}
+
 /// Parse only the OAuth code used for protocol decisions. Never surface descriptions.
 pub(super) fn oauth_error_code(body: &[u8]) -> Option<&str> {
     #[derive(Deserialize)]
@@ -174,6 +179,12 @@ pub(super) fn use_dpop_nonce<B: AsRef<[u8]>>(response: &http::Response<B>) -> bo
     }
     oauth_error_code(response.body().as_ref()) == Some("use_dpop_nonce")
         || www_authenticate_has_error(response.headers(), "use_dpop_nonce")
+}
+
+/// Returns whether `response` is a `400`/`401` `use_dpop_nonce` challenge
+/// (either in the JSON `error` field or a `DPoP`/`Bearer` `WWW-Authenticate` header).
+pub fn is_dpop_nonce_challenge<B: AsRef<[u8]>>(response: &http::Response<B>) -> bool {
+    use_dpop_nonce(response)
 }
 
 /// Returns whether a PDS resource response represents an expired or invalid
@@ -408,5 +419,22 @@ mod tests {
             "DPoP realm=\"x\", Basic error=\"invalid_token\"",
             "invalid_token",
         ));
+    }
+
+    #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+    #[cfg_attr(not(target_arch = "wasm32"), test)]
+    fn repo_deactivated_and_takendown_never_trigger_token_refresh() {
+        for status in [StatusCode::BAD_REQUEST, StatusCode::UNAUTHORIZED] {
+            for code in ["RepoDeactivated", "RepoTakendown"] {
+                let response = http::Response::builder()
+                    .status(status)
+                    .body(format!(r#"{{"error":"{code}"}}"#))
+                    .unwrap();
+                assert!(
+                    !is_refreshable_token_rejection(&response, Some(code)),
+                    "{status} {code} must not trigger refresh"
+                );
+            }
+        }
     }
 }

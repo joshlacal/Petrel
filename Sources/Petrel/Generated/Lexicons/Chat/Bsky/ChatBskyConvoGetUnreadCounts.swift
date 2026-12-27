@@ -38,6 +38,7 @@ public struct ChatBskyConvoGetUnreadCounts {
             self.unreadRequestConvos = unreadRequestConvos
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -55,6 +56,7 @@ public struct ChatBskyConvoGetUnreadCounts {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
             strict _: Bool,
@@ -64,14 +66,16 @@ public struct ChatBskyConvoGetUnreadCounts {
             unreadRequestConvos = try container.decode(Int.self, forKey: "unreadRequestConvos")
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(unreadAcceptedConvos, forKey: .unreadAcceptedConvos)
-            try container.encode(unreadRequestConvos, forKey: .unreadRequestConvos)
+            var container = encoder.container(keyedBy: LexiconCodingKey.self)
+            try container.encode(unreadAcceptedConvos, forKey: "unreadAcceptedConvos")
+            try container.encode(unreadRequestConvos, forKey: "unreadRequestConvos")
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -122,78 +126,15 @@ public struct ChatBskyConvoGetUnreadCounts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
         @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_unreadAcceptedConvos: Int?
-                var _nc_unreadRequestConvos: Int?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .unreadAcceptedConvos:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_unreadAcceptedConvos = try valueDecoder.decode(Int.self)
-                    case .unreadRequestConvos:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_unreadRequestConvos = try valueDecoder.decode(Int.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_unreadAcceptedConvos else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("unreadAcceptedConvos", at: structDecoder.codingPath)
-                }
-                guard let _nc_unreadRequestConvos else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("unreadRequestConvos", at: structDecoder.codingPath)
-                }
-                return Self(
-                    unreadAcceptedConvos: _nc_unreadAcceptedConvos,
-                    unreadRequestConvos: _nc_unreadRequestConvos
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
-            hidingTypeTag: Bool
+            hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_unreadAcceptedConvos: Int?
                 var _nc_unreadRequestConvos: Int?
                 var _ncSeen: UInt32 = 0
-                if _c.hasMore {
-                    spec: do {
-                        if _d._tryMatchSpecKey("\"$type\":", cursor: _c) {
-                            try _d._skipUnknownValue(&_c)
-                            _c.hasMore = try _d._advanceObjectField(&_c)
-                            if !_c.hasMore { break spec }
-                        }
-                        if try _d._trySpecField("\"unreadAcceptedConvos\":", into: &_nc_unreadAcceptedConvos, cursor: &_c) {
-                            _ncSeen |= 1 << 0
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                        if try _d._trySpecField("\"unreadRequestConvos\":", into: &_nc_unreadRequestConvos, cursor: &_c) {
-                            _ncSeen |= 1 << 1
-                            if !_c.hasMore { break spec }
-                        } else {
-                            break spec
-                        }
-                    }
-                }
                 while _c.hasMore {
                     switch try _d._readFieldKey(_NewCodableFields.self) {
                     case .unreadAcceptedConvos:
@@ -232,6 +173,7 @@ public struct ChatBskyConvoGetUnreadCounts {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -243,130 +185,6 @@ public struct ChatBskyConvoGetUnreadCounts {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_unreadAcceptedConvos: Int?
-                var _nc_unreadRequestConvos: Int?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .unreadAcceptedConvos:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_unreadAcceptedConvos = try valueDecoder.decode(Int.self)
-                    case .unreadRequestConvos:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_unreadRequestConvos = try valueDecoder.decode(Int.self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_unreadAcceptedConvos else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("unreadAcceptedConvos", at: structDecoder.codingPath)
-                }
-                guard let _nc_unreadRequestConvos else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("unreadRequestConvos", at: structDecoder.codingPath)
-                }
-                return Self(
-                    unreadAcceptedConvos: _nc_unreadAcceptedConvos,
-                    unreadRequestConvos: _nc_unreadRequestConvos
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
-                var _nc_unreadAcceptedConvos: Int?
-                var _nc_unreadRequestConvos: Int?
-                var _ncSeen: UInt32 = 0
-                while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
-                    case .unreadAcceptedConvos:
-                        if (_ncSeen & (1 << 0)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 0
-                            try _d._decodeField(into: &_nc_unreadAcceptedConvos)
-                        }
-                    case .unreadRequestConvos:
-                        if (_ncSeen & (1 << 1)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 1
-                            try _d._decodeField(into: &_nc_unreadRequestConvos)
-                        }
-                    case ._petrelDollarType:
-                        try _d._skipUnknownValue(&_c)
-                    case ._petrelUnknown:
-                        try _d._skipUnknownValue(&_c)
-                    }
-                    _c.hasMore = try _d._advanceObjectField(&_c)
-                }
-                if _slowPath((_ncSeen & 0x3) != 0x3) {
-                    try _LexiconCBORHelpers.throwMissingRequiredField(
-                        missingBit: (0x3 & ~_ncSeen).trailingZeroBitCount,
-                        nulSeparatedNames: "unreadAcceptedConvos\0unreadRequestConvos",
-                        at: _d.codingPath
-                    )
-                }
-                return Self(
-                    unreadAcceptedConvos: _nc_unreadAcceptedConvos.unsafelyUnwrapped,
-                    unreadRequestConvos: _nc_unreadRequestConvos.unsafelyUnwrapped
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            var _mapCount = 2
-            _mapCount &+= (typeTag != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 67)
-            if let typeTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(typeTag)
-            }
-            encoder._appendPreformattedCBOR("\u{73}unreadRequestConvos")
-            try encoder.encode(unreadRequestConvos)
-            encoder._appendPreformattedCBOR("\u{74}unreadAcceptedConvos")
-            try encoder.encode(unreadAcceptedConvos)
-            encoder._endCanonicalMap()
-        }
-
-        public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 2)
-            let unreadAcceptedConvosValue = try unreadAcceptedConvos.toCBORValue()
-            map.append(key: "unreadAcceptedConvos", value: unreadAcceptedConvosValue)
-            let unreadRequestConvosValue = try unreadRequestConvos.toCBORValue()
-            map.append(key: "unreadRequestConvos", value: unreadRequestConvosValue)
-            return map
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case unreadAcceptedConvos
-            case unreadRequestConvos
         }
     }
 }
@@ -427,35 +245,21 @@ public extension ATProtoClient.Chat.Bsky.Convo {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension ChatBskyConvoGetUnreadCounts.Output: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension ChatBskyConvoGetUnreadCounts.Output: _LexiconObjectNewCodable {}
 
 extension ChatBskyConvoGetUnreadCounts.Output: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension ChatBskyConvoGetUnreadCounts.Output: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }

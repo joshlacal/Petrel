@@ -1,0 +1,115 @@
+{
+  "lexicon": 1,
+  "id": "org.atgrp.internal.getAccountMove",
+  "defs": {
+    "main": {
+      "type": "query",
+      "description": "The account the caller signed in to move here from the console (/console/move/login), if any: the host keeps its tokens at its server for them until the move is finished or cancelled, for a day at most. Empty when there is none.",
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "properties": {
+            "did": {
+              "type": "string",
+              "format": "did"
+            },
+            "handle": {
+              "type": "string",
+              "format": "handle",
+              "description": "Its handle now, as its DID document names it."
+            },
+            "pds": {
+              "type": "string",
+              "format": "uri",
+              "description": "The server it lives on."
+            },
+            "started": {
+              "type": "boolean",
+              "description": "Whether the caller's move of it is started (startAccountMove), copied whole and its code asked for, and not finished."
+            },
+            "otherKeys": {
+              "type": "array",
+              "items": {
+                "type": "ref",
+                "ref": "#otherKey"
+              },
+              "description": "Until its move is started, the rotation keys on its DID that its server does not say are its own, highest priority first, to keep or not (startAccountMove's `keepKeys`)."
+            },
+            "copying": {
+              "type": "ref",
+              "ref": "#soFar"
+            },
+            "failed": {
+              "type": "ref",
+              "ref": "#failure"
+            }
+          }
+        }
+      }
+    },
+    "otherKey": {
+      "type": "object",
+      "required": [
+        "key",
+        "keep"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "format": "did",
+          "description": "The key, as a did:key."
+        },
+        "keep": {
+          "type": "boolean",
+          "description": "Whether keeping it is suggested: its server said which keys are its own, and this is none of them. False when its server did not say, and it may be the server's."
+        }
+      }
+    },
+    "soFar": {
+      "type": "object",
+      "description": "How far the copy of it under way is. Present only while one is.",
+      "required": [
+        "step",
+        "done",
+        "of"
+      ],
+      "properties": {
+        "step": {
+          "type": "string",
+          "knownValues": [
+            "files",
+            "records",
+            "spaces"
+          ],
+          "description": "What is being copied: its files, then its records, then its spaces."
+        },
+        "done": {
+          "type": "integer",
+          "description": "How many of the step's are done."
+        },
+        "of": {
+          "type": "integer",
+          "description": "How many the step has: 0 until that is known, and for its records, which come in one piece."
+        }
+      }
+    },
+    "failure": {
+      "type": "object",
+      "description": "Why the last copy of it failed, when none is under way and none has started since. Nothing of that copy is kept once another starts.",
+      "required": [
+        "error",
+        "message"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "As importAccount names it (BlobTooLarge, InvalidRepo, UpstreamFailure), as importAccountSpace names it (UnsupportedPolicy), SignInAgain, or Interrupted: the host stopped partway."
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

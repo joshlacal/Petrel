@@ -10,6 +10,7 @@ pub struct ProfileViewBasic {
     pub display_name: Option<String>,
     pub pronouns: Option<String>,
     pub avatar: Option<petrel_core::Uri>,
+    pub banner: Option<petrel_core::Uri>,
     pub associated: Option<Box<ProfileAssociated>>,
     pub viewer: Option<Box<ViewerState>>,
     pub labels: Option<Vec<crate::generated::com::atproto::label::defs::Label>>,
@@ -23,7 +24,7 @@ pub struct ProfileViewBasic {
 
 impl ProfileViewBasic {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.actor.defs#profileViewBasic";
-    pub const DECLARED_FIELDS: &'static [&'static str] = &["did", "handle", "displayName", "pronouns", "avatar", "associated", "viewer", "labels", "createdAt", "verification", "status", "debug"];
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["did", "handle", "displayName", "pronouns", "avatar", "banner", "associated", "viewer", "labels", "createdAt", "verification", "status", "debug"];
 
     pub fn new(did: petrel_core::Did, handle: petrel_core::Handle) -> Self {
         Self {
@@ -32,6 +33,7 @@ impl ProfileViewBasic {
             display_name: None,
             pronouns: None,
             avatar: None,
+            banner: None,
             associated: None,
             viewer: None,
             labels: None,
@@ -71,6 +73,13 @@ impl ProfileViewBasic {
     pub fn clear_avatar(&mut self) {
         self.avatar = None;
         petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "avatar");
+    }
+
+    /// Clears `banner` and removes any degraded raw `"banner"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_banner(&mut self) {
+        self.banner = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "banner");
     }
 
     /// Clears `associated` and removes any degraded raw `"associated"`
@@ -131,6 +140,7 @@ impl ProfileViewBasic {
         writer.optional("displayName", &self.display_name)?;
         writer.optional("pronouns", &self.pronouns)?;
         writer.optional("avatar", &self.avatar)?;
+        writer.optional("banner", &self.banner)?;
         writer.optional("associated", &self.associated)?;
         writer.optional("viewer", &self.viewer)?;
         writer.optional("labels", &self.labels)?;
@@ -151,6 +161,7 @@ impl petrel_core::ToValue for ProfileViewBasic {
         writer.optional("displayName", &self.display_name)?;
         writer.optional("pronouns", &self.pronouns)?;
         writer.optional("avatar", &self.avatar)?;
+        writer.optional("banner", &self.banner)?;
         writer.optional("associated", &self.associated)?;
         writer.optional("viewer", &self.viewer)?;
         writer.optional("labels", &self.labels)?;
@@ -169,7 +180,7 @@ impl petrel_core::ToValue for ProfileViewBasic {
                 serializer,
             );
         }
-        let len = 2usize + usize::from(self.display_name.is_some()) + usize::from(self.pronouns.is_some()) + usize::from(self.avatar.is_some()) + usize::from(self.associated.is_some()) + usize::from(self.viewer.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.created_at.is_some()) + usize::from(self.verification.is_some()) + usize::from(self.status.is_some()) + usize::from(self.debug.is_some());
+        let len = 2usize + usize::from(self.display_name.is_some()) + usize::from(self.pronouns.is_some()) + usize::from(self.avatar.is_some()) + usize::from(self.banner.is_some()) + usize::from(self.associated.is_some()) + usize::from(self.viewer.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.created_at.is_some()) + usize::from(self.verification.is_some()) + usize::from(self.status.is_some()) + usize::from(self.debug.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, None)?;
         serde::ser::SerializeMap::end(map)
@@ -190,7 +201,7 @@ impl petrel_core::ToValue for ProfileViewBasic {
                 serializer,
             );
         }
-        let len = 3 + usize::from(self.display_name.is_some()) + usize::from(self.pronouns.is_some()) + usize::from(self.avatar.is_some()) + usize::from(self.associated.is_some()) + usize::from(self.viewer.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.created_at.is_some()) + usize::from(self.verification.is_some()) + usize::from(self.status.is_some()) + usize::from(self.debug.is_some());
+        let len = 3 + usize::from(self.display_name.is_some()) + usize::from(self.pronouns.is_some()) + usize::from(self.avatar.is_some()) + usize::from(self.banner.is_some()) + usize::from(self.associated.is_some()) + usize::from(self.viewer.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.created_at.is_some()) + usize::from(self.verification.is_some()) + usize::from(self.status.is_some()) + usize::from(self.debug.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, Some(type_id))?;
         serde::ser::SerializeMap::end(map)
@@ -208,6 +219,7 @@ impl ProfileViewBasic {
         }
         petrel_core::serde_bridge::ser_optional(map, "associated", &self.associated)?;
         petrel_core::serde_bridge::ser_optional(map, "avatar", &self.avatar)?;
+        petrel_core::serde_bridge::ser_optional(map, "banner", &self.banner)?;
         petrel_core::serde_bridge::ser_optional(map, "createdAt", &self.created_at)?;
         petrel_core::serde_bridge::ser_optional(map, "debug", &self.debug)?;
         petrel_core::serde_bridge::ser_field(map, "did", &self.did)?;
@@ -230,6 +242,7 @@ impl ProfileViewBasic {
             display_name: reader.optional("displayName")?,
             pronouns: reader.optional("pronouns")?,
             avatar: reader.optional("avatar")?,
+            banner: reader.optional("banner")?,
             associated: reader.optional("associated")?,
             viewer: reader.optional("viewer")?,
             labels: reader.optional("labels")?,
@@ -264,6 +277,7 @@ impl petrel_core::serde_bridge::StreamLenientMap for ProfileViewBasic {
         let mut f_9 = None;
         let mut f_10 = None;
         let mut f_11 = None;
+        let mut f_12 = None;
         while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
             state.note_key();
             match &*key {
@@ -303,54 +317,61 @@ impl petrel_core::serde_bridge::StreamLenientMap for ProfileViewBasic {
                     seen_mask |= 1_u64 << 4;
                     f_4 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "avatar", 4, &mut state)?;
                 }
-                "associated" => {
+                "banner" => {
                     if (seen_mask & (1_u64 << 5)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 5;
-                    f_5 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "associated", 5, &mut state)?;
+                    f_5 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "banner", 5, &mut state)?;
                 }
-                "viewer" => {
+                "associated" => {
                     if (seen_mask & (1_u64 << 6)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 6;
-                    f_6 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "viewer", 6, &mut state)?;
+                    f_6 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "associated", 6, &mut state)?;
                 }
-                "labels" => {
+                "viewer" => {
                     if (seen_mask & (1_u64 << 7)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 7;
-                    f_7 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "labels", 7, &mut state)?;
+                    f_7 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "viewer", 7, &mut state)?;
                 }
-                "createdAt" => {
+                "labels" => {
                     if (seen_mask & (1_u64 << 8)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 8;
-                    f_8 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "createdAt", 8, &mut state)?;
+                    f_8 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "labels", 8, &mut state)?;
                 }
-                "verification" => {
+                "createdAt" => {
                     if (seen_mask & (1_u64 << 9)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 9;
-                    f_9 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "verification", 9, &mut state)?;
+                    f_9 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "createdAt", 9, &mut state)?;
                 }
-                "status" => {
+                "verification" => {
                     if (seen_mask & (1_u64 << 10)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 10;
-                    f_10 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "status", 10, &mut state)?;
+                    f_10 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "verification", 10, &mut state)?;
                 }
-                "debug" => {
+                "status" => {
                     if (seen_mask & (1_u64 << 11)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 11;
-                    f_11 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "debug", 11, &mut state)?;
+                    f_11 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "status", 11, &mut state)?;
+                }
+                "debug" => {
+                    if (seen_mask & (1_u64 << 12)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 12;
+                    f_12 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "debug", 12, &mut state)?;
                 }
                 _ => state.read_unknown(&mut access, key)?,
             }
@@ -368,13 +389,14 @@ impl petrel_core::serde_bridge::StreamLenientMap for ProfileViewBasic {
             petrel_core::serde_bridge::recover_field(&mut map, "displayName", f_2.as_ref());
             petrel_core::serde_bridge::recover_field(&mut map, "pronouns", f_3.as_ref());
             petrel_core::serde_bridge::recover_field(&mut map, "avatar", f_4.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "associated", f_5.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "viewer", f_6.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "labels", f_7.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "createdAt", f_8.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "verification", f_9.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "status", f_10.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "debug", f_11.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "banner", f_5.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "associated", f_6.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "viewer", f_7.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "labels", f_8.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "createdAt", f_9.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "verification", f_10.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "status", f_11.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "debug", f_12.as_ref());
             return Ok(Err(petrel_core::Value::Object(map)));
         }
         Ok(Ok(Self {
@@ -383,13 +405,14 @@ impl petrel_core::serde_bridge::StreamLenientMap for ProfileViewBasic {
             display_name: f_2,
             pronouns: f_3,
             avatar: f_4,
-            associated: f_5,
-            viewer: f_6,
-            labels: f_7,
-            created_at: f_8,
-            verification: f_9,
-            status: f_10,
-            debug: f_11,
+            banner: f_5,
+            associated: f_6,
+            viewer: f_7,
+            labels: f_8,
+            created_at: f_9,
+            verification: f_10,
+            status: f_11,
+            debug: f_12,
             extra_data: state.finish_extra(),
         }))
     }
@@ -472,6 +495,7 @@ pub struct ProfileView {
     pub pronouns: Option<String>,
     pub description: Option<String>,
     pub avatar: Option<petrel_core::Uri>,
+    pub banner: Option<petrel_core::Uri>,
     pub associated: Option<Box<ProfileAssociated>>,
     pub indexed_at: Option<petrel_core::Datetime>,
     pub created_at: Option<petrel_core::Datetime>,
@@ -486,7 +510,7 @@ pub struct ProfileView {
 
 impl ProfileView {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.actor.defs#profileView";
-    pub const DECLARED_FIELDS: &'static [&'static str] = &["did", "handle", "displayName", "pronouns", "description", "avatar", "associated", "indexedAt", "createdAt", "viewer", "labels", "verification", "status", "debug"];
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["did", "handle", "displayName", "pronouns", "description", "avatar", "banner", "associated", "indexedAt", "createdAt", "viewer", "labels", "verification", "status", "debug"];
 
     pub fn new(did: petrel_core::Did, handle: petrel_core::Handle) -> Self {
         Self {
@@ -496,6 +520,7 @@ impl ProfileView {
             pronouns: None,
             description: None,
             avatar: None,
+            banner: None,
             associated: None,
             indexed_at: None,
             created_at: None,
@@ -543,6 +568,13 @@ impl ProfileView {
     pub fn clear_avatar(&mut self) {
         self.avatar = None;
         petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "avatar");
+    }
+
+    /// Clears `banner` and removes any degraded raw `"banner"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_banner(&mut self) {
+        self.banner = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "banner");
     }
 
     /// Clears `associated` and removes any degraded raw `"associated"`
@@ -611,6 +643,7 @@ impl ProfileView {
         writer.optional("pronouns", &self.pronouns)?;
         writer.optional("description", &self.description)?;
         writer.optional("avatar", &self.avatar)?;
+        writer.optional("banner", &self.banner)?;
         writer.optional("associated", &self.associated)?;
         writer.optional("indexedAt", &self.indexed_at)?;
         writer.optional("createdAt", &self.created_at)?;
@@ -633,6 +666,7 @@ impl petrel_core::ToValue for ProfileView {
         writer.optional("pronouns", &self.pronouns)?;
         writer.optional("description", &self.description)?;
         writer.optional("avatar", &self.avatar)?;
+        writer.optional("banner", &self.banner)?;
         writer.optional("associated", &self.associated)?;
         writer.optional("indexedAt", &self.indexed_at)?;
         writer.optional("createdAt", &self.created_at)?;
@@ -652,7 +686,7 @@ impl petrel_core::ToValue for ProfileView {
                 serializer,
             );
         }
-        let len = 2usize + usize::from(self.display_name.is_some()) + usize::from(self.pronouns.is_some()) + usize::from(self.description.is_some()) + usize::from(self.avatar.is_some()) + usize::from(self.associated.is_some()) + usize::from(self.indexed_at.is_some()) + usize::from(self.created_at.is_some()) + usize::from(self.viewer.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.verification.is_some()) + usize::from(self.status.is_some()) + usize::from(self.debug.is_some());
+        let len = 2usize + usize::from(self.display_name.is_some()) + usize::from(self.pronouns.is_some()) + usize::from(self.description.is_some()) + usize::from(self.avatar.is_some()) + usize::from(self.banner.is_some()) + usize::from(self.associated.is_some()) + usize::from(self.indexed_at.is_some()) + usize::from(self.created_at.is_some()) + usize::from(self.viewer.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.verification.is_some()) + usize::from(self.status.is_some()) + usize::from(self.debug.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, None)?;
         serde::ser::SerializeMap::end(map)
@@ -673,7 +707,7 @@ impl petrel_core::ToValue for ProfileView {
                 serializer,
             );
         }
-        let len = 3 + usize::from(self.display_name.is_some()) + usize::from(self.pronouns.is_some()) + usize::from(self.description.is_some()) + usize::from(self.avatar.is_some()) + usize::from(self.associated.is_some()) + usize::from(self.indexed_at.is_some()) + usize::from(self.created_at.is_some()) + usize::from(self.viewer.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.verification.is_some()) + usize::from(self.status.is_some()) + usize::from(self.debug.is_some());
+        let len = 3 + usize::from(self.display_name.is_some()) + usize::from(self.pronouns.is_some()) + usize::from(self.description.is_some()) + usize::from(self.avatar.is_some()) + usize::from(self.banner.is_some()) + usize::from(self.associated.is_some()) + usize::from(self.indexed_at.is_some()) + usize::from(self.created_at.is_some()) + usize::from(self.viewer.is_some()) + usize::from(self.labels.is_some()) + usize::from(self.verification.is_some()) + usize::from(self.status.is_some()) + usize::from(self.debug.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, Some(type_id))?;
         serde::ser::SerializeMap::end(map)
@@ -691,6 +725,7 @@ impl ProfileView {
         }
         petrel_core::serde_bridge::ser_optional(map, "associated", &self.associated)?;
         petrel_core::serde_bridge::ser_optional(map, "avatar", &self.avatar)?;
+        petrel_core::serde_bridge::ser_optional(map, "banner", &self.banner)?;
         petrel_core::serde_bridge::ser_optional(map, "createdAt", &self.created_at)?;
         petrel_core::serde_bridge::ser_optional(map, "debug", &self.debug)?;
         petrel_core::serde_bridge::ser_optional(map, "description", &self.description)?;
@@ -716,6 +751,7 @@ impl ProfileView {
             pronouns: reader.optional("pronouns")?,
             description: reader.optional("description")?,
             avatar: reader.optional("avatar")?,
+            banner: reader.optional("banner")?,
             associated: reader.optional("associated")?,
             indexed_at: reader.optional("indexedAt")?,
             created_at: reader.optional("createdAt")?,
@@ -753,6 +789,7 @@ impl petrel_core::serde_bridge::StreamLenientMap for ProfileView {
         let mut f_11 = None;
         let mut f_12 = None;
         let mut f_13 = None;
+        let mut f_14 = None;
         while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
             state.note_key();
             match &*key {
@@ -799,61 +836,68 @@ impl petrel_core::serde_bridge::StreamLenientMap for ProfileView {
                     seen_mask |= 1_u64 << 5;
                     f_5 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "avatar", 5, &mut state)?;
                 }
-                "associated" => {
+                "banner" => {
                     if (seen_mask & (1_u64 << 6)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 6;
-                    f_6 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "associated", 6, &mut state)?;
+                    f_6 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "banner", 6, &mut state)?;
                 }
-                "indexedAt" => {
+                "associated" => {
                     if (seen_mask & (1_u64 << 7)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 7;
-                    f_7 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "indexedAt", 7, &mut state)?;
+                    f_7 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "associated", 7, &mut state)?;
                 }
-                "createdAt" => {
+                "indexedAt" => {
                     if (seen_mask & (1_u64 << 8)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 8;
-                    f_8 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "createdAt", 8, &mut state)?;
+                    f_8 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "indexedAt", 8, &mut state)?;
                 }
-                "viewer" => {
+                "createdAt" => {
                     if (seen_mask & (1_u64 << 9)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 9;
-                    f_9 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "viewer", 9, &mut state)?;
+                    f_9 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "createdAt", 9, &mut state)?;
                 }
-                "labels" => {
+                "viewer" => {
                     if (seen_mask & (1_u64 << 10)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 10;
-                    f_10 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "labels", 10, &mut state)?;
+                    f_10 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "viewer", 10, &mut state)?;
                 }
-                "verification" => {
+                "labels" => {
                     if (seen_mask & (1_u64 << 11)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 11;
-                    f_11 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "verification", 11, &mut state)?;
+                    f_11 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "labels", 11, &mut state)?;
                 }
-                "status" => {
+                "verification" => {
                     if (seen_mask & (1_u64 << 12)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 12;
-                    f_12 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "status", 12, &mut state)?;
+                    f_12 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "verification", 12, &mut state)?;
                 }
-                "debug" => {
+                "status" => {
                     if (seen_mask & (1_u64 << 13)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 13;
-                    f_13 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "debug", 13, &mut state)?;
+                    f_13 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "status", 13, &mut state)?;
+                }
+                "debug" => {
+                    if (seen_mask & (1_u64 << 14)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 14;
+                    f_14 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "debug", 14, &mut state)?;
                 }
                 _ => state.read_unknown(&mut access, key)?,
             }
@@ -872,14 +916,15 @@ impl petrel_core::serde_bridge::StreamLenientMap for ProfileView {
             petrel_core::serde_bridge::recover_field(&mut map, "pronouns", f_3.as_ref());
             petrel_core::serde_bridge::recover_field(&mut map, "description", f_4.as_ref());
             petrel_core::serde_bridge::recover_field(&mut map, "avatar", f_5.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "associated", f_6.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "indexedAt", f_7.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "createdAt", f_8.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "viewer", f_9.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "labels", f_10.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "verification", f_11.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "status", f_12.as_ref());
-            petrel_core::serde_bridge::recover_field(&mut map, "debug", f_13.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "banner", f_6.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "associated", f_7.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "indexedAt", f_8.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "createdAt", f_9.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "viewer", f_10.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "labels", f_11.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "verification", f_12.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "status", f_13.as_ref());
+            petrel_core::serde_bridge::recover_field(&mut map, "debug", f_14.as_ref());
             return Ok(Err(petrel_core::Value::Object(map)));
         }
         Ok(Ok(Self {
@@ -889,14 +934,15 @@ impl petrel_core::serde_bridge::StreamLenientMap for ProfileView {
             pronouns: f_3,
             description: f_4,
             avatar: f_5,
-            associated: f_6,
-            indexed_at: f_7,
-            created_at: f_8,
-            viewer: f_9,
-            labels: f_10,
-            verification: f_11,
-            status: f_12,
-            debug: f_13,
+            banner: f_6,
+            associated: f_7,
+            indexed_at: f_8,
+            created_at: f_9,
+            viewer: f_10,
+            labels: f_11,
+            verification: f_12,
+            status: f_13,
+            debug: f_14,
             extra_data: state.finish_extra(),
         }))
     }

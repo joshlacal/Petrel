@@ -247,6 +247,8 @@ pub struct AppCard {
     pub banner: Option<petrel_core::Uri>,
     pub url: Option<petrel_core::Uri>,
     pub category: Option<String>,
+    /// Hex color (#rrggbb) to show behind the app's avatar.
+    pub overlay_color: Option<String>,
     /// The app's optional Bluesky account profile. Omitted when no profile is configured or the profile is unavailable.
     pub profile: Option<Box<crate::generated::app::bsky::actor::defs::ProfileViewDetailed>>,
     pub extra_data: Option<std::collections::BTreeMap<String, petrel_core::Value>>,
@@ -254,7 +256,7 @@ pub struct AppCard {
 
 impl AppCard {
     pub const TYPE_IDENTIFIER: &'static str = "app.bsky.unspecced.getAtmosphereApps#appCard";
-    pub const DECLARED_FIELDS: &'static [&'static str] = &["id", "title", "description", "logo", "banner", "url", "category", "profile"];
+    pub const DECLARED_FIELDS: &'static [&'static str] = &["id", "title", "description", "logo", "banner", "url", "category", "overlayColor", "profile"];
 
     pub fn new() -> Self {
         Self {
@@ -265,6 +267,7 @@ impl AppCard {
             banner: None,
             url: None,
             category: None,
+            overlay_color: None,
             profile: None,
             extra_data: None,
         }
@@ -328,6 +331,13 @@ impl AppCard {
         petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "category");
     }
 
+    /// Clears `overlay_color` and removes any degraded raw `"overlayColor"`
+    /// entry from `extra_data` so re-encoding will not resurrect it.
+    pub fn clear_overlay_color(&mut self) {
+        self.overlay_color = None;
+        petrel_core::serde_bridge::clear_extra_key(&mut self.extra_data, "overlayColor");
+    }
+
     /// Clears `profile` and removes any degraded raw `"profile"`
     /// entry from `extra_data` so re-encoding will not resurrect it.
     pub fn clear_profile(&mut self) {
@@ -346,6 +356,7 @@ impl AppCard {
         writer.optional("banner", &self.banner)?;
         writer.optional("url", &self.url)?;
         writer.optional("category", &self.category)?;
+        writer.optional("overlayColor", &self.overlay_color)?;
         writer.optional("profile", &self.profile)?;
         writer.extra_unknown_only_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
@@ -368,6 +379,7 @@ impl petrel_core::ToValue for AppCard {
         writer.optional("banner", &self.banner)?;
         writer.optional("url", &self.url)?;
         writer.optional("category", &self.category)?;
+        writer.optional("overlayColor", &self.overlay_color)?;
         writer.optional("profile", &self.profile)?;
         writer.extra_for_type(self.extra_data.as_ref(), Self::TYPE_IDENTIFIER);
         Ok(writer.finish())
@@ -380,7 +392,7 @@ impl petrel_core::ToValue for AppCard {
                 serializer,
             );
         }
-        let len = usize::from(self.id.is_some()) + usize::from(self.title.is_some()) + usize::from(self.description.is_some()) + usize::from(self.logo.is_some()) + usize::from(self.banner.is_some()) + usize::from(self.url.is_some()) + usize::from(self.category.is_some()) + usize::from(self.profile.is_some());
+        let len = usize::from(self.id.is_some()) + usize::from(self.title.is_some()) + usize::from(self.description.is_some()) + usize::from(self.logo.is_some()) + usize::from(self.banner.is_some()) + usize::from(self.url.is_some()) + usize::from(self.category.is_some()) + usize::from(self.overlay_color.is_some()) + usize::from(self.profile.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, None)?;
         serde::ser::SerializeMap::end(map)
@@ -401,7 +413,7 @@ impl petrel_core::ToValue for AppCard {
                 serializer,
             );
         }
-        let len = 1 + usize::from(self.id.is_some()) + usize::from(self.title.is_some()) + usize::from(self.description.is_some()) + usize::from(self.logo.is_some()) + usize::from(self.banner.is_some()) + usize::from(self.url.is_some()) + usize::from(self.category.is_some()) + usize::from(self.profile.is_some());
+        let len = 1 + usize::from(self.id.is_some()) + usize::from(self.title.is_some()) + usize::from(self.description.is_some()) + usize::from(self.logo.is_some()) + usize::from(self.banner.is_some()) + usize::from(self.url.is_some()) + usize::from(self.category.is_some()) + usize::from(self.overlay_color.is_some()) + usize::from(self.profile.is_some());
         let mut map = serializer.serialize_map(Some(len))?;
         self.serialize_fields(&mut map, Some(type_id))?;
         serde::ser::SerializeMap::end(map)
@@ -422,6 +434,7 @@ impl AppCard {
         petrel_core::serde_bridge::ser_optional(map, "description", &self.description)?;
         petrel_core::serde_bridge::ser_optional(map, "id", &self.id)?;
         petrel_core::serde_bridge::ser_optional(map, "logo", &self.logo)?;
+        petrel_core::serde_bridge::ser_optional(map, "overlayColor", &self.overlay_color)?;
         petrel_core::serde_bridge::ser_optional(map, "profile", &self.profile)?;
         petrel_core::serde_bridge::ser_optional(map, "title", &self.title)?;
         petrel_core::serde_bridge::ser_optional(map, "url", &self.url)?;
@@ -439,6 +452,7 @@ impl AppCard {
             banner: reader.optional("banner")?,
             url: reader.optional("url")?,
             category: reader.optional("category")?,
+            overlay_color: reader.optional("overlayColor")?,
             profile: reader.optional("profile")?,
             extra_data: reader.finish_preserving_type_for(Self::TYPE_IDENTIFIER)?,
         })
@@ -463,6 +477,7 @@ impl petrel_core::serde_bridge::StreamLenientMap for AppCard {
         let mut f_5 = None;
         let mut f_6 = None;
         let mut f_7 = None;
+        let mut f_8 = None;
         while let Some(key) = petrel_core::serde_bridge::de_map_key(&mut access)? {
             state.note_key();
             match &*key {
@@ -516,12 +531,19 @@ impl petrel_core::serde_bridge::StreamLenientMap for AppCard {
                     seen_mask |= 1_u64 << 6;
                     f_6 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "category", 6, &mut state)?;
                 }
-                "profile" => {
+                "overlayColor" => {
                     if (seen_mask & (1_u64 << 7)) != 0 {
                         return Err(serde::de::Error::custom("duplicate JSON object key"));
                     }
                     seen_mask |= 1_u64 << 7;
-                    f_7 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "profile", 7, &mut state)?;
+                    f_7 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "overlayColor", 7, &mut state)?;
+                }
+                "profile" => {
+                    if (seen_mask & (1_u64 << 8)) != 0 {
+                        return Err(serde::de::Error::custom("duplicate JSON object key"));
+                    }
+                    seen_mask |= 1_u64 << 8;
+                    f_8 = petrel_core::serde_bridge::de_optional_indexed(&mut access, "profile", 8, &mut state)?;
                 }
                 _ => state.read_unknown(&mut access, key)?,
             }
@@ -537,7 +559,8 @@ impl petrel_core::serde_bridge::StreamLenientMap for AppCard {
             banner: f_4,
             url: f_5,
             category: f_6,
-            profile: f_7,
+            overlay_color: f_7,
+            profile: f_8,
             extra_data: state.finish_extra(),
         }))
     }

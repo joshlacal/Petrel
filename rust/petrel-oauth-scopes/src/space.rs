@@ -248,8 +248,49 @@ impl SpacePermission {
         !self.collections().is_empty()
     }
 
+    pub fn has_manage(&self) -> bool {
+        !self.manage().is_empty()
+    }
+
     pub fn is_self_authority(&self) -> bool {
         self.authority() == "self"
+    }
+
+    /// Splits a combined `space:` scope carrying both `collection=` and `manage=`
+    /// into two scopes matching `group-host`'s `separate_management` semantics:
+    /// one for record operations (`collection` + `action`, no `manage`) and one
+    /// for management operations (`manage` + narrowest read action, no `collection`).
+    ///
+    /// Returns `None` when the scope does not combine `collection` and `manage`.
+    pub fn split_management(&self) -> Option<[Self; 2]> {
+        if !self.has_collections() || !self.has_manage() {
+            return None;
+        }
+        let mut records = self.0.clone();
+        records.remove("manage");
+
+        let mut manages = self.0.clone();
+        manages.remove("collection");
+        // Keep `read` when granted; otherwise use `read_self` (the narrowest
+        // valid space action) so omitting `action` does not re-enable write actions.
+        let manage_action = if self.0.contains("action", "read") {
+            "read"
+        } else {
+            "read_self"
+        };
+        manages.set("action", vec![manage_action.to_owned()], true);
+
+        Some([Self(records), Self(manages)])
+    }
+
+    /// Returns the record and management components separately when this scope
+    /// combines `collection=` and `manage=`, or a single-element vector containing
+    /// a clone of `self` otherwise.
+    pub fn separate_management(&self) -> Vec<Self> {
+        match self.split_management() {
+            Some([records, manages]) => vec![records, manages],
+            None => vec![self.clone()],
+        }
     }
 
     /// Materializes a space type's declared collections into a bare

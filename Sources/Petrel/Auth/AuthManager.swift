@@ -42,11 +42,11 @@ actor AuthManager: AuthStrategy, AuthContinuityProviding {
 
     // MARK: - Properties
 
-    private var activeStrategy: AuthStrategy
-    private let storage: KeychainStorage
-    private let accountManager: AccountManaging
+    var activeStrategy: AuthStrategy
+    let storage: KeychainStorage
+    let accountManager: AccountManaging
     private let networkService: NetworkService
-    private let oauthConfig: OAuthConfig
+    let oauthConfig: OAuthConfig
     private let didResolver: DIDResolving
     private let accountSelectionMode: AccountSelectionMode
     private var authContinuity: AuthContinuityState
@@ -169,7 +169,8 @@ actor AuthManager: AuthStrategy, AuthContinuityProviding {
             return ConfidentialGatewayStrategy(
                 configuration: configuration,
                 storage: storage,
-                accountManager: accountManager
+                accountManager: accountManager,
+                allowsLoopback: networkService.allowsLoopback || configuration.allowsLoopback
             )
 
         case let .cab(backendURL):

@@ -7,7 +7,47 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ### Changed
 
-- Local Kotlin builds now default to `3.4.0`. Maven Central publication is separate.
+- Swift Lexicon code generation now runs exclusively through `petrel-gen-swift`
+  (`SwiftGenerator/`) and the `PetrelLexgen` SwiftPM command plugin (`petrel-lexgen`),
+  which no longer requires Python. The retired Python Swift backend has been removed;
+  `run.py` and `petrel-gen generate` now emit Kotlin, Rust, and App Intents and fail
+  closed with migration guidance if asked to generate Swift (including default
+  `--language all` on manifests with a `swift` section).
+- `petrel-gen-swift` now supports `lexicons.include_ids`, `lexicons.exclude_emit_ids`,
+  and `swift.extra_imports` (used by `PetrelGroups` and `PetrelGroupsInternal`), and
+  rejects unknown manifest keys instead of silently ignoring them.
+
+## [3.5.0] - 2026-12-26
+
+The [3.5.0 tag](https://github.com/joshlacal/Petrel/releases/tag/3.5.0) is available
+through Swift Package Manager. Kotlin and Rust changes below describe the tagged
+source. Maven Central and crates.io releases follow their own schedules.
+
+### Added
+
+- `PetrelGroups` (Swift), `petrel-groups` (Rust) and `:petrel-groups-kotlin` (Kotlin)
+  provide typed `org.atgrp.*` Lexicons and a `GroupHostClient` for creating and signing
+  in as Atmosphere Groups. Host-only endpoints are separate: `PetrelGroupsInternal` in
+  Swift, `:petrel-groups-internal-kotlin` in Kotlin and the `internal` feature in Rust.
+- OAuth sessions record the approving member of a group session in an optional
+  `Session.member`. Existing stored sessions still load.
+- Swift adds `SpacePermission` for `space` scopes, matching Rust and Kotlin. All three
+  SDKs understand separate management scopes and `authority=self`.
+- Kotlin adds a Spaces runtime.
+
+### Changed
+
+- Updated the standard Lexicons across all three SDKs, including new
+  `app.bsky.unspecced` recommendation endpoints. Review generated initializer calls
+  when moving off 3.4.x.
+- Generated Swift coding uses less code, which makes apps that link Petrel smaller.
+  Types used only over HTTP now get `toCBORValue()` from a shared default. Calls to it
+  don't change.
+- `swift-serialization-simd` 0.3.1 is now required.
+- Local Kotlin builds now default to `3.5.0`. Maven Central publication is separate.
+- The Swift generator no longer names application lexicons in its built-in hot JSON
+  decoding seeds. Overlay manifests can add their own with `swift.hot_json_spec_seed_defs`.
+  Petrel's generated output is unchanged.
 
 ## [3.4.0] - 2026-12-16
 

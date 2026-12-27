@@ -166,16 +166,18 @@ workflow_control_fingerprints = {
 end
 
 expected_action_pins = {
-  "actions/checkout" => "34e114876b0b11c390a56381ad16ebd13914f8d5", # v4.3.1
-  "actions/cache" => "0057852bfaa89a56745cba8c7296529d2fc39830", # v4.3.0
+  "actions/checkout" => "3d3c42e5aac5ba805825da76410c181273ba90b1", # v7.0.1
+  "actions/cache" => "55cc8345863c7cc4c66a329aec7e433d2d1c52a9", # v6.1.0
   "actions/setup-python" => "a26af69be951a213d495a4c3e4e4022e16d87065", # v5.6.0
-  "actions/setup-java" => "c1e323688fd81a25caa38c78aa6df2d33d3e20d9", # v4.8.0
-  "actions/create-github-app-token" => "fee1f7d63c2ff003460e3d139729b119787bc349", # v2.2.2
-  "gradle/actions/setup-gradle" => "748248ddd2a24f49513d8f472f81c3a07d4d50e1", # v4.4.4
-  "peter-evans/create-pull-request" => "22a9089034f40e5a961c8808d113e2c98fb63676", # v7.0.11
-  "anthropics/claude-code-action" => "1298632ce7736903d02a1435002705aa2a594a6c", # v1.0.175
-  "actions/upload-artifact" => "ea165f8d65b6e75b540449e92b4886f43607fa02", # v4.6.2
-  "actions/deploy-pages" => "d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e", # v4.0.5
+  "actions/setup-java" => "d1374f8ac74474200d16ef8ecee22c7ae7a51880", # v6.3.0
+  "actions/create-github-app-token" => "acaece7d8da19e4b5d04e168913c70a76932682e", # v3.5.0
+  "gradle/actions/setup-gradle" => "e8fca55a592a1b6a1217db26eec54c8faaf5aceb", # v6.5.0
+  "peter-evans/create-pull-request" => "197560e40247a4a511e4a792e6dbcfbcabd37b03", # v8.1.4
+  "anthropics/claude-code-action" => "bbf0250c9672175517039bce8e01e0ec1dfc7b23", # v1.0.298
+  "actions/upload-artifact" => "cf430e030ddbb5b0abf93d22962f4752f3646cd9", # v7.0.2
+  "actions/download-artifact" => "9000827ccba6bdab643e8b6fd33ac0654aef8333", # v8.0.2
+  "actions/deploy-pages" => "368f82528645a54fb793d4d04e342629a3f51346", # v5.0.1
+  "github/codeql-action/upload-sarif" => "536ab0cf61cdc964bbc218ac93b5274e7c297b2c", # v4.39.7
   "Swatinem/rust-cache" => "d1527c8f67ef9af357290475d4af4b0fab8f12e0", # v2.9.3
   "gitleaks/gitleaks-action" => "e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e", # v3.0.0
 }
@@ -245,12 +247,14 @@ workflow_paths.each do |path|
   jobs_for_security = loaded["jobs"]
   fail!("#{label} jobs must be a mapping") unless jobs_for_security.is_a?(Hash)
   jobs_for_security.each do |job_name, job|
-    # The Pages deploy job holds write scopes and the secret-scan gitleaks job
-    # holds read-only pull-requests scope; both exact shapes are checked below.
+    # The Pages deploy job holds write scopes, the secret-scan gitleaks job
+    # holds read-only pull-requests scope, and the supply-chain-guardrails
+    # upload-sarif job holds security-events: write; exact shapes are checked below.
     pages_deploy_job = label == "docs-pages.yml" && job_name == "deploy"
     secret_scan_job = label == "secret-scan.yml" && job_name == "gitleaks"
+    sarif_upload_job = label == "supply-chain-guardrails.yml" && job_name == "upload-sarif"
     fail!("#{label} #{job_name} must not declare job-level permissions") if
-      job.key?("permissions") && !claude_workflow_inventory.include?(label) && !pages_deploy_job && !secret_scan_job
+      job.key?("permissions") && !claude_workflow_inventory.include?(label) && !pages_deploy_job && !secret_scan_job && !sarif_upload_job
     if job.key?("uses")
       fail!("#{label} #{job_name} uses an unreviewed reusable workflow #{job['uses'].inspect}") unless
         expected_local_reusable_workflows.include?(job["uses"])
@@ -314,6 +318,11 @@ fail!("secret-scan.yml must define exactly the gitleaks job") unless
 secret_scan_job = secret_scan_workflow.fetch("jobs").fetch("gitleaks")
 fail!("secret-scan.yml gitleaks job must hold only contents: read and pull-requests: read") unless
   secret_scan_job["permissions"] == {"contents" => "read", "pull-requests" => "read"}
+
+supply_chain_workflow = loaded_workflows.fetch("supply-chain-guardrails.yml")
+supply_chain_sarif_job = supply_chain_workflow.fetch("jobs").fetch("upload-sarif")
+fail!("supply-chain-guardrails.yml upload-sarif job must hold only contents: read and security-events: write") unless
+  supply_chain_sarif_job["permissions"] == {"contents" => "read", "security-events" => "write"}
 
 # docs-pages.yml deploys the DocC site. It may run only for pushes to main or
 # by hand, never for a pull request, and only its deploy job, whose sole step is
@@ -381,7 +390,7 @@ fail!("claude-code-review.yml must use the exact reviewed job permissions") unle
   claude_review_job["permissions"] == expected_claude_permissions
 expected_checkout_step = {
   "name" => "Checkout repository",
-  "uses" => "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5",
+  "uses" => "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
   "with" => {"fetch-depth" => 1, "persist-credentials" => false},
 }
 claude_review_steps = claude_review_job.fetch("steps")
@@ -392,7 +401,7 @@ fail!("claude-code-review.yml step inventory must be exact") unless
     claude_review_steps.fetch(1).slice("name", "id", "uses") == {
       "name" => "Run Claude Code Review",
       "id" => "claude-review",
-      "uses" => "anthropics/claude-code-action@1298632ce7736903d02a1435002705aa2a594a6c",
+      "uses" => "anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23",
     }
 expected_claude_review_inputs = {
   "claude_code_oauth_token" => "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}",
@@ -449,7 +458,7 @@ fail!("claude.yml step inventory must be exact") unless
     interactive_claude_steps.fetch(1).slice("name", "id", "uses") == {
       "name" => "Run Claude Code",
       "id" => "claude",
-      "uses" => "anthropics/claude-code-action@1298632ce7736903d02a1435002705aa2a594a6c",
+      "uses" => "anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23",
     }
 expected_interactive_claude_inputs = {
   "claude_code_oauth_token" => "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}",
@@ -556,7 +565,7 @@ fail!("tag guard run body is missing") unless tag_guard_run.is_a?(String)
   fail!("tag guard is missing #{required.inspect}") unless tag_guard_run.include?(required)
 end
 
-expected_checkout = "actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5"
+expected_checkout = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
 
 [
   ["release-checks", release_checks],
@@ -730,7 +739,7 @@ fail!("macos matrix must contain only include") unless matrix.is_a?(Hash) && mat
 rows = matrix.fetch("include")
 fail!("macos matrix include must be an array") unless rows.is_a?(Array)
 lanes = rows.map { |row| row.is_a?(Hash) ? row["lane"] : nil }
-fail!("macos lanes must be [minimum, newest-stable]") unless lanes == ["minimum", "newest-stable"]
+fail!("macos lanes must be [minimum, shipping, newest-stable]") unless lanes == ["minimum", "shipping", "newest-stable"]
 
 expected_macos_test_branch = <<~'BASH'.chomp
   if [[ $RELEASE_TOOLCHAIN_LANE == minimum ]]; then
@@ -752,8 +761,8 @@ BASH
 # This closes shell-indirection and custom-action bypasses that command-pattern
 # matching cannot enumerate; the reviewed build step is validated in full below.
 expected_other_step_fingerprints = [
-  [nil, "c65f56c49a3c60ab4b32db846bbbe9c6adbe219ad18ad3ed536607646e09b893"],
-  ["Cache SwiftPM checkouts", "239c2f96bdc4a33df19621cf8c82a4d6bf7a75d43bad64dbeadfd877e5671cab"],
+  [nil, "3facce523aa8a0e29a937485282e18e07e2907c45914b4ce7745b674c765f3b7"],
+  ["Cache SwiftPM checkouts", "5c95c3f65a4f63f0c98702af32cee8c2c093365873ca302eb37261a739c64056"],
   ["Select and verify stable Xcode", "8803b99e5bf8a298edfc72ee540b0df979535657b20f60be8bc609368c0a11be"],
   ["Validate bounded dependency requirements", "4210504d7332ba7fee374c06fe59115445c94c4f1b08c4d52a44a43364294337"],
 ]
@@ -873,6 +882,20 @@ expected_minimum_apple_tuple = {
   "tvos-runtime" => "27.0",
   "visionos-runtime" => "27.0",
 }
+expected_shipping_apple_tuple = {
+  "lane" => "shipping",
+  "runner" => "xcode-27",
+  "selection" => "pinned-shipping",
+  "evidence-class" => "stable-release",
+  "developer-dir" => "/Applications/Xcode_27.1.app/Contents/Developer",
+  "xcode-version" => "27.1",
+  "xcode-build" => "27A9275",
+  "deployment-target" => "18.0",
+  "ios-runtime" => "27.1",
+  "watchos-runtime" => "27.1",
+  "tvos-runtime" => "27.1",
+  "visionos-runtime" => "27.1",
+}
 expected_newest_stable_apple_tuple = {
   "lane" => "newest-stable",
   "runner" => "xcode-27",
@@ -889,8 +912,10 @@ expected_newest_stable_apple_tuple = {
 }
 fail!("Reusable Swift gate minimum Apple toolchain tuple must be exact Xcode 27.0") unless
   rows.fetch(0) == expected_minimum_apple_tuple
+fail!("Reusable Swift gate shipping Apple toolchain tuple must be exact Xcode 27.1") unless
+  rows.fetch(1) == expected_shipping_apple_tuple
 fail!("Reusable Swift gate newest-stable Apple toolchain tuple must be exact") unless
-  rows.fetch(1) == expected_newest_stable_apple_tuple
+  rows.fetch(2) == expected_newest_stable_apple_tuple
 
 [
   ["Reusable Swift gate matrix", swift_gate_source, "xcode-build: '27A266a'", 1],
@@ -900,6 +925,8 @@ fail!("Reusable Swift gate newest-stable Apple toolchain tuple must be exact") u
   fail!("#{label} must source-quote Xcode build identity '27A266a'") unless
     workflow_source.scan(required).length == count
 end
+fail!("Reusable Swift gate matrix must source-quote Xcode build identity '27A9275'") unless
+  swift_gate_source.scan("xcode-build: '27A9275'").length == 1
 
 expected_minimum_exports = [
   "export RELEASE_DEVELOPER_DIR=/Applications/Xcode_27.0.app/Contents/Developer",
@@ -928,6 +955,21 @@ expected_activation_tuple = [
 ]
 expected_activation_tuple.each do |required|
   fail!("activation minimum Apple toolchain tuple must be exact Xcode 27.0") unless
+    activation_source.scan(required).length == 1
+end
+
+expected_shipping_activation_tuple = [
+  '${RELEASE_TOOLCHAIN_SELECTION:-} != pinned-shipping',
+  '$RELEASE_DEVELOPER_DIR != /Applications/Xcode_27.1.app/Contents/Developer',
+  '$RELEASE_XCODE_VERSION != 27.1',
+  '$RELEASE_XCODE_BUILD != 27A9275',
+  '${RELEASE_IOS_RUNTIME:-} != 27.1',
+  '${RELEASE_WATCHOS_RUNTIME:-} != 27.1',
+  '${RELEASE_TVOS_RUNTIME:-} != 27.1',
+  '${RELEASE_VISIONOS_RUNTIME:-} != 27.1',
+]
+expected_shipping_activation_tuple.each do |required|
+  fail!("activation shipping Apple toolchain tuple must be exact Xcode 27.1") unless
     activation_source.scan(required).length == 1
 end
 
@@ -980,10 +1022,10 @@ end
 # messages, while these canonical fingerprints cover every remaining parsed
 # workflow, job, and step control surface without depending on shell spellings.
 complete_workflow_fingerprints = {
-  "release" => "31d80ff11c526d269a3b56bfab56384d1296a57f22e47a90dad7e164a1e7eea5",
+  "release" => "ba9a44483df65d05a0bcde82623d0ff778cc3203c484ba3a36528c6dc999130e",
   "Swift compatibility" => "bf5c867fd4908c5b0fde16f044147c76b1816957ea53d61664caa62a15a60be9",
-  "Reusable Swift gate" => "7162e7fb119b5f8c944e2c38793bee36a960ca071e8c52beb9a24066f74bd28b",
-  "DocC" => "5279c4b7895ea41f5e8168b1b624d7f7647ea63e14b7072c8a37a561d3a53eaa",
+  "Reusable Swift gate" => "642f8ec3319fe7254ed28ea772f7608733f18ca481ec168f33749085a2439b19",
+  "DocC" => "cb757f579c65edfde3df9c4c50d4821bb4b6c952a8953cd6963dc10ff9606129",
 }
 [
   ["release", workflow],

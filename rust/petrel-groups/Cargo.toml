@@ -1,0 +1,55 @@
+[package]
+name = "petrel-groups"
+description = "Atmosphere Groups (org.atgrp.*) Lexicon overlay and GroupHostClient for Petrel."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../README.md"
+keywords = ["atproto", "bluesky", "groups", "spaces", "oauth"]
+categories = ["api-bindings", "authentication", "network-programming"]
+
+[lib]
+doctest = false
+
+[features]
+default = ["native"]
+native = ["petrel/native"]
+# Opt-in: exposes the 65 unstable host-specific `org.atgrp.internal.<endpoint>` modules.
+internal = []
+wasm = [
+    "getrandom/js",
+    "petrel-core/wasm",
+    "petrel-crypto/wasm",
+    "petrel-api/wasm",
+    "petrel/wasm",
+]
+
+[dependencies]
+petrel-core = { workspace = true }
+petrel-crypto = { workspace = true }
+petrel-api = { workspace = true, features = ["com_atproto"] }
+petrel-oauth-scopes = { workspace = true }
+petrel = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+http = { workspace = true }
+bytes = { workspace = true }
+url = { workspace = true }
+zeroize = { workspace = true }
+web-time = { workspace = true }
+tracing = { workspace = true }
+getrandom = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+axum = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time", "net"] }
+tempfile = { workspace = true }
+
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dev-dependencies]
+wasm-bindgen-test = { workspace = true }
+
+[lints]
+workspace = true

@@ -158,17 +158,18 @@ struct DIDResolutionDocumentTests {
         #expect(document.pdsEndpoint?.absoluteString == "https://first.example.com")
     }
 
-    @Test("A service endpoint must be an https origin, or http on loopback, and nothing more")
+    @Test("A service endpoint must be an https origin, with loopback gated behind allowLoopback")
     func serviceEndpointValidation() throws {
         let accepted = [
             "https://pds.example.com", "https://pds.example.com/", "https://pds.example.com:8443",
-            "http://localhost:2583", "http://127.0.0.1:2583", "HTTPS://pds.example.com",
+            "HTTPS://pds.example.com",
         ]
         let rejected = [
             "http://pds.example.com", "ftp://pds.example.com", "pds.example.com", "",
             "https://user:pass@pds.example.com", "https://user@pds.example.com",
             "https://pds.example.com/xrpc", "https://pds.example.com?x=1", "https://pds.example.com#frag",
             "https://", "javascript:alert(1)", "file:///etc/passwd",
+            "http://localhost:2583", "http://127.0.0.1:2583", "http://[::1]:2583", "https://localhost:2583",
         ]
         for endpoint in accepted {
             let document = try decode(IdentityFixtures.document(did: did, pds: endpoint))
@@ -184,6 +185,8 @@ struct DIDResolutionDocumentTests {
                 try document.serviceEndpoint(.pds)
             }
         }
+        let loopbackDoc = try decode(IdentityFixtures.document(did: did, pds: "http://localhost:2583"))
+        #expect(try loopbackDoc.serviceEndpoint(.pds, allowLoopback: true).absoluteString == "http://localhost:2583")
     }
 
     // MARK: Handle

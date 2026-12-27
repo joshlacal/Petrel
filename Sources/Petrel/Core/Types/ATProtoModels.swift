@@ -193,6 +193,16 @@ public struct Session: Codable, Equatable, Sendable {
     /// tracking have an empty set.
     public let grantedScopes: Set<String>
 
+    /// The DID of the member who approved this session when acting as a group
+    /// account (`group-host` OAuth `member` claim), or `nil` for personal sessions
+    /// and sessions persisted before group-member tracking.
+    public let member: String?
+
+    /// Alias for ``member`` naming its role in delegated group sessions.
+    public var approvingMemberDID: String? {
+        member
+    }
+
     /// Whether the token has expired
     public var isExpired: Bool {
         PetrelClock.now() > createdAt.addingTimeInterval(expiresIn)
@@ -221,7 +231,8 @@ public struct Session: Codable, Equatable, Sendable {
         expiresIn: TimeInterval,
         tokenType: TokenType,
         did: String,
-        grantedScopes: Set<String> = []
+        grantedScopes: Set<String> = [],
+        member: String? = nil
     ) {
         self.accessToken = accessToken
         self.refreshToken = refreshToken
@@ -230,6 +241,7 @@ public struct Session: Codable, Equatable, Sendable {
         self.tokenType = tokenType
         self.did = did
         self.grantedScopes = grantedScopes
+        self.member = member
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -240,6 +252,7 @@ public struct Session: Codable, Equatable, Sendable {
         case tokenType
         case did
         case grantedScopes
+        case member
     }
 
     public init(from decoder: Decoder) throws {
@@ -252,6 +265,8 @@ public struct Session: Codable, Equatable, Sendable {
         did = try container.decode(String.self, forKey: .did)
         // Sessions persisted before granted-scope tracking have no stored set.
         grantedScopes = try container.decodeIfPresent(Set<String>.self, forKey: .grantedScopes) ?? []
+        // Sessions persisted before group-member tracking have no stored member claim.
+        member = try container.decodeIfPresent(String.self, forKey: .member)
     }
 }
 

@@ -24,3 +24,7 @@ dependencyResolutionManagement {
 rootProject.name = "petrel-kotlin"
 include(":petrel-ozone-kotlin")
 project(":petrel-ozone-kotlin").projectDir = file("ozone")
+include(":petrel-groups-kotlin")
+project(":petrel-groups-kotlin").projectDir = file("groups")
+include(":petrel-groups-internal-kotlin")
+project(":petrel-groups-internal-kotlin").projectDir = file("groups-internal")

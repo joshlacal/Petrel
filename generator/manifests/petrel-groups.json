@@ -1,0 +1,34 @@
+{
+  "$comment": "Generation manifest for PetrelGroups: the 32 public Atmosphere Groups (org.atgrp.* + org.atgrp.mod.*) lexicons plus the shared view-defs lexicon org.atgrp.internal.defs (required by org.atgrp.defs, org.atgrp.mod.defs, and org.atgrp.mod.querySubjectHistory). For Rust, all 98 lexicons live in one crate with the 65 unstable org.atgrp.internal.* endpoint modules gated behind #[cfg(feature = \"internal\")]. Swift and Kotlin place the 65 unstable internal endpoints in the separate opt-in PetrelGroupsInternal overlay (generator/manifests/petrel-groups-internal.json).",
+  "package": {
+    "kind": "overlay",
+    "name": "PetrelGroups"
+  },
+  "lexicons": {
+    "emit": ["generator/lexicons-groups"],
+    "reference": ["petrel:core"],
+    "exclude_namespaces": ["org.atgrp.internal"],
+    "include_ids": ["org.atgrp.internal.defs"]
+  },
+  "swift": {
+    "output": "Sources/PetrelGroups/Generated",
+    "inlinable_new_codable": "none",
+    "concrete_new_codable_decode": true
+  },
+  "kotlin": {
+    "output": "kotlin/groups/src/main/kotlin/blue/catbird/petrel/generated"
+  },
+  "rust": {
+    "output": "rust/petrel-groups/src/generated",
+    "crate": "petrel_groups",
+    "crate_path": "crate::generated",
+    "reference_crate": "petrel_api::generated",
+    "exclude_namespaces": [],
+    "feature_gates": {
+      "org/atgrp/internal": {
+        "feature": "internal",
+        "exclude": ["defs"]
+      }
+    }
+  }
+}

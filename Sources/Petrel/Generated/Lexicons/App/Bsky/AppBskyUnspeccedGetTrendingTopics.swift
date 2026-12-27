@@ -40,6 +40,7 @@ public struct AppBskyUnspeccedGetTrendingTopics {
             self.suggested = suggested
         }
 
+        @_optimize(size)
         public init(from decoder: Decoder) throws {
             let strict = decoder.isATProtoStrictDecoding
             if let unionDecoder = decoder as? ATProtoUnionMemberDecoder {
@@ -57,6 +58,7 @@ public struct AppBskyUnspeccedGetTrendingTopics {
             }
         }
 
+        @_optimize(size)
         public init(
             _lexiconContainer container: KeyedDecodingContainer<LexiconCodingKey>,
             strict _: Bool,
@@ -66,14 +68,16 @@ public struct AppBskyUnspeccedGetTrendingTopics {
             suggested = try container.decode([AppBskyUnspeccedDefs.TrendingTopic].self, forKey: "suggested")
         }
 
+        @_optimize(size)
         public func encode(to encoder: Encoder) throws {
             try _encode(to: encoder, withTypeTag: nil)
         }
 
+        @_optimize(size)
         public func _encode(to encoder: Encoder, withTypeTag typeTag: String?) throws {
-            var container = encoder.container(keyedBy: CodingKeys.self)
-            try container.encode(topics, forKey: .topics)
-            try container.encode(suggested, forKey: .suggested)
+            var container = encoder.container(keyedBy: LexiconCodingKey.self)
+            try container.encode(topics, forKey: "topics")
+            try container.encode(suggested, forKey: "suggested")
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
@@ -124,53 +128,10 @@ public struct AppBskyUnspeccedGetTrendingTopics {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeNewCodable<D: JSONDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_topics: [AppBskyUnspeccedDefs.TrendingTopic]?
-                var _nc_suggested: [AppBskyUnspeccedDefs.TrendingTopic]?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .topics:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_topics = try valueDecoder.decode([AppBskyUnspeccedDefs.TrendingTopic].self)
-                    case .suggested:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_suggested = try valueDecoder.decode([AppBskyUnspeccedDefs.TrendingTopic].self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_topics else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("topics", at: structDecoder.codingPath)
-                }
-                guard let _nc_suggested else {
-                    try _LexiconNewCodableHelpers.throwMissingRequiredField("suggested", at: structDecoder.codingPath)
-                }
-                return Self(
-                    topics: _nc_topics,
-                    suggested: _nc_suggested
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
         @_optimize(size)
         public static func _decodeNewCodable(
             from decoder: inout JSONParserDecoder,
-            hidingTypeTag: Bool
+            hidingTypeTag _: Bool
         ) throws(CodingError.Decoding) -> Self {
             return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
                 var _nc_topics: [AppBskyUnspeccedDefs.TrendingTopic]?
@@ -214,6 +175,7 @@ public struct AppBskyUnspeccedGetTrendingTopics {
         }
 
         @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
         public func _encodeNewCodable(
             to encoder: inout JSONDirectEncoder,
             withTypeTag typeTag: String?
@@ -225,130 +187,6 @@ public struct AppBskyUnspeccedGetTrendingTopics {
                     try d._encodePreformatted(",\"$type\":", value: typeTag)
                 }
             }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @inline(never)
-        @_optimize(size)
-        public static func _decodeDAGCBOR<D: CBORDecoderProtocol & ~Escapable>(
-            from decoder: inout D,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder.decodeStruct { structDecoder throws(CodingError.Decoding) in
-                var _nc_topics: [AppBskyUnspeccedDefs.TrendingTopic]?
-                var _nc_suggested: [AppBskyUnspeccedDefs.TrendingTopic]?
-                var _ncSeen: UInt32 = 0
-                var _field: _NewCodableFields = ._petrelUnknown
-                try structDecoder._decodeEachFieldCompact { fieldDecoder throws(CodingError.Decoding) in
-                    _field = try fieldDecoder.decode(_NewCodableFields.self)
-                } andValue: { valueDecoder throws(CodingError.Decoding) in
-                    switch _field {
-                    case .topics:
-                        if (_ncSeen & (1 << 0)) != 0 { return }
-                        _ncSeen |= 1 << 0
-                        _nc_topics = try valueDecoder.decode([AppBskyUnspeccedDefs.TrendingTopic].self)
-                    case .suggested:
-                        if (_ncSeen & (1 << 1)) != 0 { return }
-                        _ncSeen |= 1 << 1
-                        _nc_suggested = try valueDecoder.decode([AppBskyUnspeccedDefs.TrendingTopic].self)
-                    case ._petrelDollarType:
-                        break
-                    case ._petrelUnknown:
-                        break
-                    }
-                }
-                guard let _nc_topics else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("topics", at: structDecoder.codingPath)
-                }
-                guard let _nc_suggested else {
-                    try _LexiconCBORHelpers.throwMissingRequiredField("suggested", at: structDecoder.codingPath)
-                }
-                return Self(
-                    topics: _nc_topics,
-                    suggested: _nc_suggested
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public static func _decodeDAGCBOR(
-            from decoder: inout CBORParserDecoder,
-            hidingTypeTag _: Bool
-        ) throws(CodingError.Decoding) -> Self {
-            return try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
-                var _nc_topics: [AppBskyUnspeccedDefs.TrendingTopic]?
-                var _nc_suggested: [AppBskyUnspeccedDefs.TrendingTopic]?
-                var _ncSeen: UInt32 = 0
-                while _c.hasMore {
-                    switch try _d._readFieldKey(_NewCodableFields.self, cursor: &_c) {
-                    case .topics:
-                        if (_ncSeen & (1 << 0)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 0
-                            _nc_topics = try _d.decode([AppBskyUnspeccedDefs.TrendingTopic].self)
-                        }
-                    case .suggested:
-                        if (_ncSeen & (1 << 1)) != 0 {
-                            try _d._skipUnknownValue(&_c)
-                        } else {
-                            _ncSeen |= 1 << 1
-                            _nc_suggested = try _d.decode([AppBskyUnspeccedDefs.TrendingTopic].self)
-                        }
-                    case ._petrelDollarType:
-                        try _d._skipUnknownValue(&_c)
-                    case ._petrelUnknown:
-                        try _d._skipUnknownValue(&_c)
-                    }
-                    _c.hasMore = try _d._advanceObjectField(&_c)
-                }
-                if _slowPath((_ncSeen & 0x3) != 0x3) {
-                    try _LexiconCBORHelpers.throwMissingRequiredField(
-                        missingBit: (0x3 & ~_ncSeen).trailingZeroBitCount,
-                        nulSeparatedNames: "topics\0suggested",
-                        at: _d.codingPath
-                    )
-                }
-                return Self(
-                    topics: _nc_topics.unsafelyUnwrapped,
-                    suggested: _nc_suggested.unsafelyUnwrapped
-                )
-            }
-        }
-
-        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-        @_optimize(size)
-        public func _encodeDAGCBOR(
-            to encoder: inout CBORDirectEncoder,
-            withTypeTag typeTag: String?
-        ) throws(CodingError.Encoding) {
-            var _mapCount = 2
-            _mapCount &+= (typeTag != nil ? 1 : 0)
-            try encoder._beginCanonicalMap(count: _mapCount, estimatedCapacity: 43)
-            if let typeTag {
-                encoder._appendPreformattedCBOR("\u{65}$type")
-                try encoder.encodeString(typeTag)
-            }
-            encoder._appendPreformattedCBOR("\u{66}topics")
-            try encoder.encode(topics)
-            encoder._appendPreformattedCBOR("\u{69}suggested")
-            try encoder.encode(suggested)
-            encoder._endCanonicalMap()
-        }
-
-        public func toCBORValue() throws -> Any {
-            var map = OrderedCBORMap(minimumCapacity: 2)
-            let topicsValue = try topics.toCBORValue()
-            map.append(key: "topics", value: topicsValue)
-            let suggestedValue = try suggested.toCBORValue()
-            map.append(key: "suggested", value: suggestedValue)
-            return map
-        }
-
-        private enum CodingKeys: String, CodingKey {
-            case topics
-            case suggested
         }
     }
 }
@@ -409,35 +247,21 @@ public extension ATProtoClient.App.Bsky.Unspecced {
 }
 
 @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
-extension AppBskyUnspeccedGetTrendingTopics.Output: _LexiconObjectNewCodable, _LexiconObjectCBORCodable {}
+extension AppBskyUnspeccedGetTrendingTopics.Output: _LexiconObjectNewCodable {}
 
 extension AppBskyUnspeccedGetTrendingTopics.Output: _PetrelFastJSONCodable {
+    @_optimize(size)
     public static func _petrelFastDecodeJSON(from data: Data) throws -> Self? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.decodeNewCodable(Self.self, from: data)
+            return try PetrelJSON._fastDecodeHook(Self.self, from: data)
         }
         return nil
     }
 
+    @_optimize(size)
     public func _petrelFastEncodeJSON() throws -> Data? {
         if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelJSON.encodeNewCodable(self)
-        }
-        return nil
-    }
-}
-
-extension AppBskyUnspeccedGetTrendingTopics.Output: _PetrelFastDAGCBORCodable {
-    public static func _petrelFastDecodeDAGCBOR(from bytes: RawSpan) throws -> Self? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.decodeNewCodable(Self.self, from: bytes)
-        }
-        return nil
-    }
-
-    public func _petrelFastEncodeDAGCBOR() throws -> Data? {
-        if #available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *) {
-            return try PetrelDAGCBOR.encodeNewCodable(self)
+            return try PetrelJSON._fastEncodeHook(self)
         }
         return nil
     }

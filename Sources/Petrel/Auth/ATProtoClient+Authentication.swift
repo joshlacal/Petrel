@@ -13,7 +13,7 @@ import Foundation
 #endif
 
 public extension ATProtoClient {
-    private func authenticationManager() async throws -> AuthManager {
+    internal func authenticationManager() async throws -> AuthManager {
         guard let manager = await networkService.authenticationProvider as? AuthManager else {
             throw OAuthConfigurationError.unsupportedByAuthMode
         }

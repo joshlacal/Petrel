@@ -1,0 +1,113 @@
+{%- from 'objectMembers.jinja' import object_members -%}
+{% if is_type_alias %}
+    public typealias Output = {{ type_alias_target }}
+{% elif is_binary %}
+    public struct Output: ATProtocolCodable {
+        public let data: Data
+
+        public init(data: Data) {
+            self.data = data
+        }
+
+        @_optimize(size)
+        public init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.data = try container.decode(Data.self, forKey: .data)
+        }
+
+        @_optimize(size)
+        public func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(data, forKey: .data)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        {% if inlinable_new_codable %}@usableFromInline
+        {% endif %}internal enum _NewCodableFields: JSONOptimizedCodingField, _JSONRawKeyDecodingField {
+            case data
+            case _petrelUnknown
+
+            @_transparent
+            {% if inlinable_new_codable %}@usableFromInline
+            {% endif %}var staticString: StaticString {
+                switch self {
+                case .data: "data"
+                // Decode-only classification: generated encoders never encode `._petrelUnknown`.
+                case ._petrelUnknown: "$petrelUnknownField"
+                }
+            }
+
+            @inline(never)
+            {% if inlinable_new_codable %}@usableFromInline
+            {% endif %}static func _fieldRawBytes(_ _base: UnsafePointer<UInt8>, count _count: Int) throws(CodingError.Decoding) -> _NewCodableFields {
+                #if _endian(little)
+                if _count == 4, _NewCodableMacroSupport.loadU32(_base) == 0x61746164 { return Self.data }
+                #else
+                if _count == 4, _NewCodableMacroSupport.rawBytesEqual(_base, "data", count: 4) { return Self.data }
+                #endif
+                return Self._petrelUnknown
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        {% if inlinable_new_codable %}@_optimize(size)
+        @inlinable
+        {% else %}@inline(never)
+        @_optimize(size)
+        {% endif %}public static func decode(from decoder: inout some JSONDecoderProtocol & ~Escapable) throws(CodingError.Decoding) -> Output {
+            try _LexiconUnionNewCoding.decodeFromGeneric(Self.self, from: &decoder)
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        {% if inlinable_new_codable %}@inlinable
+        {% endif %}public static func decode(from decoder: inout JSONParserDecoder) throws(CodingError.Decoding) -> Output {
+            try decoder._decodeStructFast { _d, _c throws(CodingError.Decoding) in
+                var decodedData: Data?
+                var _ncSeenData = false
+                while _c.hasMore {
+                    switch try _d._readFieldKey(_NewCodableFields.self) {
+                    case .data:
+                        if _ncSeenData {
+                            try _d._skipUnknownValue(&_c)
+                        } else {
+                            _ncSeenData = true
+                            decodedData = try _LexiconNewCodableHelpers.decodeRequiredDataFast(name: "data", from: &_d)
+                        }
+                    case ._petrelUnknown:
+                        try _d._skipUnknownValue(&_c)
+                    }
+                    _c.hasMore = try _d._advanceObjectField(&_c)
+                }
+                guard let decodedData else {
+                    throw CodingError.dataCorrupted(at: _d.codingPath, debugDescription: "Missing required property 'data'")
+                }
+                return Output(data: decodedData)
+            }
+        }
+
+        @available(macOS 26, iOS 26, tvOS 26, watchOS 26, visionOS 26, *)
+        @_optimize(size)
+        {% if inlinable_new_codable %}@inlinable
+        {% endif %}public func encode(to encoder: inout JSONDirectEncoder) throws(CodingError.Encoding) {
+            try encoder.encodeDictionary { d throws(CodingError.Encoding) in
+                let encoded = data.base64EncodedString()
+                d._reserveCompactCapacity(encoded.utf8.count &+ 16)
+                try d._encodePreformatted("\"data\":", value: encoded)
+            }
+        }
+
+        @_optimize(size)
+        public func toCBORValue() throws -> Any {
+            return data
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case data
+        }
+    }
+{% else %}
+    public struct Output: ATProtocolCodable, _LexiconObjectCodable {
+{{ object_members(properties, ctx) }}
+    }
+{% endif %}

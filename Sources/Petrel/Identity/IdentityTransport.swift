@@ -94,6 +94,7 @@ public protocol IdentityHTTPTransport: Sendable {
 ///   reads as the status it carries.
 public final class HardenedIdentityHTTPTransport: IdentityHTTPTransport {
     private let userAgent: String?
+    private let allowsLoopback: Bool
     private let redirectingSession: URLSession
     private let redirectingDelegate: HardenedURLSessionDelegate
     private let directSession: URLSession
@@ -104,15 +105,24 @@ public final class HardenedIdentityHTTPTransport: IdentityHTTPTransport {
     ///   - userAgent: An optional `User-Agent` header value.
     ///   - requirePinnedPeerVerification: When `true`, refuses remote HTTPS connections unless
     ///     the final connected peer IP address is verified against preflight DNS answers.
-    public init(userAgent: String? = nil, requirePinnedPeerVerification: Bool = false) {
+    ///   - allowsLoopback: Whether loopback hosts (`localhost`, `127.0.0.1`, `::1`) are permitted.
+    ///     Defaults to `NetworkService.defaultAllowsLoopback`.
+    public init(
+        userAgent: String? = nil,
+        requirePinnedPeerVerification: Bool = false,
+        allowsLoopback: Bool = NetworkService.defaultAllowsLoopback
+    ) {
         self.userAgent = userAgent
+        self.allowsLoopback = allowsLoopback
         (redirectingSession, redirectingDelegate) = Self.makeSession(
             allowsRedirects: true,
-            requirePinnedPeerVerification: requirePinnedPeerVerification
+            requirePinnedPeerVerification: requirePinnedPeerVerification,
+            allowsLoopback: allowsLoopback
         )
         (directSession, directDelegate) = Self.makeSession(
             allowsRedirects: false,
-            requirePinnedPeerVerification: requirePinnedPeerVerification
+            requirePinnedPeerVerification: requirePinnedPeerVerification,
+            allowsLoopback: allowsLoopback
         )
     }
 
@@ -133,7 +143,8 @@ public final class HardenedIdentityHTTPTransport: IdentityHTTPTransport {
 
     private static func makeSession(
         allowsRedirects: Bool,
-        requirePinnedPeerVerification: Bool = false
+        requirePinnedPeerVerification: Bool = false,
+        allowsLoopback: Bool = NetworkService.defaultAllowsLoopback
     ) -> (URLSession, HardenedURLSessionDelegate) {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
@@ -149,7 +160,8 @@ public final class HardenedIdentityHTTPTransport: IdentityHTTPTransport {
         let delegate = HardenedURLSessionDelegate(
             allowsRedirects: allowsRedirects,
             limits: .default,
-            requirePinnedPeerVerification: requirePinnedPeerVerification
+            requirePinnedPeerVerification: requirePinnedPeerVerification,
+            allowsLoopback: allowsLoopback
         )
         #if DEBUG && canImport(Network) && canImport(Security)
             if let fixture = delegate.fixtureTransport {
@@ -193,7 +205,10 @@ public final class HardenedIdentityHTTPTransport: IdentityHTTPTransport {
                 defer { withExtendedLifetime(self) {} }
                 let approvedAddresses: Set<String>?
                 if !permittedByFixture {
-                    approvedAddresses = try await NetworkService.validateAndResolveURL(url)
+                    approvedAddresses = try await NetworkService.validateAndResolveURL(
+                        url,
+                        allowLoopback: self.allowsLoopback
+                    )
                 } else {
                     approvedAddresses = nil
                 }

@@ -12,8 +12,32 @@ public struct SwiftGenerator {
 
     var swiftOptions: JSONObject { lexicons.manifest.swift ?? JSONObject() }
 
-    /// `concrete_new_codable_decode` (default false), as `normalize_concrete_new_codable_decode`.
-    var concreteDecode: Bool { swiftOptions["concrete_new_codable_decode"]?.boolValue ?? false }
+    /// Default `swift.output` path declared in the manifest, if present.
+    public var swiftOutputDirectory: String? { swiftOptions["output"]?.stringValue }
+
+    /// `concrete_new_codable_decode` (default true).
+    var concreteDecode: Bool { swiftOptions["concrete_new_codable_decode"]?.boolValue ?? true }
+
+    /// `swift.extra_imports` (parent overlay modules imported by generated overlay files).
+    func extraImports() throws -> [String] {
+        try Manifest.strings(swiftOptions["extra_imports"], "swift.extra_imports")
+    }
+
+    private func computeCborReachable() -> Set<String> {
+        let emitJSON = lexicons.emit.map(\.json)
+        let refJSON = lexicons.reference.map(\.json)
+        let allJSON = emitJSON + refJSON
+        var cborReachable = computeCborReachableDefs(allJSON, seeds: RegistryEmitter.hotCoreUnknownTypes)
+        if lexicons.manifest.kind == .overlay && !refJSON.isEmpty {
+            cborReachable = pruneCrossModuleNonCborOverlayDefs(
+                emit: emitJSON,
+                reference: refJSON,
+                cborReachable: cborReachable,
+                seeds: RegistryEmitter.hotCoreUnknownTypes
+            )
+        }
+        return cborReachable
+    }
 
     /// Whether any hot core type falls under `inlinable_new_codable`. Only "none" (the core
     /// manifest's value) and "all" are ported; a namespace list is rejected rather than guessed.
@@ -34,23 +58,27 @@ public struct SwiftGenerator {
     /// instead (`Client/ATProtoClient+<Package>.swift`, `Client/<Package>Lexicons.swift`).
     public func wholeTreeFiles() throws -> [(path: String, content: String)] {
         let registry = lexicons.swiftTypeRegistry
+        let cborReachable = computeCborReachable()
         let files: [(String, String)]
         switch lexicons.manifest.kind {
         case .core:
             files = [
                 ("Core/Types/ATProtocolUnknownRegistry.swift",
-                 RegistryEmitter.render(registry: registry, inlinable: try inlinableRegistry(registry), concrete: concreteDecode)),
+                 RegistryEmitter.render(registry: registry, inlinable: try inlinableRegistry(registry), concrete: concreteDecode, cborReachableDefs: cborReachable)),
                 ("Client/ATProtoClient+Generated.swift", ClientEmitter.renderClient(lexicons.emitNamespaceTree)),
                 ("Compatibility/Petrel020Compatibility.swift", ClientEmitter.renderCompatibility()),
             ]
         case .overlay:
             let package = lexicons.manifest.packageName
+            let imports = try extraImports()
             files = [
                 ("Client/ATProtoClient+\(package).swift",
                  OverlayEmitter.renderClient(packageName: package, emit: lexicons.emitNamespaceTree,
                                              reference: lexicons.referenceNamespaceTree,
-                                             coreNamespaceRoots: lexicons.coreNamespaceRoots)),
-                ("Client/\(package)Lexicons.swift", OverlayEmitter.renderRegistration(packageName: package, registry: registry)),
+                                             coreNamespaceRoots: lexicons.coreNamespaceRoots,
+                                             extraImports: imports)),
+                ("Client/\(package)Lexicons.swift",
+                 OverlayEmitter.renderRegistration(packageName: package, registry: registry, extraImports: imports)),
             ]
         }
         return try files.map { path, body in
@@ -74,15 +102,10 @@ public struct SwiftGenerator {
         return (output, "\(typeName).swift", content)
     }
 
-    /// One template call made while generating a lexicon file, for comparing against renders
-    /// recorded from the Python generator.
-    public typealias RenderObserver = (_ lexiconID: String, _ template: String, _ context: TemplateDict, _ output: String) -> Void
-
-    /// The per-lexicon files (`Lexicons/<Namespace>/<Type>.swift`), as `SwiftCodeGenerator.convert()`
-    /// returns them: no header yet and not yet formatted. Mirrors
-    /// `generate_swift_from_lexicons_recursive`: every emitted and referenced definition is
-    /// registered with the cycle detector first, then each emitted lexicon is converted in order.
-    public func lexiconBodies(templatesDirectory: String, observe: RenderObserver? = nil) throws -> [(id: String, path: String, body: String)] {
+    /// The per-lexicon files (`Lexicons/<Namespace>/<Type>.swift`), without the generated header
+    /// and not yet formatted. Every emitted and referenced definition is registered with the
+    /// cycle detector first, then each emitted lexicon is converted in order.
+    public func lexiconBodies(templatesDirectory: String? = nil) throws -> [(id: String, path: String, body: String)] {
         let cycles = CycleDetector()
         for document in lexicons.emit + lexicons.reference {
             for (name, schema) in document.definitions.entries {
@@ -95,7 +118,12 @@ public struct SwiftGenerator {
             }
         }
         cycles.detectCycles()
-        let hot = computeDagCborHotDefs((lexicons.emit + lexicons.reference).map(\.json), seeds: RegistryEmitter.hotCoreUnknownTypes)
+        let allJSON = (lexicons.emit + lexicons.reference).map(\.json)
+        let hot = computeDagCborHotDefs(allJSON, seeds: RegistryEmitter.hotCoreUnknownTypes)
+        let cborReachable = computeCborReachable()
+        let extraHotSeeds = try Manifest.strings(swiftOptions["hot_json_spec_seed_defs"], "swift.hot_json_spec_seed_defs")
+        let hotJsonSpec = computeHotJsonSpecDefs(allJSON, seeds: hotJsonSpecSeedDefs + extraHotSeeds)
+        let overlayExtraImports = try extraImports()
 
         let swift = swiftOptions
         var overrides: [String: [String: String]] = [:]
@@ -111,13 +139,13 @@ public struct SwiftGenerator {
         }
         let inlinable: Bool
         switch swift["inlinable_new_codable"] {
-        case .string("none")?, .bool(false)?: inlinable = false
+        case nil, .string("none")?, .bool(false)?: inlinable = false
         case .string("all")?, .bool(true)?: inlinable = true
         default:
             throw LexiconModelError.invalidManifest("swift.inlinable_new_codable: only \"none\" and \"all\" are supported by the Swift generator so far")
         }
 
-        let templates = SwiftTemplates(templatesDirectory: templatesDirectory)
+        let templates = templatesDirectory.map(SwiftTemplates.init(templatesDirectory:)) ?? SwiftTemplates()
         var bodies: [(id: String, path: String, body: String)] = []
         var paths: Set<String> = []
         for document in lexicons.emit {
@@ -128,14 +156,22 @@ public struct SwiftGenerator {
             options.propertyTypeOverrides = overrides.removeValue(forKey: id) ?? [:]
             options.inlinableNewCodable = inlinable
             options.concreteNewCodableDecode = concreteDecode
-            let generator = LexiconFileGenerator(lexicon: document.json, templates: templates, cycles: cycles, hotDagCborDefs: hot, options: options)
-            if let observe {
-                generator.recorder = { template, context, output in observe(id, template, context, output) }
-            }
+            let generator = LexiconFileGenerator(
+                lexicon: document.json,
+                templates: templates,
+                cycles: cycles,
+                hotDagCborDefs: hot,
+                cborReachableDefs: cborReachable,
+                hotJsonSpecDefs: hotJsonSpec,
+                options: options
+            )
             var body = try generator.convert()
             if lexicons.manifest.kind == .overlay, let range = body.range(of: "import Foundation") {
-                // Overlay files compile in a separate module and need the core import.
-                body.replaceSubrange(range, with: "import Foundation\nimport Petrel")
+                // Overlay files compile in a separate module and need the core import
+                // (plus any parent overlay modules declared via `swift.extra_imports`).
+                let imports = (["import Foundation", "import Petrel"] + overlayExtraImports.map { "import \($0)" })
+                    .joined(separator: "\n")
+                body.replaceSubrange(range, with: imports)
             }
             let path = "Lexicons/\(Naming.namespacePath(id))/\(Naming.camelCase(id)).swift"
             guard paths.insert(path).inserted else {
@@ -144,13 +180,13 @@ public struct SwiftGenerator {
             bodies.append((id, path, body))
         }
         if !overrides.isEmpty {
-            throw LexiconModelError.invalidManifest("swift.property_type_overrides names lexicons this manifest does not emit: \(Python.sorted(overrides.keys))")
+            throw LexiconModelError.invalidManifest("swift.property_type_overrides names lexicons this manifest does not emit: \(overrides.keys.sortedUTF8())")
         }
         return bodies
     }
 
     /// The per-lexicon files with the generated header, each accepted by swift-syntax.
-    public func lexiconFiles(templatesDirectory: String) throws -> [(path: String, content: String)] {
+    public func lexiconFiles(templatesDirectory: String? = nil) throws -> [(path: String, content: String)] {
         try lexiconBodies(templatesDirectory: templatesDirectory).map { _, path, body in
             let content = SwiftSource.withHeader(body)
             try SwiftSource.parse(content, path: path)

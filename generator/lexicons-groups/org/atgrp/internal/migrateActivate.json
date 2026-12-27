@@ -1,0 +1,50 @@
+{
+  "lexicon": 1,
+  "id": "org.atgrp.internal.migrateActivate",
+  "defs": {
+    "main": {
+      "type": "procedure",
+      "description": "Destination host: activate the migrated account once the PLC operation is live.",
+      "input": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["did"],
+          "properties": {
+            "did": {
+              "type": "string",
+              "format": "did"
+            }
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["spaces"],
+          "properties": {
+            "spaces": {
+              "type": "integer",
+              "description": "Spaces whose members' records are being read afresh."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "name": "NotYet",
+          "description": "The group's DID document doesn't yet name this host and the signing key made here: ask again once the directory catches up. Or the group wasn't taken in whole: take it in again first (migrateReceive)."
+        },
+        {
+          "name": "Copying",
+          "description": "The group is being taken in again: wait for that to end."
+        },
+        {
+          "name": "SourceUnreadable",
+          "description": "The group's DID document couldn't be read."
+        }
+      ]
+    }
+  }
+}

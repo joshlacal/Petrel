@@ -23,6 +23,7 @@ members = [
     "petrel-server",
     "petrel-plc",
     "petrel-spaces",
+    "petrel-groups",
     "petrel-firehose",
     "petrel-jetstream",
     "petrel-e2e",
@@ -49,6 +50,7 @@ petrel = { package = "petrel-atproto", path = "petrel-atproto", version = "0.1.0
 petrel-repo = { path = "petrel-repo", version = "0.1.0", default-features = false }
 petrel-lexicon = { path = "petrel-lexicon", version = "0.1.0", default-features = false }
 petrel-server = { path = "petrel-server", version = "0.1.0", default-features = false }
+petrel-groups = { path = "petrel-groups", version = "0.1.0", default-features = false }
 petrel-firehose = { path = "petrel-firehose", version = "0.1.0", default-features = false }
 
 # Serialization & text
@@ -62,7 +64,7 @@ thiserror = "2"
 
 # Crypto (RustCrypto 0.14 line for crypto-bigint >= 0.7.6 / RUSTSEC-2026-0387;
 # keep these types out of public APIs so sibling crates on 0.13 remain decoupled)
-sha2 = { version = "0.10", default-features = false, features = ["std"] }
+sha2 = { version = "0.11", default-features = false }
 hmac = { version = "0.13", default-features = false }
 blake3 = { version = "1.8", default-features = false, features = ["pure"] }
 p256 = { version = "0.14", default-features = false, features = ["ecdsa", "alloc", "precomputed-tables"] }

@@ -1,0 +1,129 @@
+{
+  "lexicon": 1,
+  "id": "org.atgrp.internal.importAccount",
+  "defs": {
+    "main": {
+      "type": "procedure",
+      "description": "Start moving an account that already exists on the network, on any server, here to become a group: check the account's proof that it hands its DID to this host, make it here switched off with new keys, and copy its whole repo and its files from its server. Answers with the credentials the account's PLC operation should name; once its server has signed one, completeImport finishes the move. The caller becomes the group's admin. Only a did:plc account, and never the caller's own. Starting again for an account the caller started on discards what the first start copied.",
+      "input": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "serviceJwt"
+          ],
+          "properties": {
+            "serviceJwt": {
+              "type": "string",
+              "description": "A service token from the account's own server (com.atproto.server.getServiceAuth), with this host's DID as aud and com.atproto.server.createAccount as lxm.",
+              "maxLength": 8192
+            },
+            "address": {
+              "type": "string",
+              "description": "The label of its address on this host; by default its handle's first label.",
+              "maxLength": 253
+            },
+            "keepKeys": {
+              "type": "array",
+              "maxLength": 4,
+              "items": {
+                "type": "ref",
+                "ref": "org.atgrp.internal.defs#keyRef"
+              },
+              "description": "The rotation keys to keep on the account's DID, of those checkImport lists as `otherKeys`, ahead of this host's: `recommendedCreds` names them, and completeImport wants them in the operation. Any other is taken off as it moves."
+            }
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "did",
+            "handle",
+            "address",
+            "displayName",
+            "records",
+            "blobs",
+            "recommendedCreds"
+          ],
+          "properties": {
+            "did": {
+              "type": "string",
+              "format": "did"
+            },
+            "handle": {
+              "type": "string",
+              "format": "handle",
+              "description": "Its handle once moved: its own domain if it has one that still names it, otherwise its address."
+            },
+            "address": {
+              "type": "string",
+              "description": "Its address here: one label under this host's handle domain."
+            },
+            "displayName": {
+              "type": "string"
+            },
+            "records": {
+              "type": "integer",
+              "description": "Records copied."
+            },
+            "blobs": {
+              "type": "integer",
+              "description": "Files copied."
+            },
+            "recommendedCreds": {
+              "type": "unknown",
+              "description": "rotationKeys, alsoKnownAs, verificationMethods and services, as com.atproto.identity.getRecommendedDidCredentials answers: what the account's server signs into its PLC operation (com.atproto.identity.signPlcOperation)."
+            }
+          }
+        }
+      },
+      "errors": [
+        {
+          "name": "NotAllowed",
+          "description": "This host starts groups by invite, and the caller is none of its founders: they redeem an invite code (redeemInviteCode) or an app's admission (redeemAdmission) first."
+        },
+        {
+          "name": "InvalidToken"
+        },
+        {
+          "name": "NotPlc"
+        },
+        {
+          "name": "SameAccount"
+        },
+        {
+          "name": "AlreadyHere"
+        },
+        {
+          "name": "Copying",
+          "description": "The account is being copied here already: wait for that copy to end."
+        },
+        {
+          "name": "UnknownKey",
+          "description": "A key to keep is not on the account's DID."
+        },
+        {
+          "name": "InvalidHandle"
+        },
+        {
+          "name": "HandleNotAvailable",
+          "description": "The address, or the handle the account keeps, is another account's here, or the address is one this host reserves for its deployment's own use (RESERVED_ADDRESSES)."
+        },
+        {
+          "name": "InvalidRepo"
+        },
+        {
+          "name": "UpstreamFailure",
+          "description": "The account's server failed, or failed to send a file it has: nothing of the account is copied."
+        },
+        {
+          "name": "BlobTooLarge",
+          "description": "A file of the account's is larger than this host keeps: nothing of the account is copied."
+        }
+      ]
+    }
+  }
+}

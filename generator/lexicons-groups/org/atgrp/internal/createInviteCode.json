@@ -1,0 +1,41 @@
+{
+  "lexicon": 1,
+  "id": "org.atgrp.internal.createInviteCode",
+  "defs": {
+    "main": {
+      "type": "procedure",
+      "description": "Make an invite code that makes whoever redeems it a founder, once per use. Only the accounts the host names as its operators (HOST_ADMINS) may ask, by service auth.",
+      "input": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "useCount"
+          ],
+          "properties": {
+            "useCount": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "description": "How many people it admits."
+            }
+          }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": [
+            "code"
+          ],
+          "properties": {
+            "code": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

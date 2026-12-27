@@ -687,7 +687,13 @@ impl Exchange {
                         if subject != self.did {
                             return Err(OAuthError::InvalidResponse);
                         }
-                        tokens.session(subject, unix_now()?, Some(token), &current.dpop_jkt)
+                        tokens.session(
+                            subject,
+                            unix_now()?,
+                            Some(token),
+                            current.session.member(),
+                            &current.dpop_jkt,
+                        )
                     });
                     if session.is_err() {
                         self.protocol
@@ -920,13 +926,14 @@ mod tests {
                 1000,
                 ttl,
                 &scope,
+                None,
             )
         };
         assert!(!refreshable(50).needs_refresh(1039));
         assert!(refreshable(50).needs_refresh(1040));
         assert!(!refreshable(600).needs_refresh(1539));
         assert!(refreshable(600).needs_refresh(1540));
-        let access_only = Session::new(did, "access".into(), None, 1000, 300, &scope);
+        let access_only = Session::new(did, "access".into(), None, 1000, 300, &scope, None);
         assert!(!access_only.needs_refresh(1299));
         assert!(access_only.needs_refresh(1300));
     }

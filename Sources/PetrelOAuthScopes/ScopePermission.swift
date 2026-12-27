@@ -137,6 +137,36 @@ struct ScopeMeaning: Hashable {
         self.init(resource: IncludeScope.prefix, parameters: parameters)
     }
 
+    init(_ permission: SpacePermission) {
+        let spaceType: ScopeBytes = permission.spaceType == .any
+            ? Self.wildcard
+            : Self.value(permission.spaceType.stringValue)
+        let authority: ScopeBytes = permission.authority == .any
+            ? Self.wildcard
+            : Self.value(permission.authority.stringValue)
+        let skey: ScopeBytes = permission.skey == .any
+            ? Self.wildcard
+            : Self.value(permission.skey.stringValue)
+        let collections: Set<ScopeBytes> = permission.collection.contains(.any)
+            ? [Self.wildcard]
+            : Set(permission.collection.map { Self.value($0.stringValue) })
+        // `read` implies `read_self`, so fold `read_self` out whenever `read` is present.
+        let hasRead = permission.action.contains(.read)
+        let actions = Set(permission.action.compactMap { action -> ScopeBytes? in
+            if hasRead, action == .readSelf { return nil }
+            return Self.value(action.rawValue)
+        })
+        let manage = Set(permission.manage.map { Self.value($0.rawValue) })
+        self.init(resource: SpacePermission.prefix, parameters: [
+            "spaceType": [spaceType],
+            "authority": [authority],
+            "skey": [skey],
+            "collection": collections,
+            "action": actions,
+            "manage": manage,
+        ])
+    }
+
     private static func audience(_ aud: AudParam) -> ScopeBytes {
         switch aud {
         case .any: wildcard
@@ -217,18 +247,15 @@ public enum ATProtoScope: Sendable, Hashable {
     case repo(RepoPermission)
     /// An `rpc:` permission.
     case rpc(RpcPermission)
+    /// A `space:` permission.
+    case space(SpacePermission)
 
     /// Parses one scope value.
     ///
     /// - Throws: ``ScopeParseError/unknownPrefix(_:)`` when the value names no
     ///   known resource, or the error of the resource's own parser.
     public static func parse(_ scope: String) throws(ScopeParseError) -> ATProtoScope {
-        // Byte comparisons: a string literal pattern would match by Unicode
-        // canonical equivalence.
-        if scope.isByteEqual(to: "atproto") { return .atproto }
-        if scope.isByteEqual(to: "transition:email") { return .transitionEmail }
-        if scope.isByteEqual(to: "transition:generic") { return .transitionGeneric }
-        if scope.isByteEqual(to: "transition:chat.bsky") { return .transitionChatBsky }
+        if let literal = parseLiteral(scope) { return literal }
         if ScopeStringSyntax.isScopeString(scope, for: AccountPermission.prefix) {
             return .account(try AccountPermission.parse(scope))
         }
@@ -247,23 +274,46 @@ public enum ATProtoScope: Sendable, Hashable {
         if ScopeStringSyntax.isScopeString(scope, for: RpcPermission.prefix) {
             return .rpc(try RpcPermission.parse(scope))
         }
+        if ScopeStringSyntax.isScopeString(scope, for: SpacePermission.prefix) {
+            return .space(try SpacePermission.parse(scope))
+        }
         throw .unknownPrefix(scope)
+    }
+
+    private static func parseLiteral(_ scope: String) -> ATProtoScope? {
+        // Byte comparisons: a string literal pattern would match by Unicode
+        // canonical equivalence.
+        if scope.isByteEqual(to: "atproto") { return .atproto }
+        if scope.isByteEqual(to: "transition:email") { return .transitionEmail }
+        if scope.isByteEqual(to: "transition:generic") { return .transitionGeneric }
+        if scope.isByteEqual(to: "transition:chat.bsky") { return .transitionChatBsky }
+        return nil
     }
 
     /// The canonical scope string
     /// (`normalizeAtprotoOauthScopeValue`, `atproto-oauth-scope.ts:61-79`).
     public func canonicalScopeString() throws(ScopeParseError) -> String {
+        if let literal = literalCanonicalString { return literal }
+        switch self {
+        case .atproto, .transitionEmail, .transitionGeneric, .transitionChatBsky:
+            return literalCanonicalString ?? "atproto"
+        case let .account(p): return try p.canonicalScopeString()
+        case let .blob(p): return try p.canonicalScopeString()
+        case let .identity(p): return try p.canonicalScopeString()
+        case let .include(s): return try s.canonicalScopeString()
+        case let .repo(p): return try p.canonicalScopeString()
+        case let .rpc(p): return try p.canonicalScopeString()
+        case let .space(p): return try p.canonicalScopeString()
+        }
+    }
+
+    private var literalCanonicalString: String? {
         switch self {
         case .atproto: "atproto"
         case .transitionEmail: "transition:email"
         case .transitionGeneric: "transition:generic"
         case .transitionChatBsky: "transition:chat.bsky"
-        case let .account(p): try p.canonicalScopeString()
-        case let .blob(p): try p.canonicalScopeString()
-        case let .identity(p): try p.canonicalScopeString()
-        case let .include(s): try s.canonicalScopeString()
-        case let .repo(p): try p.canonicalScopeString()
-        case let .rpc(p): try p.canonicalScopeString()
+        default: nil
         }
     }
 }
@@ -283,6 +333,7 @@ extension ATProtoScope {
         case let .include(s): ScopeMeaning(s)
         case let .repo(p): ScopeMeaning(p)
         case let .rpc(p): ScopeMeaning(p)
+        case let .space(p): ScopeMeaning(p)
         }
     }
 
@@ -299,6 +350,7 @@ extension ATProtoScope {
         case let .include(s): try s.parseableScopeString()
         case let .repo(p): try p.parseableScopeString()
         case let .rpc(p): try p.parseableScopeString()
+        case let .space(p): try p.parseableScopeString()
         }
     }
 }

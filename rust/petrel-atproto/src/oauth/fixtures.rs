@@ -441,6 +441,13 @@ impl Server {
         form: &HashMap<String, String>,
         proof: &Value,
     ) -> Response<Bytes> {
+        if proof.get("nonce").is_none() {
+            return json_response(
+                400,
+                Some("token-nonce"),
+                &json!({"error": "use_dpop_nonce"}),
+            );
+        }
         if !matches!(self.scenario, Scenario::Rotating) {
             assert_eq!(form["refresh_token"], "refresh-first");
         }
@@ -964,6 +971,7 @@ async fn restart_promotes_only_the_pending_replacement_for_the_active_generation
             old.session.created_at + 1,
             300,
             &petrel_oauth_scopes::ScopeSet::parse(SCOPE).unwrap(),
+            None,
         ),
         ..old.clone()
     };
@@ -3035,4 +3043,247 @@ fn oauth_config_rejects_private_ip_and_localhost_alias_redirects() {
             "redirect {bad_redirect} must be rejected"
         );
     }
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+async fn adopt_oauth_session_persists_member_and_revokes_on_mismatch() {
+    use super::AdoptedOAuthSession;
+
+    let server = Arc::new(Server::new(Scenario::Public));
+    let storage = SessionStore::new(Arc::new(MemorySecretStore::new()), "adopt").unwrap();
+    let config = OAuthConfig::new(
+        CLIENT,
+        Url::parse(REDIRECT).unwrap(),
+        SCOPE,
+        ClientAuth::Public,
+    )
+    .unwrap();
+    let client = Arc::new(
+        OAuthClient::new(server.clone(), server.clone(), storage.clone(), config).unwrap(),
+    );
+
+    // Pre-existing current DID should stay selected when `select_as_current` is false.
+    let founder_did: petrel_core::Did = OTHER_DID.parse().unwrap();
+    storage
+        .save_account(&super::Account {
+            did: founder_did.clone(),
+            handle: None,
+            pds: PDS.to_string(),
+            authorization_server: None,
+            expected_issuer: None,
+        })
+        .await
+        .unwrap();
+    storage.save_current_did(&founder_did).await.unwrap();
+
+    let key = client.create_ephemeral_dpop_key().await.unwrap();
+    let group_did: petrel_core::Did = DID.parse().unwrap();
+    let token_json = serde_json::to_vec(&json!({
+        "access_token": "adopted-access-token",
+        "refresh_token": "refresh-first",
+        "token_type": "DPoP",
+        "expires_in": 3600,
+        "sub": DID,
+        "scope": "atproto",
+        "dpop_jkt": key.jkt(),
+        "member": OTHER_DID,
+    }))
+    .unwrap();
+
+    let session = client
+        .adopt_oauth_session(
+            key,
+            AdoptedOAuthSession {
+                token_response_json: Bytes::from(token_json),
+                expected_did: group_did.clone(),
+                expected_pds: Url::parse(PDS).unwrap(),
+                handle: None,
+                select_as_current: false,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(session.did, group_did);
+    assert_eq!(session.member(), Some(OTHER_DID));
+    assert_eq!(storage.get_current_did().await.unwrap(), Some(founder_did));
+
+    let persisted = client.session(&group_did).await.unwrap().unwrap();
+    assert_eq!(persisted.member(), Some(OTHER_DID));
+
+    // Refresh preserves `member` even when the upstream mock omits `member` on refresh.
+    let refreshed = client.refresh(&group_did, true).await.unwrap();
+    assert_eq!(refreshed.member(), Some(OTHER_DID));
+
+    // Subject mismatch MUST revoke returned token and discard the ephemeral key.
+    let bad_key = client.create_ephemeral_dpop_key().await.unwrap();
+    let bad_token_json = serde_json::to_vec(&json!({
+        "access_token": "bad-access",
+        "refresh_token": "bad-refresh-to-revoke",
+        "token_type": "DPoP",
+        "expires_in": 3600,
+        "sub": OTHER_DID,
+        "scope": "atproto",
+        "dpop_jkt": bad_key.jkt(),
+    }))
+    .unwrap();
+    let err = client
+        .adopt_oauth_session(
+            bad_key,
+            AdoptedOAuthSession {
+                token_response_json: Bytes::from(bad_token_json),
+                expected_did: group_did.clone(),
+                expected_pds: Url::parse(PDS).unwrap(),
+                handle: None,
+                select_as_current: false,
+            },
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(err, OAuthError::IdentityChanged);
+    assert!(
+        server
+            .exchanges
+            .lock()
+            .unwrap()
+            .revokes
+            .iter()
+            .any(|tok| tok == "bad-refresh-to-revoke"),
+        "rejected adopted session must revoke its returned token"
+    );
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+async fn session_auth_maps_repo_deactivated_and_takendown_without_refresh() {
+    let server = Arc::new(Server::new(Scenario::Public));
+    let storage = SessionStore::new(Arc::new(MemorySecretStore::new()), "repo-status").unwrap();
+    let config = OAuthConfig::new(
+        CLIENT,
+        Url::parse(REDIRECT).unwrap(),
+        SCOPE,
+        ClientAuth::Public,
+    )
+    .unwrap();
+    let client = Arc::new(OAuthClient::new(server.clone(), server, storage, config).unwrap());
+    let group_did: petrel_core::Did = DID.parse().unwrap();
+
+    // SessionAuth::handle_unauthorized maps RepoDeactivated and RepoTakendown to AccountStatus
+    // without triggering token refresh.
+    let auth = client.session_auth(group_did.clone());
+    let ctx = crate::xrpc::AuthCtx {
+        did: Some(group_did),
+        jkt: None,
+        session_generation: None,
+    };
+    for (code, expected_reason) in [
+        (
+            "RepoDeactivated",
+            crate::auth::AccountStatusReason::Deactivated,
+        ),
+        ("RepoTakendown", crate::auth::AccountStatusReason::Takendown),
+    ] {
+        let resp = Response::builder()
+            .status(400)
+            .body(Bytes::from(format!(
+                r#"{{"error":"{code}","message":"paused"}}"#
+            )))
+            .unwrap();
+        let err = auth.handle_unauthorized(&resp, &ctx).await.unwrap_err();
+        match err {
+            crate::xrpc::AuthError::AccountStatus(status_err) => {
+                assert!(!status_err.status.is_active);
+                assert_eq!(status_err.status.reason, Some(expected_reason));
+            }
+            other => panic!("expected AccountStatus for {code}, got {other:?}"),
+        }
+    }
+}
+
+#[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
+#[cfg_attr(not(target_arch = "wasm32"), tokio::test)]
+async fn mint_endpoint_credentials_uses_fresh_jtis_and_no_ath() {
+    struct TestAssertionSigner {
+        key: SoftwareDpopSigner,
+    }
+    impl AssertionSigner for TestAssertionSigner {
+        fn key_id(&self) -> &'static str {
+            "kid-1"
+        }
+        fn sign<'a>(
+            &'a self,
+            signing_input: &'a [u8],
+        ) -> BoxFuture<'a, Result<[u8; 64], CryptoError>> {
+            self.key.sign(signing_input)
+        }
+    }
+
+    let server = Arc::new(Server::new(Scenario::Public));
+    let storage = SessionStore::new(Arc::new(MemorySecretStore::new()), "mint").unwrap();
+    let signer = Arc::new(TestAssertionSigner {
+        key: SoftwareDpopSigner::generate().unwrap(),
+    });
+    let config = OAuthConfig::new(
+        CLIENT,
+        Url::parse(REDIRECT).unwrap(),
+        SCOPE,
+        ClientAuth::PrivateKeyJwt(signer),
+    )
+    .unwrap();
+    let client = Arc::new(OAuthClient::new(server.clone(), server, storage, config).unwrap());
+    let key = client.create_ephemeral_dpop_key().await.unwrap();
+    let url = Url::parse("https://groups.example/xrpc/org.atgrp.internal.provisionGroup").unwrap();
+
+    let first = client
+        .mint_endpoint_credentials(
+            &key,
+            &http::Method::POST,
+            &url,
+            "https://groups.example",
+            None,
+        )
+        .await
+        .unwrap();
+    let second = client
+        .mint_endpoint_credentials(
+            &key,
+            &http::Method::POST,
+            &url,
+            "https://groups.example",
+            Some("fresh-nonce"),
+        )
+        .await
+        .unwrap();
+
+    let dpop1: Value =
+        serde_json::from_slice(&split_compact_jws(&first.dpop_proof).unwrap().claims).unwrap();
+    let dpop2: Value =
+        serde_json::from_slice(&split_compact_jws(&second.dpop_proof).unwrap().claims).unwrap();
+    assert!(dpop1.get("ath").is_none());
+    assert!(dpop2.get("ath").is_none());
+    assert_eq!(dpop1["nonce"], Value::Null);
+    assert_eq!(dpop2["nonce"], "fresh-nonce");
+    assert_ne!(dpop1["jti"], dpop2["jti"]);
+
+    assert_eq!(
+        first.client_assertion_type,
+        Some("urn:ietf:params:oauth:client-assertion-type:jwt-bearer")
+    );
+    let assert1: Value = serde_json::from_slice(
+        &split_compact_jws(first.client_assertion.as_deref().unwrap())
+            .unwrap()
+            .claims,
+    )
+    .unwrap();
+    let assert2: Value = serde_json::from_slice(
+        &split_compact_jws(second.client_assertion.as_deref().unwrap())
+            .unwrap()
+            .claims,
+    )
+    .unwrap();
+    assert_eq!(assert1["aud"], "https://groups.example");
+    assert_eq!(assert1["iss"], CLIENT);
+    assert_ne!(assert1["jti"], assert2["jti"]);
+
+    client.discard_ephemeral_dpop_key(key).await.unwrap();
 }

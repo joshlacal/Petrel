@@ -21,6 +21,6 @@ struct OverlayEmitterTests {
             (typeKey: "com.example.chat.x#a", swiftType: "ComExampleChatX.A"),
             (typeKey: "com.example.chat.x", swiftType: "ComExampleChatX"),
         ])
-        #expect(text == "import Foundation\nimport Petrel\n\n/// Registers all PetrelX lexicon types with Petrel's ATProtocolUnknown\n/// decoder registry so they decode eagerly into typed boxes when embedded in core responses.\n/// Call once at app startup, before decoding any responses containing these types.\npublic enum PetrelXLexicons {\n    public static func register() {\n        ATProtocolUnknown.registerDecoder(forType: \"com.example.chat.x#a\", as: ComExampleChatX.A.self)\n        ATProtocolUnknown.registerDecoder(forType: \"com.example.chat.x\", as: ComExampleChatX.self)\n    }\n}\n")
+        #expect(text == "import Foundation\nimport Petrel\n\n/// Registers all PetrelX lexicon types with Petrel's ATProtocolUnknown\n/// decoder registry so they decode eagerly into typed boxes when embedded in core responses.\n/// Call once at app startup, before decoding any responses containing these types.\npublic enum PetrelXLexicons {\n    @_optimize(size)\n    public static func register() {\n        ATProtocolUnknown.registerDecoder(forType: \"com.example.chat.x#a\", as: ComExampleChatX.A.self)\n        ATProtocolUnknown.registerDecoder(forType: \"com.example.chat.x\", as: ComExampleChatX.self)\n    }\n}\n")
     }
 }
