@@ -8,7 +8,7 @@
 
     @Suite("Auth Preparation Fast Path Tests", .serialized)
     struct AuthPreparationFastPathTests {
-        @Test("NetworkService uses single-pass auth preparation without post-attach DID lookups")
+        @Test("NetworkService uses single-pass auth preparation while keeping post-attach account drift checks")
         func singlePassAuthPreparationAvoidsDuplicateCalls() async throws {
             let host = "localhost"
             let baseURL = try #require(URL(string: "https://\(host):8444"))
@@ -41,7 +41,7 @@
                 #expect(await provider.singlePassCalls == 1)
                 #expect(await provider.legacyPrepareCalls == 0)
                 #expect(await provider.refreshCalls == 0)
-                #expect(await provider.currentDIDCalls == 1)
+                #expect(await provider.currentDIDCalls == 2)
             }
         }
 
@@ -69,14 +69,21 @@
             #expect(await provider.prepareCalls == 2)
         }
 
-        @Test("NetworkService aborts attempt 0 when active account switches during credential preparation")
-        func networkServiceAbortsWhenAccountSwitchesDuringPreparation() async throws {
+        @Test(
+            "NetworkService aborts when the active account changes before or after signing",
+            arguments: [true, false], [true, false]
+        )
+        func networkServiceAbortsWhenAccountSwitchesDuringPreparation(
+            initiallySignedIn: Bool,
+            switchAfterSigning: Bool
+        ) async throws {
             let host = "localhost"
             let baseURL = try #require(URL(string: "https://\(host):8446"))
             let provider = SinglePassCountingAuthProvider(
-                did: "did:plc:alice",
+                did: initiallySignedIn ? "did:plc:alice" : nil,
                 token: "token-alice",
-                switchDuringPreparationTo: ("did:plc:bob", "token-bob")
+                switchDuringPreparationTo: ("did:plc:bob", "token-bob"),
+                switchAfterSigning: switchAfterSigning
             )
             let transport = FastPathStubTransport { _ in
                 (200, Data(#"{"ok":true}"#.utf8))
@@ -144,7 +151,7 @@
 
                 #expect(await provider.singlePassCalls == 1)
                 #expect(await provider.unauthorizedCalls == 0)
-                #expect(await provider.currentDIDCalls == 2)
+                #expect(await provider.currentDIDCalls == 3)
             }
         }
 
@@ -191,6 +198,7 @@
         private var did: String?
         private var token: String
         private var switchDuringPreparationTo: (did: String?, token: String)?
+        private let switchAfterSigning: Bool
         private(set) var singlePassCalls = 0
         private(set) var legacyPrepareCalls = 0
         private(set) var refreshCalls = 0
@@ -200,8 +208,10 @@
         init(
             did: String?,
             token: String,
-            switchDuringPreparationTo: (did: String?, token: String)? = nil
+            switchDuringPreparationTo: (did: String?, token: String)? = nil,
+            switchAfterSigning: Bool = false
         ) {
+            self.switchAfterSigning = switchAfterSigning
             self.did = did
             self.token = token
             self.switchDuringPreparationTo = switchDuringPreparationTo
@@ -233,14 +243,17 @@
             skipTokenRefresh _: Bool
         ) async throws -> (URLRequest, AuthContext) {
             singlePassCalls += 1
+            let initialDID = did
+            let initialToken = token
             if let nextAccount = switchDuringPreparationTo {
                 did = nextAccount.did
                 token = nextAccount.token
                 switchDuringPreparationTo = nil
             }
             var copy = request
-            copy.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-            return (copy, AuthContext(did: did, jkt: nil))
+            let signingToken = switchAfterSigning ? initialToken : token
+            copy.setValue("Bearer \(signingToken)", forHTTPHeaderField: "Authorization")
+            return (copy, AuthContext(did: switchAfterSigning ? initialDID : did, jkt: nil))
         }
 
         func refreshTokenIfNeeded() async throws -> TokenRefreshResult {
@@ -335,12 +348,12 @@
             _ = lock.withLock { transports.removeValue(forKey: host) }
         }
 
-        override class func canInit(with request: URLRequest) -> Bool {
+        override static func canInit(with request: URLRequest) -> Bool {
             guard let host = request.url?.host else { return false }
             return lock.withLock { transports[host] != nil }
         }
 
-        override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+        override static func canonicalRequest(for request: URLRequest) -> URLRequest {
             request
         }
 

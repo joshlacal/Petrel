@@ -40,7 +40,7 @@
 
                 // Simulate external cross-process write directly to backend
                 let session2 = makeSession(did: did, suffix: "2-external", createdAt: now.addingTimeInterval(10))
-                backend.plant(key: sessionKey, namespace: namespace, data: try JSONEncoder().encode(session2))
+                try backend.plant(key: sessionKey, namespace: namespace, data: JSONEncoder().encode(session2))
 
                 // Warm cache returns cached session until bypassed or invalidated
                 let cachedRead = try await storage.getSession(for: did)
@@ -66,6 +66,91 @@
                 // deleteSession invalidates cache
                 try await storage.deleteSession(for: did)
                 #expect(try await storage.getSession(for: did) == nil)
+            }
+        }
+
+        @Test("Transient pending-session read failure does not cache a stale primary")
+        func keychainStorageRetriesUnreadablePendingSession() async throws {
+            let backend = InMemorySecureStorage()
+            try await withSerializedStorageOverrideTest {
+                KeychainManager._setStorageOverride(backend)
+                defer { KeychainManager._setStorageOverride(nil) }
+
+                let namespace = "test.session.pending.\(UUID().uuidString)"
+                let did = "did:plc:pendingretry"
+                let storage = KeychainStorage(namespace: namespace)
+                let now = Date()
+                let primary = makeSession(did: did, suffix: "old", createdAt: now)
+                let pending = makeSession(did: did, suffix: "new", createdAt: now.addingTimeInterval(10))
+                let pendingKey = "session.pending.\(did)"
+                try backend.plant(key: "session.\(did)", namespace: namespace, data: JSONEncoder().encode(primary))
+                try backend.plant(key: pendingKey, namespace: namespace, data: JSONEncoder().encode(pending))
+
+                backend.failRetrieveMatching = { $0 == pendingKey }
+                #expect(try await storage.getSession(for: did)?.accessToken == "access-old")
+                backend.failRetrieveMatching = nil
+                #expect(try await storage.getSession(for: did)?.accessToken == "access-new")
+                #expect(backend.retrievals(key: pendingKey, namespace: namespace) == 2)
+            }
+        }
+
+        @Test("KeychainManager cache clears and nukes invalidate KeychainStorage sessionCache and fail closed")
+        func keychainStorageSessionCacheInvalidatesOnClearAndNuke() async throws {
+            let backend = InMemorySecureStorage()
+            try await withSerializedStorageOverrideTest {
+                KeychainManager._setStorageOverride(backend)
+                defer { KeychainManager._setStorageOverride(nil) }
+
+                let namespace = "test.session.clear.\(UUID().uuidString)"
+                let did = "did:plc:sessionclear"
+                let storage = KeychainStorage(namespace: namespace)
+                let now = Date()
+
+                try await storage.saveSession(makeSession(did: did, suffix: "initial", createdAt: now), for: did)
+                #expect(try await storage.getSession(for: did)?.accessToken == "access-initial")
+
+                // Cache clear must force a backend read that fails closed on storage error
+                backend.failRetrieveMatching = { $0.hasPrefix("session") }
+                KeychainManager.clearCache()
+                await #expect(throws: (any Error).self) {
+                    _ = try await storage.getSession(for: did)
+                }
+
+                // Recover, warm cache again, then nuke namespace — cache must not resurrect deleted session
+                backend.failRetrieveMatching = nil
+                #expect(try await storage.getSession(for: did)?.accessToken == "access-initial")
+                #expect(KeychainManager.nukeAllKeychainItems(forNamespace: namespace))
+                #expect(try await storage.getSession(for: did) == nil)
+            }
+        }
+
+        @Test("Authoritative bypassCache rotation and deletion invalidate peer KeychainStorage sessionCache")
+        func keychainStorageBypassCacheInvalidatesPeerSessionCache() async throws {
+            let backend = InMemorySecureStorage()
+            try await withSerializedStorageOverrideTest {
+                KeychainManager._setStorageOverride(backend)
+                defer { KeychainManager._setStorageOverride(nil) }
+
+                let namespace = "test.session.peer.\(UUID().uuidString)"
+                let did = "did:plc:sessionpeer"
+                let storageA = KeychainStorage(namespace: namespace)
+                let storageB = KeychainStorage(namespace: namespace)
+                let sessionKey = "session.\(did)"
+                let now = Date()
+
+                try await storageA.saveSession(makeSession(did: did, suffix: "v1", createdAt: now), for: did)
+                #expect(try await storageB.getSession(for: did)?.accessToken == "access-v1")
+
+                // External rotation observed by storageA via bypassCache must invalidate storageB
+                let rotated = makeSession(did: did, suffix: "v2-ext", createdAt: now.addingTimeInterval(10))
+                try backend.plant(key: sessionKey, namespace: namespace, data: JSONEncoder().encode(rotated))
+                #expect(try await storageA.getSession(for: did, bypassCache: true)?.accessToken == "access-v2-ext")
+                #expect(try await storageB.getSession(for: did)?.accessToken == "access-v2-ext")
+
+                // Direct KeychainManager deletion must invalidate both actors
+                try KeychainManager.delete(key: sessionKey, namespace: namespace)
+                #expect(try await storageA.getSession(for: did) == nil)
+                #expect(try await storageB.getSession(for: did) == nil)
             }
         }
 

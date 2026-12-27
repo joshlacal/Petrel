@@ -142,6 +142,36 @@ struct CredentialStorageBackend: Sendable {
         return try await offload { try retrieveDPoPKeyRepresentation(keyTag: keyTag, accessGroup: accessGroup) }
     }
 
+    func retrieveAsyncWithCacheVersion(
+        key: String,
+        namespace: String,
+        accessGroup: String?,
+        bypassCache: Bool = false
+    ) async throws -> (data: Data, cacheVersion: KeychainManager.CacheVersion?) {
+        guard configuration.backend != nil else {
+            return try await KeychainManager.retrieveAsyncWithCacheVersion(
+                key: key, namespace: namespace, accessGroup: accessGroup, bypassCache: bypassCache
+            )
+        }
+        let data = try await offload { try retrieve(key: key, namespace: namespace, accessGroup: accessGroup) }
+        return (data, nil)
+    }
+
+    func cachedKeyVersion(
+        key: String,
+        namespace: String,
+        accessGroup: String?
+    ) -> KeychainManager.CacheVersion? {
+        guard configuration.backend == nil else {
+            return nil
+        }
+        return KeychainManager.cachedKeyVersion(
+            key: key,
+            namespace: namespace,
+            accessGroup: accessGroup
+        )
+    }
+
     func isNegativelyCached(key: String, namespace: String, accessGroup: String?) -> Bool {
         guard configuration.backend == nil else {
             return false

@@ -1746,8 +1746,10 @@ public actor NetworkService: NetworkServiceProtocol {
             requestToSend = authedRequest
             authCtx = authedCtx
 
+            let postAttachActiveDID = await authProvider?.currentAuthenticatedAccountDID()
             guard exactAuthDestinationGeneration == initialDestinationGeneration,
-                  baseURL == initialBaseURL
+                  baseURL == initialBaseURL,
+                  postAttachActiveDID == initialActiveDID
             else {
                 LogManager.logError(
                     "Network Service - Aborting request after credential preparation due to destination or account drift for \(LogManager.sanitizeURLForLogging(requestURL))"
@@ -1764,15 +1766,6 @@ public actor NetworkService: NetworkServiceProtocol {
                     }
                     boundAuthDID = attachedDID
                 } else {
-                    if case .authenticated = policy, boundAuthDID != nil {
-                        let postAttachActiveDID = await authProvider?.currentAuthenticatedAccountDID()
-                        guard postAttachActiveDID == initialActiveDID else {
-                            LogManager.logError(
-                                "Network Service - Aborting request after credential preparation due to account drift for \(LogManager.sanitizeURLForLogging(requestURL))"
-                            )
-                            throw NetworkError.authenticationRequired
-                        }
-                    }
                     boundAuthDID = nil
                 }
             } else if authedCtx?.did != boundAuthDID {

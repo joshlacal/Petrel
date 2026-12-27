@@ -359,6 +359,7 @@ public actor KeychainStorage {
     private struct SessionCacheEntry {
         let session: Session
         let generation: UInt64
+        let backendCacheVersion: KeychainManager.CacheVersion
     }
     private var sessionCache: [String: SessionCacheEntry] = [:]
     private struct PendingGatewayUpgradeCacheEntry {
@@ -670,7 +671,7 @@ public actor KeychainStorage {
             Self.pendingSessionState.withLock { _ = $0.knownGenerations.removeValue(forKey: pKey) }
             checkedPendingDIDs.insert(did)
             let newGen = AccountMutationHub.shared.bumpGeneration(for: scopeDID)
-            sessionCache[did] = SessionCacheEntry(session: session, generation: newGen)
+            cacheSessionIfVersioned(session, for: did, generation: newGen, key: sessionKey)
             await AccountMutationHub.shared.notifyMutation(for: scopeDID)
 
         } catch {
@@ -704,9 +705,7 @@ public actor KeychainStorage {
             }
 
             sessionCache.removeValue(forKey: did)
-            if accountRestored || sessionRestored {
-                AccountMutationHub.shared.bumpGeneration(for: scopeDID)
-            }
+            AccountMutationHub.shared.bumpGeneration(for: scopeDID)
             await AccountMutationHub.shared.notifyMutation(for: scopeDID)
 
             throw error
@@ -770,6 +769,7 @@ public actor KeychainStorage {
     /// - Parameter did: The DID of the account to delete
     public func deleteAccount(for did: String) async throws {
         let scopeDID = accountScopeDID(for: did)
+        sessionCache.removeValue(forKey: did)
         AccountMutationHub.shared.bumpGeneration(for: scopeDID)
         let key = makeKey("account", did: did)
         do {
@@ -783,9 +783,11 @@ public actor KeychainStorage {
                 }
             }
             try await deletePendingGatewayUpgradeData(for: did)
+            sessionCache.removeValue(forKey: did)
             AccountMutationHub.shared.bumpGeneration(for: scopeDID)
             await AccountMutationHub.shared.notifyMutation(for: scopeDID)
         } catch {
+            sessionCache.removeValue(forKey: did)
             AccountMutationHub.shared.bumpGeneration(for: scopeDID)
             await AccountMutationHub.shared.notifyMutation(for: scopeDID)
             throw error
@@ -1458,6 +1460,7 @@ public actor KeychainStorage {
         // Newest-wins guard: never replace a newer stored session with an older one
         // (single-use rotating refresh tokens make stale overwrites unrecoverable).
         if try isStaleSessionWrite(session, for: did) {
+            AccountMutationHub.shared.bumpGeneration(for: scopeDID)
             LogManager.logWarning(
                 "Refusing to overwrite newer stored session with stale one (createdAt \(session.createdAt)) for DID: \(LogManager.logDID(did))"
             )
@@ -1544,7 +1547,7 @@ public actor KeychainStorage {
             Self.pendingSessionState.withLock { _ = $0.knownGenerations.removeValue(forKey: pKey) }
             checkedPendingDIDs.insert(did)
             let newGen = AccountMutationHub.shared.bumpGeneration(for: scopeDID)
-            sessionCache[did] = SessionCacheEntry(session: session, generation: newGen)
+            cacheSessionIfVersioned(session, for: did, generation: newGen, key: key)
 
         } catch let sessionSaveError as SessionSaveError {
             sessionCache.removeValue(forKey: did)
@@ -1555,6 +1558,8 @@ public actor KeychainStorage {
             await handleSessionSaveFailure(
                 sessionSaveError, key: key, tempKey: tempKey, backupKey: backupKey, did: did
             )
+            sessionCache.removeValue(forKey: did)
+            AccountMutationHub.shared.bumpGeneration(for: scopeDID)
             throw sessionSaveError
         } catch {
             sessionCache.removeValue(forKey: did)
@@ -1566,6 +1571,8 @@ public actor KeychainStorage {
                 SessionSaveError.unexpectedError(error), key: key, tempKey: tempKey, backupKey: backupKey,
                 did: did
             )
+            sessionCache.removeValue(forKey: did)
+            AccountMutationHub.shared.bumpGeneration(for: scopeDID)
             throw SessionSaveError.unexpectedError(error)
         }
     }
@@ -1689,15 +1696,92 @@ public actor KeychainStorage {
     ///   when no copy could be read at all and at least one read failed. A *missing*
     ///   copy still falls through to the next candidate; only absence proven by
     ///   successful reads is reported as nil, because callers delete state on nil.
-    public func getSession(for did: String, bypassCache: Bool = false) async throws -> Session? {
-        let scopeDID = accountScopeDID(for: did)
-        let currentGen = AccountMutationHub.shared.generation(for: scopeDID)
+    private func cachedSessionIfValid(
+        for did: String,
+        key: String,
+        pKey: String,
+        generation: UInt64,
+        bypassCache: Bool
+    ) -> Session? {
         if bypassCache {
             sessionCache.removeValue(forKey: did)
-        } else if let cached = sessionCache[did], cached.generation == currentGen {
+            return nil
+        }
+        guard let cached = sessionCache[did] else { return nil }
+        let hasPendingMarker = Self.pendingSessionState.withLock { $0.knownGenerations[pKey] != nil }
+        let currentCacheVersion = credentialBackend.cachedKeyVersion(
+            key: key,
+            namespace: namespace,
+            accessGroup: accessGroup
+        )
+        if cached.generation == generation,
+           let currentCacheVersion,
+           cached.backendCacheVersion == currentCacheVersion,
+           !hasPendingMarker,
+           checkedPendingDIDs.contains(did) {
             return cached.session
         }
+        sessionCache.removeValue(forKey: did)
+        return nil
+    }
+
+    private func cacheSessionIfVersioned(
+        _ session: Session,
+        for did: String,
+        generation: UInt64,
+        key: String? = nil,
+        expectedVersion: KeychainManager.CacheVersion? = nil
+    ) {
+        let sessionKey = key ?? makeKey("session", did: did)
+        guard let cacheVersion = credentialBackend.cachedKeyVersion(
+            key: sessionKey,
+            namespace: namespace,
+            accessGroup: accessGroup
+        ) else {
+            sessionCache.removeValue(forKey: did)
+            return
+        }
+        if let expectedVersion, cacheVersion != expectedVersion {
+            sessionCache.removeValue(forKey: did)
+            return
+        }
+        sessionCache[did] = SessionCacheEntry(
+            session: session,
+            generation: generation,
+            backendCacheVersion: cacheVersion
+        )
+    }
+
+    private func commitPromotedSessionCache(
+        _ session: Session,
+        for did: String,
+        scopeDID: AccountMutationHub.ScopeDID,
+        expectedGeneration: UInt64,
+        key: String
+    ) {
+        let stillCurrent = AccountMutationHub.shared.generation(for: scopeDID) == expectedGeneration
+        let newGen = AccountMutationHub.shared.bumpGeneration(for: scopeDID)
+        if stillCurrent {
+            cacheSessionIfVersioned(session, for: did, generation: newGen, key: key)
+        } else {
+            sessionCache.removeValue(forKey: did)
+        }
+    }
+
+    public func getSession(for did: String, bypassCache: Bool = false) async throws -> Session? {
+        let scopeDID = accountScopeDID(for: did)
         let key = makeKey("session", did: did)
+        let pKey = scopeKey(for: did)
+        let currentGen = AccountMutationHub.shared.generation(for: scopeDID)
+        if let cached = cachedSessionIfValid(
+            for: did,
+            key: key,
+            pKey: pKey,
+            generation: currentGen,
+            bypassCache: bypassCache
+        ) {
+            return cached
+        }
         let tempKey = makeKey("session.temp", did: did)
         let backupKey = makeKey("session.backup", did: did)
         let pendingKey = makeKey("session.pending", did: did)
@@ -1712,7 +1796,6 @@ public actor KeychainStorage {
         }
         let primary = decodeSession(primaryRead.data)
 
-        let pKey = scopeKey(for: did)
         let hasChecked = checkedPendingDIDs.contains(did)
         let knownGen = Self.pendingSessionState.withLock { $0.knownGenerations[pKey] }
         let isKnown = knownGen != nil
@@ -1736,8 +1819,13 @@ public actor KeychainStorage {
                                 }
                             }
                             checkedPendingDIDs.insert(did)
-                            let newGen = AccountMutationHub.shared.bumpGeneration(for: scopeDID)
-                            sessionCache[did] = SessionCacheEntry(session: pending, generation: newGen)
+                            commitPromotedSessionCache(
+                                pending,
+                                for: did,
+                                scopeDID: scopeDID,
+                                expectedGeneration: currentGen,
+                                key: key
+                            )
                         } catch {
                             sessionCache.removeValue(forKey: did)
                             let token = AccountMutationHub.shared.nextEpoch()
@@ -1768,8 +1856,19 @@ public actor KeychainStorage {
             }
         }
         if let primary {
-            if AccountMutationHub.shared.generation(for: scopeDID) == currentGen {
-                sessionCache[did] = SessionCacheEntry(session: primary, generation: currentGen)
+            let hasPendingNow = Self.pendingSessionState.withLock { $0.knownGenerations[pKey] != nil }
+            if readErrors.isEmpty,
+               !hasPendingNow,
+               checkedPendingDIDs.contains(did),
+               AccountMutationHub.shared.generation(for: scopeDID) == currentGen,
+               let primaryCacheVersion = primaryRead.cacheVersion {
+                cacheSessionIfVersioned(
+                    primary,
+                    for: did,
+                    generation: currentGen,
+                    key: key,
+                    expectedVersion: primaryCacheVersion
+                )
             }
             return primary
         }
@@ -1780,9 +1879,9 @@ public actor KeychainStorage {
         // Primary unreadable: recover the NEWEST of temp/backup. Restoring blindly
         // could resurrect an already-rotated (single-use) refresh token, so pick by
         // createdAt and only write back because no readable primary exists.
-        let tempRead = await readSessionCopy(tempKey, for: did)
+        let tempRead = await readSessionCopy(tempKey, for: did, bypassCache: bypassCache)
         if let error = tempRead.error { readErrors.append(error) }
-        let backupRead = await readSessionCopy(backupKey, for: did)
+        let backupRead = await readSessionCopy(backupKey, for: did, bypassCache: bypassCache)
         if let error = backupRead.error { readErrors.append(error) }
         let temp = decodeSession(tempRead.data)
         let backup = decodeSession(backupRead.data)
@@ -1806,16 +1905,28 @@ public actor KeychainStorage {
         LogManager.logInfo(
             "Session recovered from \(label) location for DID: \(LogManager.logDID(did))"
         )
+        let recoveryBaseGen = AccountMutationHub.shared.generation(for: scopeDID)
         if let data = try? encoder.encode(recovered),
            (try? await credentialBackend.storeAsync(key: key, value: data, namespace: namespace, accessGroup: accessGroup)) != nil
         {
             try? await credentialBackend.deleteAsync(key: sourceKey, namespace: namespace, accessGroup: accessGroup)
-            let newGen = AccountMutationHub.shared.bumpGeneration(for: scopeDID)
-            sessionCache[did] = SessionCacheEntry(session: recovered, generation: newGen)
+            commitPromotedSessionCache(
+                recovered,
+                for: did,
+                scopeDID: scopeDID,
+                expectedGeneration: recoveryBaseGen,
+                key: key
+            )
         } else {
             sessionCache.removeValue(forKey: did)
         }
         return recovered
+    }
+
+    private struct SessionCopyRead {
+        let data: Data?
+        let error: Error?
+        let cacheVersion: KeychainManager.CacheVersion?
     }
 
     /// Reads one stored session copy.
@@ -1825,18 +1936,20 @@ public actor KeychainStorage {
     ///   distinction between "not stored" and "could not be read".
     private func readSessionCopy(
         _ copyKey: String, for did: String, bypassCache: Bool = false
-    ) async -> (data: Data?, error: Error?) {
+    ) async -> SessionCopyRead {
         do {
-            let data = try await credentialBackend.retrieveAsync(
+            let result = try await credentialBackend.retrieveAsyncWithCacheVersion(
                 key: copyKey, namespace: namespace, accessGroup: accessGroup, bypassCache: bypassCache
             )
-            return (data, nil)
+            return SessionCopyRead(data: result.data, error: nil, cacheVersion: result.cacheVersion)
         } catch {
-            if KeychainManager.isItemNotFound(error) { return (nil, nil) }
+            if KeychainManager.isItemNotFound(error) {
+                return SessionCopyRead(data: nil, error: nil, cacheVersion: nil)
+            }
             LogManager.logError(
                 "KeychainStorage - Failed to read session copy \(namespace).\(copyKey) for DID: \(LogManager.logDID(did)): \(error)"
             )
-            return (nil, error)
+            return SessionCopyRead(data: nil, error: error, cacheVersion: nil)
         }
     }
 
@@ -2475,11 +2588,17 @@ public actor KeychainStorage {
                 let session = try decoder.decode(Session.self, from: tempData)
                 guard !session.accessToken.isEmpty else { return false }
 
+                let scopeDID = accountScopeDID(for: did)
+                let beforeGen = AccountMutationHub.shared.generation(for: scopeDID)
                 try await credentialBackend.storeAsync(key: sessionKey, value: tempData, namespace: namespace, accessGroup: accessGroup)
                 try? await credentialBackend.deleteAsync(key: tempSessionKey, namespace: namespace, accessGroup: accessGroup)
-                let scopeDID = accountScopeDID(for: did)
-                let newGen = AccountMutationHub.shared.bumpGeneration(for: scopeDID)
-                sessionCache[did] = SessionCacheEntry(session: session, generation: newGen)
+                commitPromotedSessionCache(
+                    session,
+                    for: did,
+                    scopeDID: scopeDID,
+                    expectedGeneration: beforeGen,
+                    key: sessionKey
+                )
 
                 LogManager.logDebug(
                     "Session recovered from temporary location for DID: \(LogManager.logDID(did))"
@@ -2496,11 +2615,17 @@ public actor KeychainStorage {
                 let session = try decoder.decode(Session.self, from: backupData)
                 guard !session.accessToken.isEmpty else { return false }
 
+                let scopeDID = accountScopeDID(for: did)
+                let beforeGen = AccountMutationHub.shared.generation(for: scopeDID)
                 try await credentialBackend.storeAsync(key: sessionKey, value: backupData, namespace: namespace, accessGroup: accessGroup)
                 try? await credentialBackend.deleteAsync(key: backupSessionKey, namespace: namespace, accessGroup: accessGroup)
-                let scopeDID = accountScopeDID(for: did)
-                let newGen = AccountMutationHub.shared.bumpGeneration(for: scopeDID)
-                sessionCache[did] = SessionCacheEntry(session: session, generation: newGen)
+                commitPromotedSessionCache(
+                    session,
+                    for: did,
+                    scopeDID: scopeDID,
+                    expectedGeneration: beforeGen,
+                    key: sessionKey
+                )
 
                 LogManager.logDebug(
                     "Session recovered from backup location for DID: \(LogManager.logDID(did))"
