@@ -5,7 +5,7 @@
 
     @Suite("Startup Recovery Apple Keychain Contracts", .serialized)
     struct StartupRecoveryAppleKeychainTests {
-        @Test("Gateway cold launch runs at most 4 Keychain IPCs for 1 account")
+        @Test("Gateway cold launch runs at most 4 Data Protection IPCs (+1 macOS legacy probe) for 1 account")
         func gatewaySingleAccountColdLaunchIPCContract() async throws {
             try await withSerializedStorageOverrideTest {
                 let recorder = InstrumentedAppleKeychain()
@@ -35,7 +35,7 @@
                     authMode: .gateway(makeStartupTestGatewayConfig())
                 )
                 let initOps = recorder.snapshot()
-                #expect(initOps.count <= 4)
+                assertGatewayColdLaunchIPCBudget(initOps)
                 #expect(initOps.allSatisfy { !($0.account?.contains(".session.") ?? false) })
                 #expect(initOps.allSatisfy { !($0.account?.contains("dpopKey") ?? false) })
                 #expect(initOps.allSatisfy { !($0.tag?.contains("dpopKey") ?? false) })
@@ -44,7 +44,7 @@
             }
         }
 
-        @Test("Gateway cold launch runs at most 4 critical-path Keychain IPCs for 5 accounts")
+        @Test("Gateway cold launch runs at most 4 critical-path Data Protection IPCs (+1 macOS legacy probe) for 5 accounts")
         func gatewayMultiAccountColdLaunchIPCContract() async throws {
             try await withSerializedStorageOverrideTest {
                 let recorder = InstrumentedAppleKeychain()
@@ -76,7 +76,7 @@
                     authMode: .gateway(makeStartupTestGatewayConfig())
                 )
                 let initOps = recorder.snapshot()
-                #expect(initOps.count <= 4)
+                assertGatewayColdLaunchIPCBudget(initOps)
                 #expect(initOps.allSatisfy { !($0.account?.contains("accountDIDs") ?? false) })
                 #expect(initOps.allSatisfy { !$0.queueLabel.contains(".cooperative") })
                 await client.waitForDeferredMaintenanceForTesting()
@@ -118,6 +118,29 @@
                 await client.waitForDeferredMaintenanceForTesting()
                 assertNoGatewayDPoPOrCooperativeOps(recorder.snapshot())
             }
+        }
+
+        private func assertGatewayColdLaunchIPCBudget(
+            _ ops: [InstrumentedAppleKeychain.RecordedOp]
+        ) {
+            #if os(macOS)
+                // Cold launch performs at most 4 Data Protection Keychain reads
+                // (currentDID, account, gatewaySession, pendingGatewayUpgrade) plus
+                // at most 1 macOS lazy legacy-keychain fallback probe (#206) when
+                // pendingGatewayUpgrade misses the Data Protection Keychain.
+                let dataProtectionOps = ops.filter { $0.useDataProtectionKeychain == true }
+                let legacyOps = ops.filter { $0.useDataProtectionKeychain == false }
+                #expect(dataProtectionOps.count <= 4)
+                #expect(legacyOps.count <= 1)
+                #expect(
+                    legacyOps.allSatisfy {
+                        $0.kind == .copyMatching && ($0.account?.contains("pendingGatewayUpgrade") ?? false)
+                    }
+                )
+                #expect(ops.count <= 5)
+            #else
+                #expect(ops.count <= 4)
+            #endif
         }
 
         private func assertNoGatewayDPoPOrCooperativeOps(
