@@ -155,8 +155,8 @@
                 let host = "stub-fallback.example.test"
                 let did = "did:web:\(host)"
                 let payload = didDocumentData(for: did, host: host)
-                let sharedSessionID = ObjectIdentifier(SpaceHostResolver.sharedHardenedSession.session)
-                let observedSessions = Mutex<[ObjectIdentifier]>([])
+                let sharedSession = SpaceHostResolver.sharedHardenedSession.session
+                let observedSessions = Mutex<[URLSession]>([])
                 let releases = [PoolingDelegateReleaseSignal(), PoolingDelegateReleaseSignal()]
 
                 PoolingMockURLProtocol.setHandler(forHost: host) { request in
@@ -170,12 +170,13 @@
                 NetworkService.dnsResolverOverride = { $0 == host ? ["93.184.216.34"] : nil }
                 NetworkService.dataTaskCreatedHook = { task, taskSession in
                     guard task.originalRequest?.url?.host == host else { return }
-                    let idx = observedSessions.withLock { $0.append(ObjectIdentifier(taskSession)); return $0.count - 1 }
+                    let idx = observedSessions.withLock { $0.append(taskSession); return $0.count - 1 }
                     if idx < releases.count, let delegate = taskSession.delegate as? HardenedURLSessionDelegate {
                         releases[idx].watch(delegate)
                     }
                 }
                 defer {
+                    observedSessions.withLock { $0.removeAll() }
                     NetworkService.dataTaskCreatedHook = nil
                     NetworkService.dnsResolverOverride = nil
                     NetworkService.setNetworkTestProtocolClasses(nil)
@@ -192,10 +193,14 @@
                 #expect(http.statusCode == 200)
                 #expect(data == Data(#"{"ok":true}"#.utf8))
 
-                let sessions = observedSessions.withLock { $0 }
-                #expect(sessions.count == 2)
-                #expect(sessions[0] != sharedSessionID && sessions[1] != sharedSessionID)
-                #expect(sessions[0] != sessions[1])
+                // Retain both per-call URLSessions until comparison so malloc cannot recycle
+                // the first address (ObjectIdentifier ABA), then release before awaiting deinit.
+                do {
+                    let sessions = observedSessions.withLock { defer { $0.removeAll() }; return $0 }
+                    #expect(sessions.count == 2)
+                    #expect(sessions[0] !== sharedSession && sessions[1] !== sharedSession)
+                    #expect(sessions[0] !== sessions[1])
+                }
                 await releases[0].wait()
                 await releases[1].wait()
             }
