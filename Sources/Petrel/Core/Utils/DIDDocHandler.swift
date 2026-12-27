@@ -17,14 +17,14 @@ import PetrelCore
 /// - a `service` entry whose `serviceEndpoint` is a map or a set, rather than a URI string, or
 ///   that has no `type`, is left out of ``service``. AT Protocol defines only URI endpoints. Its
 ///   position still counts for the first-match rule: when it is the first entry for an id,
-///   ``serviceEndpoint(_:)`` throws rather than using a later entry.
+///   ``serviceEndpoint(_:allowLoopback:)`` throws rather than using a later entry.
 /// - a `verificationMethod` entry without `id`, `type` or `controller` is left out of
 ///   ``verificationMethod``. An entry that has those but no `publicKeyMultibase` (for example
 ///   one that uses `publicKeyJwk`) is kept with an empty ``VerificationMethod/publicKeyMultibase``
 ///   and never yields a key.
 ///
 /// `id` is required. Use the AT Protocol accessors (``claimedHandle``, ``pdsEndpoint``,
-/// ``atprotoSigningKey()``, ``serviceEndpoint(_:)``) rather than reading the arrays directly;
+/// ``atprotoSigningKey()``, ``serviceEndpoint(_:allowLoopback:)``) rather than reading the arrays directly;
 /// they apply the first-match, controller and endpoint rules of the DID specification.
 public struct DIDDocument: ATProtocolCodable, ATProtocolValue {
     /// The JSON-LD contexts, in document order.
@@ -200,7 +200,7 @@ public struct Service: ATProtocolCodable, ATProtocolValue {
     public let id: String
     /// The service type, such as `AtprotoPersonalDataServer`.
     public let type: String
-    /// The endpoint, unvalidated. ``DIDDocument/serviceEndpoint(_:)`` returns it as a checked URL.
+    /// The endpoint, unvalidated. ``DIDDocument/serviceEndpoint(_:allowLoopback:)`` returns it as a checked URL.
     public let serviceEndpoint: String
 
     public init(id: String, type: String, serviceEndpoint: String) {
