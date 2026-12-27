@@ -139,8 +139,8 @@
             #expect(try await storage.getSession(for: other)?.accessToken == "access-pending")
         }
 
-        // The temporary copy appears only after validation's own presence check has
-        // found nothing, so this reaches the recovery step rather than that check.
+        /// The temporary copy appears only after validation's own presence check has
+        /// found nothing, so this reaches the recovery step rather than that check.
         @Test("Background validation cannot roll back a sign-in that completes during recovery")
         func signInDuringBackgroundRecovery() async throws {
             let fixture = try makeFixture("validation")

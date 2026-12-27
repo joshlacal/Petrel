@@ -2484,7 +2484,7 @@ public actor KeychainStorage {
             }
 
             // Clean up any temporary files that might have been left behind
-            try await cleanupTemporaryFiles(for: accountDIDs)
+            try await cleanupTemporaryFiles(for: accountDIDs, includingSessions: checks.standard)
 
             LogManager.logInfo("Authentication state validation complete: \(result.summary)")
 
@@ -2509,7 +2509,11 @@ public actor KeychainStorage {
     }
 
     /// Cleans up temporary and backup files that might have been left behind from interrupted operations
-    private func cleanupTemporaryFiles(for accountDIDs: [String]? = nil) async throws {
+    /// - Parameter includingSessions: False leaves session copies untouched, for modes that
+    ///   do not read the standard session.
+    private func cleanupTemporaryFiles(
+        for accountDIDs: [String]? = nil, includingSessions: Bool = true
+    ) async throws {
         let dids: [String]
         if let accountDIDs {
             dids = accountDIDs
@@ -2519,6 +2523,7 @@ public actor KeychainStorage {
 
         let tempKeyPrefixes = ["session.temp", "account.temp", "session.backup", "account.backup"]
         for did in dids {
+            var primaryConfirmed: Bool?
             for prefix in tempKeyPrefixes {
                 let key = makeKey(prefix, did: did)
                 if credentialBackend.isNegativelyCached(
@@ -2527,6 +2532,17 @@ public actor KeychainStorage {
                     accessGroup: accessGroup
                 ) {
                     continue
+                }
+                if prefix.hasPrefix("session.") {
+                    guard includingSessions else { continue }
+                    let confirmed: Bool = if let primaryConfirmed {
+                        primaryConfirmed
+                    } else {
+                        await hasUsablePrimarySession(for: did)
+                    }
+                    primaryConfirmed = confirmed
+                    // Without a usable primary this may be the only copy of the session.
+                    guard confirmed else { continue }
                 }
                 try? await credentialBackend.deleteAsync(
                     key: key,
@@ -2537,6 +2553,14 @@ public actor KeychainStorage {
         }
 
         LogManager.logDebug("Cleaned up temporary keychain files")
+    }
+
+    /// True only when the primary session reads back from storage and decodes for `did`.
+    /// A failed read counts as false, so the fallback copies survive for a later startup.
+    private func hasUsablePrimarySession(for did: String) async -> Bool {
+        let primary = await readSessionCopy(makeKey("session", did: did), for: did, bypassCache: true)
+        guard primary.error == nil, let session = decodeSession(primary.data) else { return false }
+        return session.did == did && !session.accessToken.isEmpty
     }
 
     /// Result of authentication state validation

@@ -23,6 +23,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   undo a sign-out that completes while the fallback copies are being read. Startup
   validation now restores the newest of the fallback copies through the same guarded
   path.
+- Startup cleanup keeps a session's temporary and backup copies until the primary
+  session reads back and decodes, so a failed restore or unreadable entry can be
+  retried at the next startup.
 
 ## [3.5.0] - 2026-12-26
 
