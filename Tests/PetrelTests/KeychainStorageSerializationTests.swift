@@ -4,8 +4,8 @@ import Foundation
 import XCTest
 
 final class KeychainStorageSerializationTests: XCTestCase {
-    private var testNamespace: String!
-    private var testDID: String!
+    private var testNamespace = ""
+    private var testDID = ""
 
     override func setUp() async throws {
         try await super.setUp()
