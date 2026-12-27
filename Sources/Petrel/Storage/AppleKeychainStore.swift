@@ -487,9 +487,7 @@
             }
 
             #if os(macOS)
-                if !isFixtureKeychainActive,
-                   !isKnownAbsentFromLegacyGenericPasswordKeychain(namespacedKey)
-                {
+                if !isFixtureKeychainActive, !isKnownAbsentFromLegacyGenericPasswordKeychain(namespacedKey) {
                     let legacyStatus = operations.delete(
                         legacyGenericPasswordQuery(namespacedKey: namespacedKey) as CFDictionary
                     )

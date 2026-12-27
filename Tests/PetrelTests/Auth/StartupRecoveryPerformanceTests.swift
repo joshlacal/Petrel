@@ -251,6 +251,44 @@ struct StartupRecoveryPerformanceTests {
         #expect(readBack == storedPayload)
     }
 
+    private func seedDeferredCleanupFixture(
+        namespace: String,
+        activeDID: String,
+        orphanDID: String
+    ) async throws {
+        let storage = KeychainStorage(namespace: namespace)
+        try await storage.saveAccount(
+            makeStartupTestAccount(did: activeDID, handle: "active.example"),
+            for: activeDID
+        )
+        try await storage.saveSession(makeStartupTestFreshSession(did: activeDID), for: activeDID)
+        try await storage.saveCurrentDID(activeDID)
+
+        try await storage.saveSession(makeStartupTestFreshSession(did: orphanDID), for: orphanDID)
+        let didListData = try JSONEncoder().encode([activeDID, orphanDID])
+        try KeychainManager.store(key: "accountDIDs", value: didListData, namespace: namespace)
+
+        try KeychainManager.store(
+            key: "session.temp.\(activeDID)",
+            value: Data("stale-temp".utf8),
+            namespace: namespace
+        )
+        try KeychainManager.store(
+            key: "account.backup.\(activeDID)",
+            value: Data("stale-backup".utf8),
+            namespace: namespace
+        )
+
+        KeychainManager.clearCache(forNamespace: namespace)
+        _ = try? KeychainManager.retrieve(key: "session.backup.\(activeDID)", namespace: namespace)
+        _ = try? KeychainManager.retrieve(key: "account.temp.\(activeDID)", namespace: namespace)
+        #expect(KeychainManager.isNegativelyCached(key: "session.backup.\(activeDID)", namespace: namespace))
+        #expect(KeychainManager.isNegativelyCached(key: "account.temp.\(activeDID)", namespace: namespace))
+    }
+}
+
+@Suite("Temp Backup Negative Cache", .serialized)
+struct TempBackupNegativeCacheTests {
     @Test("Deleted temp and backup keys stay negatively cached and skip subsequent cleanupTemporaryFiles deletes")
     func deletedTempAndBackupKeysSkipSubsequentCleanupDeletes() async throws {
         let backend = CountingSecureStorage()
@@ -299,40 +337,5 @@ struct StartupRecoveryPerformanceTests {
                 #expect(!KeychainManager.isNegativelyCached(key: liveKey, namespace: namespace))
             }
         }
-    }
-
-    private func seedDeferredCleanupFixture(
-        namespace: String,
-        activeDID: String,
-        orphanDID: String
-    ) async throws {
-        let storage = KeychainStorage(namespace: namespace)
-        try await storage.saveAccount(
-            makeStartupTestAccount(did: activeDID, handle: "active.example"),
-            for: activeDID
-        )
-        try await storage.saveSession(makeStartupTestFreshSession(did: activeDID), for: activeDID)
-        try await storage.saveCurrentDID(activeDID)
-
-        try await storage.saveSession(makeStartupTestFreshSession(did: orphanDID), for: orphanDID)
-        let didListData = try JSONEncoder().encode([activeDID, orphanDID])
-        try KeychainManager.store(key: "accountDIDs", value: didListData, namespace: namespace)
-
-        try KeychainManager.store(
-            key: "session.temp.\(activeDID)",
-            value: Data("stale-temp".utf8),
-            namespace: namespace
-        )
-        try KeychainManager.store(
-            key: "account.backup.\(activeDID)",
-            value: Data("stale-backup".utf8),
-            namespace: namespace
-        )
-
-        KeychainManager.clearCache(forNamespace: namespace)
-        _ = try? KeychainManager.retrieve(key: "session.backup.\(activeDID)", namespace: namespace)
-        _ = try? KeychainManager.retrieve(key: "account.temp.\(activeDID)", namespace: namespace)
-        #expect(KeychainManager.isNegativelyCached(key: "session.backup.\(activeDID)", namespace: namespace))
-        #expect(KeychainManager.isNegativelyCached(key: "account.temp.\(activeDID)", namespace: namespace))
     }
 }
