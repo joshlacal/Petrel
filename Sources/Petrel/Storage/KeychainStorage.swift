@@ -635,7 +635,9 @@ public actor KeychainStorage {
             try credentialBackend.store(key: accountKey, value: accountData, namespace: namespace, accessGroup: accessGroup)
             LogManager.logDebug("Account moved to final location for DID: \(LogManager.logDID(did))")
 
-            try credentialBackend.store(key: sessionKey, value: sessionData, namespace: namespace, accessGroup: accessGroup)
+            let storedVersion = try credentialBackend.storeWithCacheVersion(
+                key: sessionKey, value: sessionData, namespace: namespace, accessGroup: accessGroup
+            )
             LogManager.logDebug("Session moved to final location for DID: \(LogManager.logDID(did))")
 
             // Step 4: Verify both saves were successful by reading them back
@@ -671,7 +673,13 @@ public actor KeychainStorage {
             Self.pendingSessionState.withLock { _ = $0.knownGenerations.removeValue(forKey: pKey) }
             checkedPendingDIDs.insert(did)
             let newGen = AccountMutationHub.shared.bumpGeneration(for: scopeDID)
-            cacheSessionIfVersioned(session, for: did, generation: newGen, key: sessionKey)
+            cacheSessionIfVersioned(
+                session,
+                for: did,
+                generation: newGen,
+                key: sessionKey,
+                expectedVersion: storedVersion
+            )
             await AccountMutationHub.shared.notifyMutation(for: scopeDID)
 
         } catch {
@@ -1497,8 +1505,11 @@ public actor KeychainStorage {
             }
 
             // Step 3: Atomic move to final location
+            let storedVersion: KeychainManager.CacheVersion?
             do {
-                try credentialBackend.store(key: key, value: data, namespace: namespace, accessGroup: accessGroup)
+                storedVersion = try credentialBackend.storeWithCacheVersion(
+                    key: key, value: data, namespace: namespace, accessGroup: accessGroup
+                )
                 LogManager.logDebug("Session moved to final location for DID: \(LogManager.logDID(did))")
             } catch {
                 LogManager.logError(
@@ -1547,7 +1558,13 @@ public actor KeychainStorage {
             Self.pendingSessionState.withLock { _ = $0.knownGenerations.removeValue(forKey: pKey) }
             checkedPendingDIDs.insert(did)
             let newGen = AccountMutationHub.shared.bumpGeneration(for: scopeDID)
-            cacheSessionIfVersioned(session, for: did, generation: newGen, key: key)
+            cacheSessionIfVersioned(
+                session,
+                for: did,
+                generation: newGen,
+                key: key,
+                expectedVersion: storedVersion
+            )
 
         } catch let sessionSaveError as SessionSaveError {
             sessionCache.removeValue(forKey: did)
@@ -1725,23 +1742,35 @@ public actor KeychainStorage {
         return nil
     }
 
+    private enum FallbackPromotionOutcome {
+        case promoted(KeychainManager.CacheVersion?)
+        case preservedNewerPrimary(Session, KeychainManager.CacheVersion?)
+        case primaryUnreadable(Error)
+    }
+
+    private struct SessionPromotionContext {
+        let did: String
+        let key: String
+        let pKey: String
+        let scopeDID: AccountMutationHub.ScopeDID
+        let expectedGeneration: UInt64
+    }
+
     private func cacheSessionIfVersioned(
         _ session: Session,
         for did: String,
         generation: UInt64,
         key: String? = nil,
-        expectedVersion: KeychainManager.CacheVersion? = nil
+        expectedVersion: KeychainManager.CacheVersion?
     ) {
         let sessionKey = key ?? makeKey("session", did: did)
-        guard let cacheVersion = credentialBackend.cachedKeyVersion(
-            key: sessionKey,
-            namespace: namespace,
-            accessGroup: accessGroup
-        ) else {
-            sessionCache.removeValue(forKey: did)
-            return
-        }
-        if let expectedVersion, cacheVersion != expectedVersion {
+        guard let expectedVersion,
+              let cacheVersion = credentialBackend.cachedKeyVersion(
+                  key: sessionKey,
+                  namespace: namespace,
+                  accessGroup: accessGroup
+              ),
+              cacheVersion == expectedVersion else {
             sessionCache.removeValue(forKey: did)
             return
         }
@@ -1754,17 +1783,196 @@ public actor KeychainStorage {
 
     private func commitPromotedSessionCache(
         _ session: Session,
-        for did: String,
-        scopeDID: AccountMutationHub.ScopeDID,
-        expectedGeneration: UInt64,
-        key: String
+        context: SessionPromotionContext,
+        expectedVersion: KeychainManager.CacheVersion?
     ) {
-        let stillCurrent = AccountMutationHub.shared.generation(for: scopeDID) == expectedGeneration
-        let newGen = AccountMutationHub.shared.bumpGeneration(for: scopeDID)
+        let stillCurrent = AccountMutationHub.shared.generation(for: context.scopeDID) == context.expectedGeneration
+        let newGen = AccountMutationHub.shared.bumpGeneration(for: context.scopeDID)
         if stillCurrent {
-            cacheSessionIfVersioned(session, for: did, generation: newGen, key: key)
+            cacheSessionIfVersioned(
+                session,
+                for: context.did,
+                generation: newGen,
+                key: context.key,
+                expectedVersion: expectedVersion
+            )
         } else {
-            sessionCache.removeValue(forKey: did)
+            sessionCache.removeValue(forKey: context.did)
+        }
+    }
+
+    /// Atomically rechecks the primary session and writes `candidateData` only if no
+    /// competing primary session should be preserved.
+    ///
+    /// Synchronous by design so no actor reentrancy can interleave between the primary
+    /// recheck and the primary write. Fails closed when the primary cannot be read.
+    private func promoteFallbackSessionIfPrimaryAllows(
+        _ candidate: Session,
+        encoded candidateData: Data,
+        to sessionKey: String,
+        for did: String,
+        replaceOlderPrimary: Bool
+    ) throws -> FallbackPromotionOutcome {
+        do {
+            let currentPrimary = try credentialBackend.retrieveWithCacheVersion(
+                key: sessionKey,
+                namespace: namespace,
+                accessGroup: accessGroup,
+                bypassCache: true
+            )
+            if let existing = decodeSession(currentPrimary.data),
+               !existing.accessToken.isEmpty,
+               !replaceOlderPrimary || existing.createdAt >= candidate.createdAt {
+                LogManager.logInfo(
+                    "Skipping fallback promotion for DID \(LogManager.logDID(did)): primary session is already present"
+                )
+                return .preservedNewerPrimary(existing, currentPrimary.cacheVersion)
+            }
+        } catch {
+            if !KeychainManager.isItemNotFound(error) {
+                LogManager.logError(
+                    "Skipping fallback promotion for DID \(LogManager.logDID(did)): could not recheck primary session (\(error))"
+                )
+                return .primaryUnreadable(error)
+            }
+        }
+
+        let storedVersion = try credentialBackend.storeWithCacheVersion(
+            key: sessionKey,
+            value: candidateData,
+            namespace: namespace,
+            accessGroup: accessGroup
+        )
+        return .promoted(storedVersion)
+    }
+
+    private func clearPendingMarkerIfUnchanged(
+        pKey: String,
+        knownGen: UInt64?,
+        did: String
+    ) {
+        Self.pendingSessionState.withLock { state in
+            if let gen = knownGen, state.knownGenerations[pKey] == gen {
+                state.knownGenerations.removeValue(forKey: pKey)
+            }
+        }
+        checkedPendingDIDs.insert(did)
+    }
+
+    private func cachePreservedPrimaryIfSafe(
+        _ primary: Session,
+        context: SessionPromotionContext,
+        version: KeychainManager.CacheVersion?
+    ) {
+        let hasPendingNow = Self.pendingSessionState.withLock { $0.knownGenerations[context.pKey] != nil }
+        if !hasPendingNow, checkedPendingDIDs.contains(context.did) {
+            let latestGen = AccountMutationHub.shared.generation(for: context.scopeDID)
+            cacheSessionIfVersioned(
+                primary,
+                for: context.did,
+                generation: latestGen,
+                key: context.key,
+                expectedVersion: version
+            )
+        } else {
+            sessionCache.removeValue(forKey: context.did)
+        }
+    }
+
+    private func promotePendingSession(
+        _ pending: Session,
+        pendingKey: String,
+        knownGen: UInt64?,
+        context: SessionPromotionContext
+    ) async throws -> Session {
+        guard let data = try? encoder.encode(pending) else {
+            return pending
+        }
+        let outcome: FallbackPromotionOutcome?
+        do {
+            outcome = try promoteFallbackSessionIfPrimaryAllows(
+                pending,
+                encoded: data,
+                to: context.key,
+                for: context.did,
+                replaceOlderPrimary: true
+            )
+        } catch {
+            outcome = nil
+            sessionCache.removeValue(forKey: context.did)
+            let token = AccountMutationHub.shared.nextEpoch()
+            Self.pendingSessionState.withLock { state in
+                if state.knownGenerations[context.pKey] == nil {
+                    state.knownGenerations[context.pKey] = token
+                }
+            }
+        }
+
+        switch outcome {
+        case let .promoted(storedVersion):
+            LogManager.logInfo(
+                "Promoting pending session to primary for DID: \(LogManager.logDID(context.did))"
+            )
+            try? await credentialBackend.deleteAsync(key: pendingKey, namespace: namespace, accessGroup: accessGroup)
+            clearPendingMarkerIfUnchanged(pKey: context.pKey, knownGen: knownGen, did: context.did)
+            commitPromotedSessionCache(pending, context: context, expectedVersion: storedVersion)
+            return pending
+        case let .preservedNewerPrimary(newerPrimary, primaryVersion):
+            let pendingUnchanged = Self.pendingSessionState.withLock { $0.knownGenerations[context.pKey] == knownGen }
+            if pendingUnchanged {
+                try? await credentialBackend.deleteAsync(key: pendingKey, namespace: namespace, accessGroup: accessGroup)
+            }
+            clearPendingMarkerIfUnchanged(pKey: context.pKey, knownGen: knownGen, did: context.did)
+            cachePreservedPrimaryIfSafe(newerPrimary, context: context, version: primaryVersion)
+            return newerPrimary
+        case let .primaryUnreadable(primaryError):
+            sessionCache.removeValue(forKey: context.did)
+            throw primaryError
+        case nil:
+            return pending
+        }
+    }
+
+    private func promoteRecoveredFallbackSession(
+        _ recovered: Session,
+        sourceKey: String,
+        label: String,
+        context: SessionPromotionContext
+    ) async throws -> Session {
+        guard let data = try? encoder.encode(recovered) else {
+            sessionCache.removeValue(forKey: context.did)
+            return recovered
+        }
+        let outcome: FallbackPromotionOutcome?
+        do {
+            outcome = try promoteFallbackSessionIfPrimaryAllows(
+                recovered,
+                encoded: data,
+                to: context.key,
+                for: context.did,
+                replaceOlderPrimary: false
+            )
+        } catch {
+            outcome = nil
+            sessionCache.removeValue(forKey: context.did)
+        }
+
+        switch outcome {
+        case let .promoted(storedVersion):
+            LogManager.logInfo(
+                "Session recovered from \(label) location for DID: \(LogManager.logDID(context.did))"
+            )
+            try? await credentialBackend.deleteAsync(key: sourceKey, namespace: namespace, accessGroup: accessGroup)
+            commitPromotedSessionCache(recovered, context: context, expectedVersion: storedVersion)
+            return recovered
+        case let .preservedNewerPrimary(newerPrimary, primaryVersion):
+            cachePreservedPrimaryIfSafe(newerPrimary, context: context, version: primaryVersion)
+            return newerPrimary
+        case let .primaryUnreadable(primaryError):
+            sessionCache.removeValue(forKey: context.did)
+            throw primaryError
+        case nil:
+            return recovered
         }
     }
 
@@ -1806,53 +2014,25 @@ public actor KeychainStorage {
             if let error = pendingRead.error { readErrors.append(error) }
             if let pending = decodeSession(pendingRead.data) {
                 if primary == nil || pending.createdAt > primary!.createdAt {
-                    LogManager.logInfo(
-                        "Promoting pending session to primary for DID: \(LogManager.logDID(did))"
+                    let context = SessionPromotionContext(
+                        did: did,
+                        key: key,
+                        pKey: pKey,
+                        scopeDID: scopeDID,
+                        expectedGeneration: currentGen
                     )
-                    if let data = try? encoder.encode(pending) {
-                        do {
-                            try await credentialBackend.storeAsync(key: key, value: data, namespace: namespace, accessGroup: accessGroup)
-                            try? await credentialBackend.deleteAsync(key: pendingKey, namespace: namespace, accessGroup: accessGroup)
-                            Self.pendingSessionState.withLock { state in
-                                if let gen = knownGen, state.knownGenerations[pKey] == gen {
-                                    state.knownGenerations.removeValue(forKey: pKey)
-                                }
-                            }
-                            checkedPendingDIDs.insert(did)
-                            commitPromotedSessionCache(
-                                pending,
-                                for: did,
-                                scopeDID: scopeDID,
-                                expectedGeneration: currentGen,
-                                key: key
-                            )
-                        } catch {
-                            sessionCache.removeValue(forKey: did)
-                            let token = AccountMutationHub.shared.nextEpoch()
-                            Self.pendingSessionState.withLock { state in
-                                if state.knownGenerations[pKey] == nil {
-                                    state.knownGenerations[pKey] = token
-                                }
-                            }
-                        }
-                    }
-                    return pending
+                    return try await promotePendingSession(
+                        pending,
+                        pendingKey: pendingKey,
+                        knownGen: knownGen,
+                        context: context
+                    )
                 } else {
                     try? await credentialBackend.deleteAsync(key: pendingKey, namespace: namespace, accessGroup: accessGroup)
-                    Self.pendingSessionState.withLock { state in
-                        if let gen = knownGen, state.knownGenerations[pKey] == gen {
-                            state.knownGenerations.removeValue(forKey: pKey)
-                        }
-                    }
-                    checkedPendingDIDs.insert(did)
+                    clearPendingMarkerIfUnchanged(pKey: pKey, knownGen: knownGen, did: did)
                 }
             } else if pendingRead.data == nil && pendingRead.error == nil {
-                Self.pendingSessionState.withLock { state in
-                    if let gen = knownGen, state.knownGenerations[pKey] == gen {
-                        state.knownGenerations.removeValue(forKey: pKey)
-                    }
-                }
-                checkedPendingDIDs.insert(did)
+                clearPendingMarkerIfUnchanged(pKey: pKey, knownGen: knownGen, did: did)
             }
         }
         if let primary {
@@ -1902,25 +2082,19 @@ public actor KeychainStorage {
             return nil
         }
 
-        LogManager.logInfo(
-            "Session recovered from \(label) location for DID: \(LogManager.logDID(did))"
+        let recoveryContext = SessionPromotionContext(
+            did: did,
+            key: key,
+            pKey: pKey,
+            scopeDID: scopeDID,
+            expectedGeneration: AccountMutationHub.shared.generation(for: scopeDID)
         )
-        let recoveryBaseGen = AccountMutationHub.shared.generation(for: scopeDID)
-        if let data = try? encoder.encode(recovered),
-           (try? await credentialBackend.storeAsync(key: key, value: data, namespace: namespace, accessGroup: accessGroup)) != nil
-        {
-            try? await credentialBackend.deleteAsync(key: sourceKey, namespace: namespace, accessGroup: accessGroup)
-            commitPromotedSessionCache(
-                recovered,
-                for: did,
-                scopeDID: scopeDID,
-                expectedGeneration: recoveryBaseGen,
-                key: key
-            )
-        } else {
-            sessionCache.removeValue(forKey: did)
-        }
-        return recovered
+        return try await promoteRecoveredFallbackSession(
+            recovered,
+            sourceKey: sourceKey,
+            label: label,
+            context: recoveryContext
+        )
     }
 
     private struct SessionCopyRead {
@@ -2532,26 +2706,11 @@ public actor KeychainStorage {
                 let hasAuthSession = sessionPresence.session || sessionPresence.gateway
 
                 if accountExists && !hasAuthSession {
-                    LogManager.logWarning(
-                        "Inconsistent auth state detected for DID \(LogManager.logDID(did)): account exists but session missing"
+                    await handleMissingSessionForAccount(
+                        for: did,
+                        canRecoverStandardSession: checks.standard,
+                        result: &result
                     )
-                    result.inconsistentStates.append(did)
-
-                    // Attempt to recover session from temporary/backup locations
-                    if checks.standard, try await recoverSessionFromBackup(for: did) {
-                        result.recoveredSessions.append(did)
-                        LogManager.logInfo(
-                            "Successfully recovered session from backup for DID \(LogManager.logDID(did))"
-                        )
-                    } else {
-                        // Don't delete the account - just log the issue and let the normal auth flow
-                        // handle re-authentication. Deleting accounts aggressively causes problems
-                        // for gateway auth users where sessions might be temporarily inaccessible.
-                        LogManager.logWarning(
-                            "Account exists but session not found for DID \(LogManager.logDID(did)) - user may need to re-authenticate"
-                        )
-                        result.requiresReauth.append(did)
-                    }
                 } else if !accountExists && hasAuthSession {
                     try await cleanOrphanedSessionIfAccountStillAbsent(
                         for: did,
@@ -2574,69 +2733,123 @@ public actor KeychainStorage {
         return result
     }
 
+    private enum SessionRecoveryOutcome {
+        case recovered
+        case primaryAlreadyPresent
+        case primaryUnreadable
+        case notFound
+    }
+
+    private func handleMissingSessionForAccount(
+        for did: String,
+        canRecoverStandardSession: Bool,
+        result: inout AuthStateValidationResult
+    ) async {
+        LogManager.logWarning(
+            "Inconsistent auth state detected for DID \(LogManager.logDID(did)): account exists but session missing"
+        )
+        result.inconsistentStates.append(did)
+
+        let recoveryOutcome: SessionRecoveryOutcome = canRecoverStandardSession
+            ? await recoverMissingSessionFromBackup(for: did)
+            : .notFound
+
+        switch recoveryOutcome {
+        case .recovered:
+            result.recoveredSessions.append(did)
+            LogManager.logInfo(
+                "Successfully recovered session from backup for DID \(LogManager.logDID(did))"
+            )
+        case .primaryAlreadyPresent:
+            LogManager.logInfo(
+                "Skipping backup recovery for DID \(LogManager.logDID(did)): primary session now exists"
+            )
+        case .primaryUnreadable:
+            result.unreadableStates.append(did)
+        case .notFound:
+            // Don't delete the account - just log the issue and let the normal auth flow
+            // handle re-authentication. Deleting accounts aggressively causes problems
+            // for gateway auth users where sessions might be temporarily inaccessible.
+            LogManager.logWarning(
+                "Account exists but session not found for DID \(LogManager.logDID(did)) - user may need to re-authenticate"
+            )
+            result.requiresReauth.append(did)
+        }
+    }
+
+    private func tryPromoteRecoveredBackup(
+        _ fallbackData: Data,
+        sourceKey: String,
+        label: String,
+        to sessionKey: String,
+        for did: String
+    ) async -> SessionRecoveryOutcome? {
+        do {
+            let session = try decoder.decode(Session.self, from: fallbackData)
+            guard !session.accessToken.isEmpty else { return .notFound }
+
+            let scopeDID = accountScopeDID(for: did)
+            let beforeGen = AccountMutationHub.shared.generation(for: scopeDID)
+            switch try promoteFallbackSessionIfPrimaryAllows(
+                session,
+                encoded: fallbackData,
+                to: sessionKey,
+                for: did,
+                replaceOlderPrimary: false
+            ) {
+            case let .promoted(storedVersion):
+                try? await credentialBackend.deleteAsync(key: sourceKey, namespace: namespace, accessGroup: accessGroup)
+                let context = SessionPromotionContext(
+                    did: did,
+                    key: sessionKey,
+                    pKey: scopeKey(for: did),
+                    scopeDID: scopeDID,
+                    expectedGeneration: beforeGen
+                )
+                commitPromotedSessionCache(session, context: context, expectedVersion: storedVersion)
+                LogManager.logDebug(
+                    "Session recovered from \(label) location for DID: \(LogManager.logDID(did))"
+                )
+                return .recovered
+            case .preservedNewerPrimary:
+                sessionCache.removeValue(forKey: did)
+                return .primaryAlreadyPresent
+            case .primaryUnreadable:
+                sessionCache.removeValue(forKey: did)
+                return .primaryUnreadable
+            }
+        } catch {
+            sessionCache.removeValue(forKey: did)
+            LogManager.logDebug("Failed to recover session from \(label) location: \(error)")
+            return nil
+        }
+    }
+
     /// Attempts to recover a missing session from temporary or backup locations
     /// - Parameter did: The DID for which to recover the session
-    /// - Returns: True if recovery was successful, false otherwise
-    private func recoverSessionFromBackup(for did: String) async throws -> Bool {
+    /// - Returns: The recovery outcome, preserving any concurrent sign-in or unreadable primary
+    private func recoverMissingSessionFromBackup(for did: String) async -> SessionRecoveryOutcome {
         let sessionKey = makeKey("session", did: did)
         let tempSessionKey = makeKey("session.temp", did: did)
         let backupSessionKey = makeKey("session.backup", did: did)
 
         // Try temporary location first
-        if let tempData = try? await credentialBackend.retrieveAsync(key: tempSessionKey, namespace: namespace, accessGroup: accessGroup) {
-            do {
-                let session = try decoder.decode(Session.self, from: tempData)
-                guard !session.accessToken.isEmpty else { return false }
-
-                let scopeDID = accountScopeDID(for: did)
-                let beforeGen = AccountMutationHub.shared.generation(for: scopeDID)
-                try await credentialBackend.storeAsync(key: sessionKey, value: tempData, namespace: namespace, accessGroup: accessGroup)
-                try? await credentialBackend.deleteAsync(key: tempSessionKey, namespace: namespace, accessGroup: accessGroup)
-                commitPromotedSessionCache(
-                    session,
-                    for: did,
-                    scopeDID: scopeDID,
-                    expectedGeneration: beforeGen,
-                    key: sessionKey
-                )
-
-                LogManager.logDebug(
-                    "Session recovered from temporary location for DID: \(LogManager.logDID(did))"
-                )
-                return true
-            } catch {
-                LogManager.logDebug("Failed to decode session from temporary location: \(error)")
-            }
+        if let tempData = try? await credentialBackend.retrieveAsync(key: tempSessionKey, namespace: namespace, accessGroup: accessGroup),
+           let outcome = await tryPromoteRecoveredBackup(
+               tempData, sourceKey: tempSessionKey, label: "temporary", to: sessionKey, for: did
+           ) {
+            return outcome
         }
 
         // Try backup location
-        if let backupData = try? await credentialBackend.retrieveAsync(key: backupSessionKey, namespace: namespace, accessGroup: accessGroup) {
-            do {
-                let session = try decoder.decode(Session.self, from: backupData)
-                guard !session.accessToken.isEmpty else { return false }
-
-                let scopeDID = accountScopeDID(for: did)
-                let beforeGen = AccountMutationHub.shared.generation(for: scopeDID)
-                try await credentialBackend.storeAsync(key: sessionKey, value: backupData, namespace: namespace, accessGroup: accessGroup)
-                try? await credentialBackend.deleteAsync(key: backupSessionKey, namespace: namespace, accessGroup: accessGroup)
-                commitPromotedSessionCache(
-                    session,
-                    for: did,
-                    scopeDID: scopeDID,
-                    expectedGeneration: beforeGen,
-                    key: sessionKey
-                )
-
-                LogManager.logDebug(
-                    "Session recovered from backup location for DID: \(LogManager.logDID(did))"
-                )
-                return true
-            } catch {
-                LogManager.logDebug("Failed to decode session from backup location: \(error)")
-            }
+        if let backupData = try? await credentialBackend.retrieveAsync(key: backupSessionKey, namespace: namespace, accessGroup: accessGroup),
+           let outcome = await tryPromoteRecoveredBackup(
+               backupData, sourceKey: backupSessionKey, label: "backup", to: sessionKey, for: did
+           ) {
+            return outcome
         }
 
-        return false
+        return .notFound
     }
 
     /// Cleans up temporary and backup files that might have been left behind from interrupted operations

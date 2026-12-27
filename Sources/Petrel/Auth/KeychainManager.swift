@@ -390,6 +390,22 @@ enum KeychainManager {
         namespace: String,
         accessGroup: String? = nil
     ) throws {
+        _ = try storeWithCacheVersion(
+            key: key,
+            value: value,
+            namespace: namespace,
+            accessGroup: accessGroup
+        )
+    }
+
+    /// Stores data in the keychain and returns the cache version captured atomically
+    /// with the stored bytes in `dataCache`.
+    static func storeWithCacheVersion(
+        key: String,
+        value: Data,
+        namespace: String,
+        accessGroup: String? = nil
+    ) throws -> CacheVersion {
         try storage.store(
             key: key,
             value: value,
@@ -401,15 +417,20 @@ enum KeychainManager {
         // concurrent retrieve that observed a pre-store miss cannot poison the
         // negative cache or evict this value.
         let cKey = cacheKey(key: key, namespace: namespace, accessGroup: accessGroup)
-        cacheState.withLock { state in
+        let version = cacheState.withLock { state -> CacheVersion in
             bumpWriteVersion(cKey, in: &state)
             dataCache.setObject(value as NSData, forKey: cKey as NSString)
             _ = state.cachedKeys.insert(cKey)
             if isNegativeCacheableKey(key) {
                 _ = state.negativeKeys.remove(cKey)
             }
+            return CacheVersion(
+                clearVersion: state.clearVersion,
+                writeVersion: state.writeVersions[cKey] ?? 0
+            )
         }
         LogManager.logDebug("KeychainManager - Successfully stored item for key \(namespace).\(key).")
+        return version
     }
 
     private static func lookupCache(

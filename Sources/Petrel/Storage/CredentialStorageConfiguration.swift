@@ -68,11 +68,47 @@ struct CredentialStorageBackend: Sendable {
         }
     }
 
+    func storeWithCacheVersion(
+        key: String,
+        value: Data,
+        namespace: String,
+        accessGroup: String?
+    ) throws -> KeychainManager.CacheVersion? {
+        if let backend = configuration.backend {
+            try backend.store(key: key, value: value, namespace: namespace, accessGroup: accessGroup)
+            return nil
+        }
+        return try KeychainManager.storeWithCacheVersion(
+            key: key,
+            value: value,
+            namespace: namespace,
+            accessGroup: accessGroup
+        )
+    }
+
     func retrieve(key: String, namespace: String, accessGroup: String?, bypassCache: Bool = false) throws -> Data {
         if let backend = configuration.backend {
             return try backend.retrieve(key: key, namespace: namespace, accessGroup: accessGroup)
         }
         return try KeychainManager.retrieve(key: key, namespace: namespace, accessGroup: accessGroup, bypassCache: bypassCache)
+    }
+
+    func retrieveWithCacheVersion(
+        key: String,
+        namespace: String,
+        accessGroup: String?,
+        bypassCache: Bool = false
+    ) throws -> (data: Data, cacheVersion: KeychainManager.CacheVersion?) {
+        if let backend = configuration.backend {
+            let data = try backend.retrieve(key: key, namespace: namespace, accessGroup: accessGroup)
+            return (data, nil)
+        }
+        return try KeychainManager.retrieveWithCacheVersion(
+            key: key,
+            namespace: namespace,
+            accessGroup: accessGroup,
+            bypassCache: bypassCache
+        )
     }
 
     func delete(key: String, namespace: String, accessGroup: String?) throws {
