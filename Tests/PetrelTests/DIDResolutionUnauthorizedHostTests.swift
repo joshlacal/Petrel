@@ -456,8 +456,4 @@ private final class UnauthorizedHostURLProtocol: URLProtocol {
 
     override func stopLoading() {}
 }
-
-#if compiler(<6.2)
-    extension UnauthorizedHostURLProtocol: @unchecked Sendable {}
-#endif
 #endif
