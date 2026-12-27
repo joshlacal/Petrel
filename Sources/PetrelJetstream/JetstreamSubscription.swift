@@ -172,8 +172,9 @@ public struct JetstreamSubscriptionConfiguration: Sendable {
         compression: Bool = false,
         cursorStorage: any FirehoseCursorStorage? = nil,
         backoff: FirehoseBackoffConfiguration = .init(),
-        sessionFactory: any FirehoseWebSocketSessionFactory = URLSessionFirehoseWebSocketFactory(options: .jetstream),
-        httpTransport: any JetstreamHTTPTransport = URLSessionJetstreamHTTPTransport()
+        sessionFactory: (any FirehoseWebSocketSessionFactory)? = nil,
+        httpTransport: (any JetstreamHTTPTransport)? = nil,
+        allowsLoopback: Bool = NetworkService.defaultAllowsLoopback
     ) {
         self.url = url
         self.filter = filter
@@ -181,8 +182,11 @@ public struct JetstreamSubscriptionConfiguration: Sendable {
         self.compression = compression
         self.cursorStorage = cursorStorage
         self.backoff = backoff
-        self.sessionFactory = sessionFactory
-        self.httpTransport = httpTransport
+        self.sessionFactory = sessionFactory ?? URLSessionFirehoseWebSocketFactory(
+            options: .jetstream,
+            allowsLoopback: allowsLoopback
+        )
+        self.httpTransport = httpTransport ?? URLSessionJetstreamHTTPTransport(allowsLoopback: allowsLoopback)
     }
 
     /// The dialect this configuration resolves to.

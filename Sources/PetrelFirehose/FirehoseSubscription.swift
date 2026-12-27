@@ -128,14 +128,15 @@ public struct FirehoseSubscriptionConfiguration: Sendable {
     url: URL,
     cursorStorage: any FirehoseCursorStorage = InMemoryFirehoseCursorStorage(),
     backoff: FirehoseBackoffConfiguration = .init(),
-    sessionFactory: any FirehoseWebSocketSessionFactory = URLSessionFirehoseWebSocketFactory(),
+    sessionFactory: (any FirehoseWebSocketSessionFactory)? = nil,
     bufferLimit: Int = 1000,
-    autoAcknowledge: Bool = false
+    autoAcknowledge: Bool = false,
+    allowsLoopback: Bool = NetworkService.defaultAllowsLoopback
   ) {
     self.url = url
     self.cursorStorage = cursorStorage
     self.backoff = backoff
-    self.sessionFactory = sessionFactory
+    self.sessionFactory = sessionFactory ?? URLSessionFirehoseWebSocketFactory(allowsLoopback: allowsLoopback)
     self.bufferLimit = bufferLimit
     self.autoAcknowledge = autoAcknowledge
   }

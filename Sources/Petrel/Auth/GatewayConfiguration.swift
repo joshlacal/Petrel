@@ -62,6 +62,11 @@ public struct GatewayConfiguration: Sendable, Equatable {
     /// This does not add scopes to a request or make either grant valid for the other's use.
     public let upgradeScopeReplacements: [String: String]
 
+    /// Whether loopback hosts (`localhost`, `127.0.0.1`, `::1`) are permitted for gateway
+    /// requests. Defaults to ``NetworkService/defaultAllowsLoopback`` (`true` in Debug builds,
+    /// `false` in Release builds).
+    public let allowsLoopback: Bool
+
     func requiredScopes(prior: [String], requested: [String], for accountDID: String) -> Set<String> {
         GatewayScopeGrantMatching.requiredForUpgrade(
             prior: prior,
@@ -77,7 +82,8 @@ public struct GatewayConfiguration: Sendable, Equatable {
         gatewayURL: URL,
         callbackURL: URL,
         permissionCallbackURL: URL,
-        upgradeScopeReplacements: [String: String] = [:]
+        upgradeScopeReplacements: [String: String] = [:],
+        allowsLoopback: Bool = NetworkService.defaultAllowsLoopback
     ) throws {
         guard Self.isValidCallback(callbackURL) else {
             throw ValidationError.invalidCallbackURL(callbackURL)
@@ -89,6 +95,7 @@ public struct GatewayConfiguration: Sendable, Equatable {
         self.callbackURL = callbackURL
         self.permissionCallbackURL = permissionCallbackURL
         self.upgradeScopeReplacements = upgradeScopeReplacements
+        self.allowsLoopback = allowsLoopback
     }
 
     /// The hosts Petrel exempts from its private/reserved address policy for this gateway:

@@ -68,15 +68,19 @@ public extension DIDDocument {
     }
 
     /// The endpoint of the first matching service, checked against the DID specification: an
-    /// `https` URL (or `http` to `localhost`, `127.0.0.1` or `::1`) with a host and nothing
-    /// besides scheme, host and port.
+    /// `https` URL (or, when `allowLoopback` is `true`, an `http` or `https` URL to `localhost`,
+    /// `127.0.0.1` or `::1`) with a host and nothing besides scheme, host and port.
     ///
     /// Later entries with the same id are ignored even when the first one is unusable, whether
     /// its endpoint is not a URI string or is a URI that fails these checks.
     ///
+    /// - Parameters:
+    ///   - identifier: The service id fragment and optional type to match.
+    ///   - allowLoopback: Whether loopback hosts (`localhost`, `127.0.0.1`, `::1`) are accepted.
+    ///     Defaults to `false`.
     /// - Throws: ``IdentityError/missingService(did:id:)`` or
     ///   ``IdentityError/invalidServiceEndpoint(did:id:)``.
-    func serviceEndpoint(_ identifier: DIDServiceIdentifier) throws -> URL {
+    func serviceEndpoint(_ identifier: DIDServiceIdentifier, allowLoopback: Bool = false) throws -> URL {
         let entry: Service
         switch firstServiceEntry(identifier) {
         case nil:
@@ -86,7 +90,7 @@ public extension DIDDocument {
         case let .readable(readable):
             entry = readable
         }
-        guard let url = Self.validatedServiceEndpoint(entry.serviceEndpoint) else {
+        guard let url = Self.validatedServiceEndpoint(entry.serviceEndpoint, allowLoopback: allowLoopback) else {
             throw IdentityError.invalidServiceEndpoint(did: id, id: identifier.id)
         }
         return url
@@ -94,6 +98,8 @@ public extension DIDDocument {
 
     /// The account's PDS endpoint, or `nil` when the document has no valid `#atproto_pds` service.
     var pdsEndpoint: URL? { try? serviceEndpoint(.pds) }
+    /// The account's PDS endpoint, accepting loopback origins when `allowLoopback` is `true`.
+    func pdsEndpoint(allowLoopback: Bool) -> URL? { try? serviceEndpoint(.pds, allowLoopback: allowLoopback) }
     /// The `#atproto_labeler` endpoint, or `nil`.
     var labelerEndpoint: URL? { try? serviceEndpoint(.labeler) }
     /// The `#bsky_fg` feed generator endpoint, or `nil`.
@@ -206,8 +212,8 @@ extension DIDDocument {
     }
 
     /// `endpoint` as a URL when it is only a scheme, a host and an optional port over `https`,
-    /// or over `http` to a loopback host.
-    static func validatedServiceEndpoint(_ endpoint: String) -> URL? {
+    /// or over `http`/`https` to a loopback host when `allowLoopback` is `true`.
+    static func validatedServiceEndpoint(_ endpoint: String, allowLoopback: Bool = false) -> URL? {
         guard let components = URLComponents(string: endpoint),
               let scheme = components.scheme?.lowercased(),
               let host = components.host?.lowercased(), !host.isEmpty,
@@ -217,8 +223,13 @@ extension DIDDocument {
         else {
             return nil
         }
-        let isLoopback = host == "localhost" || host == "127.0.0.1" || host == "::1" || host == "[::1]"
-        guard scheme == "https" || (scheme == "http" && isLoopback) else {
+        if NetworkService.isLoopbackHost(host) {
+            guard allowLoopback, scheme == "https" || scheme == "http" else {
+                return nil
+            }
+            return URL(string: endpoint)
+        }
+        guard !IPAddress.isLoopbackHostOrAddress(host), scheme == "https" else {
             return nil
         }
         return URL(string: endpoint)

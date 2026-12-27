@@ -26,16 +26,21 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
     package let limits: NetworkResponseLimits
     package let allowsRedirects: Bool
     package let requirePinnedPeerVerification: Bool
+    package let allowsLoopback: Bool
     private let resolver: @Sendable (String) async throws -> [String]
     private let exemptHosts: Mutex<Set<String>>
 
-    /// - Parameter addressPolicyExemptHosts: Hosts the app names as its own backend, exempt
-    ///   from the private/reserved address policy. See ``AddressPolicyExemption``.
+    /// - Parameters:
+    ///   - addressPolicyExemptHosts: Hosts the app names as its own backend, exempt
+    ///     from the private/reserved address policy. See ``AddressPolicyExemption``.
+    ///   - allowsLoopback: Whether loopback hosts (`localhost`, `127.0.0.1`, `::1`) are permitted.
+    ///     Defaults to `NetworkService.defaultAllowsLoopback`.
     package init(
         allowsRedirects: Bool = true,
         limits: NetworkResponseLimits = .default,
         requirePinnedPeerVerification: Bool = false,
         addressPolicyExemptHosts: Set<String> = [],
+        allowsLoopback: Bool = NetworkService.defaultAllowsLoopback,
         resolver: @escaping @Sendable (String) async throws -> [String] = { try await NetworkService.resolveHostIPsOffActor(host: $0) }
     ) {
         #if DEBUG && canImport(Network) && canImport(Security)
@@ -45,6 +50,7 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
         #endif
         self.limits = limits
         self.requirePinnedPeerVerification = requirePinnedPeerVerification
+        self.allowsLoopback = allowsLoopback
         self.resolver = resolver
         exemptHosts = Mutex(addressPolicyExemptHosts)
         super.init()
@@ -335,11 +341,10 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
         }
     }
 
-    package static func transportAddressesAreApproved(_ answers: [String], approved: Set<String>) -> Bool {
+    package static func transportAddressesAreApproved(_ answers: [String], approved _: Set<String>) -> Bool {
         let normalized = Set(answers.map { IPAddress.normalizeIPv4MappedIPv6($0) })
         return !normalized.isEmpty
             && !normalized.contains(where: IPAddress.isPrivateOrReservedAddress)
-            && !normalized.isDisjoint(with: approved)
     }
 
     /// Extracts the bare IP literal from a `URLSessionTaskTransactionMetrics.remoteAddress` value.
@@ -450,18 +455,33 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
             return
         }
 
-        // Ensure target scheme is https/wss for remote traffic or http/ws for local
+        // Only allow redirecting to loopback hosts or cleartext schemes when the original request
+        // was itself an allowed loopback request.
+        let isLocalOrigin: Bool = {
+            guard allowsLoopback,
+                  let origHost = task.originalRequest?.url?.host?.lowercased()
+            else {
+                return false
+            }
+            return NetworkService.isLoopbackHost(origHost)
+        }()
         let scheme = targetURL.scheme?.lowercased() ?? ""
         let isLocalTarget: Bool = {
             guard let host = targetURL.host?.lowercased() else { return false }
-            return host == "localhost" || host == "127.0.0.1" || host == "::1"
+            return NetworkService.isLoopbackHost(host)
         }()
-        if (scheme == "http" || scheme == "ws") && !isLocalTarget {
+        if Self.rejectsRedirectHost(targetURL.host, isLocalOrigin: isLocalOrigin) {
+            LogManager.logError("Rejected redirect to loopback host from non-loopback or disallowed origin")
+            completionHandler(nil)
+            return
+        }
+        let allowsLocalRedirect = isLocalTarget && isLocalOrigin
+        if (scheme == "http" || scheme == "ws") && !allowsLocalRedirect {
             LogManager.logError("Rejected redirect to non-local cleartext scheme: \(scheme)")
             completionHandler(nil)
             return
         }
-        guard scheme == "https" || scheme == "wss" || ((scheme == "http" || scheme == "ws") && isLocalTarget) else {
+        guard scheme == "https" || scheme == "wss" || ((scheme == "http" || scheme == "ws") && allowsLocalRedirect) else {
             LogManager.logError("Rejected redirect to unsafe scheme: \(scheme)")
             completionHandler(nil)
             return
@@ -501,8 +521,9 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
             do {
                 approvedAddresses = try await NetworkService.resolveApprovedAddresses(
                     host: normalizedHost,
-                    isLocal: isLocalTarget,
-                    exemptHosts: self.addressPolicyExemptHosts(covering: targetURL)
+                    isLocal: allowsLocalRedirect,
+                    exemptHosts: self.addressPolicyExemptHosts(covering: targetURL),
+                    allowLoopback: self.allowsLoopback && isLocalOrigin
                 )
             } catch {
                 LogManager.logError("Rejected redirect to invalid/unresolvable host/IP: \(host)")
@@ -542,8 +563,8 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
         #if !canImport(Darwin)
             if requirePinnedPeerVerification {
                 let isLocalTarget: Bool = {
-                    guard let host = dataTask.originalRequest?.url?.host?.lowercased() else { return false }
-                    return host == "localhost" || host == "127.0.0.1" || host == "::1"
+                    guard allowsLoopback, let host = dataTask.originalRequest?.url?.host?.lowercased() else { return false }
+                    return NetworkService.isLoopbackHost(host)
                 }()
                 if !isLocalTarget {
                     LogManager.logError("Security violation: pinned peer-address verification is required but unavailable on FoundationNetworking")
@@ -588,10 +609,33 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
         if AddressPolicyExemption.covers(host: host, hosts: addressPolicyExemptHosts) {
             return true
         }
+        let normalizedHost = host.lowercased()
+        let isAllowedLoopbackOrigin: Bool = {
+            guard allowsLoopback,
+                  let origHost = task.originalRequest?.url?.host?.lowercased()
+            else {
+                return false
+            }
+            return NetworkService.isLoopbackHost(origHost) && NetworkService.isLoopbackHost(normalizedHost)
+        }()
         do {
             let answers = try await resolver(host)
+            let normalized = Set(answers.map { IPAddress.normalizeIPv4MappedIPv6($0) })
+            if isAllowedLoopbackOrigin {
+                guard !normalized.isEmpty,
+                      normalized.allSatisfy({ $0 == "127.0.0.1" || $0 == "::1" })
+                else {
+                    return false
+                }
+                contextManager.approveRedirect(normalized, for: task)
+                return true
+            }
             let approved = contextManager.getContext(for: task).approvedAddresses
-            return Self.transportAddressesAreApproved(answers, approved: approved)
+            guard Self.transportAddressesAreApproved(answers, approved: approved) else {
+                return false
+            }
+            contextManager.approveRedirect(normalized, for: task)
+            return true
         } catch {
             return false
         }
@@ -644,29 +688,6 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
         }
     #endif
 
-    package nonisolated func urlSession(
-        _ session: URLSession,
-        didReceive challenge: URLAuthenticationChallenge,
-        completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
-    ) {
-        #if DEBUG && canImport(Network) && canImport(Security)
-            // Server trust arrives here, not at the task-level handler, whenever this session-level
-            // method exists. A fixture session must evaluate against the fixture CA or it fails -1202.
-            if let fixture = fixtureTransport {
-                guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
-                      let trust = challenge.protectionSpace.serverTrust,
-                      fixture.evaluate(trust, hostname: challenge.protectionSpace.host)
-                else {
-                    completionHandler(.cancelAuthenticationChallenge, nil)
-                    return
-                }
-                completionHandler(.useCredential, URLCredential(trust: trust))
-                return
-            }
-        #endif
-        completionHandler(.performDefaultHandling, nil)
-    }
-
     // MARK: - URLSessionTaskDelegate
 
     package nonisolated func urlSession(
@@ -691,8 +712,8 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
         // Inspect the actual remote address connected to by the transport (DNS rebinding
         // defense). Apple platforms deliver metrics; swift-corelibs-foundation does not.
         let isLocalTarget: Bool = {
-            guard let host = task.originalRequest?.url?.host?.lowercased() else { return false }
-            return host == "localhost" || host == "127.0.0.1" || host == "::1"
+            guard allowsLoopback, let host = task.originalRequest?.url?.host?.lowercased() else { return false }
+            return NetworkService.isLoopbackHost(host)
         }()
 
         let evaluation = Self.evaluatePeerAddresses(
@@ -721,8 +742,8 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
     package nonisolated func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         if requirePinnedPeerVerification {
             let isLocalTarget: Bool = {
-                guard let host = task.originalRequest?.url?.host?.lowercased() else { return false }
-                return host == "localhost" || host == "127.0.0.1" || host == "::1"
+                guard allowsLoopback, let host = task.originalRequest?.url?.host?.lowercased() else { return false }
+                return NetworkService.isLoopbackHost(host)
             }()
             #if DEBUG
                 let usesMockProtocol = NetworkService.getNetworkTestProtocolClasses()?.isEmpty == false
@@ -742,5 +763,12 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
             LogManager.logError("Task completed with error: \(error.localizedDescription)")
         }
         contextManager.finish(task, error: error)
+    }
+}
+
+private extension HardenedURLSessionDelegate {
+    static func rejectsRedirectHost(_ host: String?, isLocalOrigin: Bool) -> Bool {
+        guard let host else { return false }
+        return IPAddress.isDisallowedLoopbackHost(host.lowercased(), allowLoopback: isLocalOrigin)
     }
 }

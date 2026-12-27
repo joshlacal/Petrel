@@ -610,6 +610,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     private let accountManager: AccountManaging
     private let urlSession: URLSession
     private let sessionDelegate: HardenedURLSessionDelegate?
+    private let allowsLoopback: Bool
     private var inFlightLoginStateTokens: Set<String> = []
     private var cancellationGeneration: UInt64 = 0
     private var deniedStateTokens: Set<String> = []
@@ -642,11 +643,14 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
         configuration: GatewayConfiguration,
         storage: KeychainStorage,
         accountManager: AccountManaging,
-        urlSession: URLSession? = nil
+        urlSession: URLSession? = nil,
+        allowsLoopback: Bool? = nil
     ) {
         self.configuration = configuration
         self.storage = storage
         self.accountManager = accountManager
+        let effectiveAllowsLoopback = allowsLoopback ?? configuration.allowsLoopback
+        self.allowsLoopback = effectiveAllowsLoopback
         if let urlSession {
             self.urlSession = urlSession
             sessionDelegate = urlSession.delegate as? HardenedURLSessionDelegate
@@ -660,7 +664,8 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             let delegate = HardenedURLSessionDelegate(
                 allowsRedirects: false,
                 limits: .default,
-                addressPolicyExemptHosts: configuration.addressPolicyExemptHosts
+                addressPolicyExemptHosts: configuration.addressPolicyExemptHosts,
+                allowsLoopback: effectiveAllowsLoopback
             )
             sessionDelegate = delegate
             #if DEBUG && canImport(Network) && canImport(Security)
@@ -685,12 +690,16 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
                 approvedAddresses = try fixture.approvedAddresses(for: url)
             } else {
                 approvedAddresses = try await NetworkService.validateAndResolveURL(
-                    url, addressPolicyExemptHosts: configuration.addressPolicyExemptHosts
+                    url,
+                    addressPolicyExemptHosts: configuration.addressPolicyExemptHosts,
+                    allowLoopback: allowsLoopback
                 )
             }
         #else
             approvedAddresses = try await NetworkService.validateAndResolveURL(
-                url, addressPolicyExemptHosts: configuration.addressPolicyExemptHosts
+                url,
+                addressPolicyExemptHosts: configuration.addressPolicyExemptHosts,
+                allowLoopback: allowsLoopback
             )
         #endif
         guard let delegate = sessionDelegate else {

@@ -4,15 +4,14 @@ import PackagePlugin
 /// `swift package petrel-lexgen`: generates Swift types and XRPC calls from Lexicon JSON
 /// files, for a package that depends on Petrel.
 ///
-/// The generator itself is the Python program at the root of the Petrel checkout
-/// (`run.py`, `generator/`). The plugin finds it next to its own source, prepares a private
-/// virtual environment with the generator's dependencies in the plugin work directory, and
-/// runs it from the package directory, so every path in the manifest is relative to the
-/// package that invokes the command.
+/// The generator is `petrel-gen-swift` in the `SwiftGenerator/` package shipped with the
+/// Petrel checkout. The plugin builds it into its own plugin work directory (so the Petrel
+/// checkout may be read-only) and runs it from the caller's package directory, so every path
+/// in the manifest is relative to the package that invokes the command.
 @main
 struct PetrelLexgen: CommandPlugin {
     func performCommand(context: PluginContext, arguments: [String]) throws {
-        var options = try Options(arguments)
+        let options = try Options(arguments)
         if options.showHelp {
             Diagnostics.remark(Options.usage)
             return
@@ -29,59 +28,76 @@ struct PetrelLexgen: CommandPlugin {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let generator = petrelRoot.appendingPathComponent("run.py")
-        guard FileManager.default.fileExists(atPath: generator.path) else {
-            throw LexgenError("the Petrel generator is missing at \(generator.path)")
+        let swiftGeneratorPackage = petrelRoot.appendingPathComponent("SwiftGenerator")
+        let generatorDirectory = petrelRoot.appendingPathComponent("generator")
+        guard FileManager.default.fileExists(atPath: swiftGeneratorPackage.appendingPathComponent("Package.swift").path) else {
+            throw LexgenError("the Petrel SwiftGenerator package is missing at \(swiftGeneratorPackage.path)")
+        }
+        guard FileManager.default.fileExists(atPath: generatorDirectory.path) else {
+            throw LexgenError("the Petrel generator directory is missing at \(generatorDirectory.path)")
         }
 
-        let python = try preparePython(
-            petrelRoot: petrelRoot,
+        let executable = try prepareGenerator(
+            context: context,
+            swiftGeneratorPackage: swiftGeneratorPackage,
             workDirectory: context.pluginWorkDirectoryURL,
-            basePython: options.python
+            verbose: options.verbose
         )
 
         try run(
-            python.path,
-            [generator.path, "--manifest", manifest.path, "--language", "swift"],
+            executable.path,
+            [
+                "--manifest", manifest.path,
+                "--generator-dir", generatorDirectory.path,
+            ],
             in: packageDirectory,
             quiet: !options.verbose
         )
-        options.verbose = false
         Diagnostics.remark("petrel-lexgen: generated Swift sources from \(manifest.lastPathComponent)")
     }
 
-    /// The interpreter of a virtual environment that has the generator's dependencies.
-    private func preparePython(petrelRoot: URL, workDirectory: URL, basePython: String?) throws -> URL {
-        let environment = workDirectory.appendingPathComponent("lexgen-venv")
-        let interpreter = environment.appendingPathComponent("bin/python")
-        let stamp = environment.appendingPathComponent(".petrel-lexgen-ready")
-        if FileManager.default.fileExists(atPath: stamp.path) {
-            return interpreter
+    /// Resolves `PETREL_GEN_SWIFT` if set, otherwise builds `petrel-gen-swift` from
+    /// `SwiftGenerator/` into the plugin work directory.
+    private func prepareGenerator(
+        context: PluginContext,
+        swiftGeneratorPackage: URL,
+        workDirectory: URL,
+        verbose: Bool
+    ) throws -> URL {
+        if let override = ProcessInfo.processInfo.environment["PETREL_GEN_SWIFT"], !override.isEmpty {
+            let url = URL(fileURLWithPath: override)
+            guard FileManager.default.isExecutableFile(atPath: url.path) else {
+                throw LexgenError("PETREL_GEN_SWIFT is not an executable file: \(url.path)")
+            }
+            return url
         }
 
-        try? FileManager.default.removeItem(at: environment)
-        if let basePython {
-            try run(basePython, ["-m", "venv", environment.path], in: workDirectory, quiet: true)
+        let scratchDir = workDirectory.appendingPathComponent("swift-generator-build")
+        let swiftExecutable: String
+        let swiftPrefix: [String]
+        if let swiftTool = try? context.tool(named: "swift") {
+            swiftExecutable = swiftTool.url.path
+            swiftPrefix = []
         } else {
-            try run("/usr/bin/env", ["python3", "-m", "venv", environment.path], in: workDirectory, quiet: true)
+            swiftExecutable = "/usr/bin/env"
+            swiftPrefix = ["swift"]
         }
 
-        // The hash-pinned lock is built for the interpreter release tooling uses (3.12). On
-        // any other Python the three dependencies are installed by name.
-        let version = try capture(interpreter.path, ["-c", "import sys; print('%d.%d' % sys.version_info[:2])"])
-        let install: [String] = if version == "3.12" {
-            ["--require-hashes", "-r", petrelRoot.appendingPathComponent("generator/requirements-release.lock").path]
-        } else {
-            ["-r", petrelRoot.appendingPathComponent("generator/requirements.txt").path]
+        let commonBuildArgs = swiftPrefix + [
+            "build",
+            "--package-path", swiftGeneratorPackage.path,
+            "--scratch-path", scratchDir.path,
+            "-c", "release",
+            "--product", "petrel-gen-swift",
+        ]
+
+        try run(swiftExecutable, commonBuildArgs, in: workDirectory, quiet: !verbose)
+        let binPath = try capture(swiftExecutable, commonBuildArgs + ["--show-bin-path"], in: workDirectory)
+        let binary = URL(fileURLWithPath: binPath).appendingPathComponent("petrel-gen-swift")
+        guard FileManager.default.isExecutableFile(atPath: binary.path) else {
+            throw LexgenError("petrel-gen-swift binary was not found at \(binary.path) after building SwiftGenerator")
         }
-        try run(
-            interpreter.path,
-            ["-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-cache-dir"] + install,
-            in: workDirectory,
-            quiet: true
-        )
-        try Data().write(to: stamp)
-        return interpreter
+        return binary
     }
 
     private func run(_ executable: String, _ arguments: [String], in directory: URL, quiet: Bool) throws {
@@ -89,10 +105,6 @@ struct PetrelLexgen: CommandPlugin {
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
         process.currentDirectoryURL = directory
-        var environment = ProcessInfo.processInfo.environment
-        // The generator lives in a dependency checkout the plugin may not write to.
-        environment["PYTHONDONTWRITEBYTECODE"] = "1"
-        process.environment = environment
         let output = Pipe()
         process.standardOutput = output
         process.standardError = output
@@ -108,10 +120,11 @@ struct PetrelLexgen: CommandPlugin {
         }
     }
 
-    private func capture(_ executable: String, _ arguments: [String]) throws -> String {
+    private func capture(_ executable: String, _ arguments: [String], in directory: URL) throws -> String {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = arguments
+        process.currentDirectoryURL = directory
         let output = Pipe()
         process.standardOutput = output
         try process.run()
@@ -127,20 +140,17 @@ struct PetrelLexgen: CommandPlugin {
 private struct Options {
     static let usage = """
     usage: swift package --allow-writing-to-package-directory --allow-network-connections all:443 \\
-               petrel-lexgen [--manifest <path>] [--python <path>] [--verbose]
+               petrel-lexgen [--manifest <path>] [--verbose]
 
       --manifest <path>   Generation manifest, relative to the package directory.
                           Default: lexgen.json
-      --python <path>     Python 3 interpreter used to create the generator's virtual
-                          environment. Default: python3 on PATH
       --verbose           Print the generator's output
 
-    Network access is used once, to install the generator's Python dependencies
-    (jinja2, aiofiles) into the plugin's work directory.
+    Network access is used once, to resolve the SwiftGenerator package dependencies into
+    the plugin's work directory. Set PETREL_GEN_SWIFT to reuse a prebuilt binary offline.
     """
 
     var manifest = "lexgen.json"
-    var python: String?
     var verbose = false
     var showHelp = false
 
@@ -151,9 +161,6 @@ private struct Options {
             case "--manifest":
                 guard let value = remaining.popFirst() else { throw LexgenError("--manifest needs a path") }
                 manifest = value
-            case "--python":
-                guard let value = remaining.popFirst() else { throw LexgenError("--python needs a path") }
-                python = value
             case "--verbose":
                 verbose = true
             case "--help", "-h":
