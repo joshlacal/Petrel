@@ -319,7 +319,7 @@ actor AccountManager: AccountManaging {
                 ]
             )
 
-        } else if checkDPoPKey, !hasDPoPKey, hasSession {
+        } else if checks.dpop, !hasDPoPKey, hasSession {
             LogManager.logWarning(
                 "AccountManager - Startup recovery detected account without DPoP key",
                 category: .authentication
