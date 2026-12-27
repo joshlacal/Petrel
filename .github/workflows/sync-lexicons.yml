@@ -60,16 +60,31 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          "$PETREL_PYTHON" run.py \
+          models_dir="$(mktemp -d)"
+          trap 'rm -rf "$models_dir"' EXIT
+          "$RELEASE_SWIFT" build --package-path SwiftGenerator -c release
+          ./SwiftGenerator/.build/release/petrel-gen-swift \
             --manifest generator/manifests/petrel-core.json \
-            --language all
-          "$PETREL_PYTHON" run.py \
+            --model-out "$models_dir/core.json"
+          PETREL_LEXICON_MODEL="$models_dir/core.json" "$PETREL_PYTHON" run.py \
+            --manifest generator/manifests/petrel-core.json \
+            --language kotlin
+          PETREL_LEXICON_MODEL="$models_dir/core.json" "$PETREL_PYTHON" run.py \
+            --manifest generator/manifests/petrel-core.json \
+            --language rust
+          ./SwiftGenerator/.build/release/petrel-gen-swift \
             --manifest generator/manifests/petrel-ozone.json \
-            --language all
-          "$PETREL_PYTHON" run.py \
+            --model-out "$models_dir/ozone.json"
+          PETREL_LEXICON_MODEL="$models_dir/ozone.json" "$PETREL_PYTHON" run.py \
+            --manifest generator/manifests/petrel-ozone.json \
+            --language kotlin
+          PETREL_LEXICON_MODEL="$models_dir/ozone.json" "$PETREL_PYTHON" run.py \
+            --manifest generator/manifests/petrel-ozone.json \
+            --language rust
+          ./SwiftGenerator/.build/release/petrel-gen-swift \
             --manifest Tests/LexiconFixture/lexgen.json \
-            --language swift
-          "$PETREL_PYTHON" run.py \
+            --model-out "$models_dir/fixture.json"
+          PETREL_LEXICON_MODEL="$models_dir/fixture.json" "$PETREL_PYTHON" run.py \
             --manifest Tests/LexiconFixture/lexgen.json \
             --language rust
           "$RELEASE_MINT" run --executable swiftformat nicklockwood/SwiftFormat@0.61.1 \

@@ -22,6 +22,14 @@ import Foundation
 public enum Moderation {
     // MARK: Entry points
 
+    /// Evaluates an account only (account-level labels and viewer state, without profile-record labels).
+    public static func moderateAccount(
+        _ subject: some ModerationSubjectProfile,
+        options: ModerationOptions
+    ) -> ModerationDecision {
+        decideAccount(subject, options: options)
+    }
+
     /// Evaluates an account and its profile record.
     public static func moderateProfile(
         _ subject: some ModerationSubjectProfile,
@@ -40,18 +48,27 @@ public enum Moderation {
     /// - Parameters:
     ///   - subject: The post view.
     ///   - options: The viewer's settings.
-    ///   - now: The time used to decide whether a muted word has expired.
+    ///   - now: Optional override for the time used to decide whether a muted word has expired.
+    ///     Defaults to `options.now`.
     public static func moderatePost(
         _ subject: AppBskyFeedDefs.PostView,
         options: ModerationOptions,
-        now: Date = Date()
+        now: Date? = nil
     ) -> ModerationDecision {
         .merge(
-            decidePostSubject(subject, options: options, now: now),
+            decidePostSubject(subject, options: options, now: now ?? options.now),
             decideEmbed(subject.embed, options: options)?.downgraded(),
             decideAccount(subject.author, options: options),
             decideProfile(subject.author, options: options)
         )
+    }
+
+    /// Evaluates a quoted post embed and its author.
+    public static func moderateQuotedPost(
+        _ subject: AppBskyEmbedRecord.ViewRecord,
+        options: ModerationOptions
+    ) -> ModerationDecision {
+        decideQuotedPost(subject, options: options)
     }
 
     /// Evaluates a notification and its author.

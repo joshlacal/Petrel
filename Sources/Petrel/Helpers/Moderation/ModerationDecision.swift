@@ -235,11 +235,14 @@ public struct ModerationDecision: Sendable, Hashable {
 
     /// Evaluates one label and adds a cause for it if it applies to the viewer.
     ///
-    /// A label is dropped when its value has no definition, when it comes from
-    /// a labeler the viewer does not subscribe to (self-labels excepted), when
-    /// it is a self-label of a value that does not permit self-labeling, when
-    /// the effective preference is ``LabelPreference/ignore``, or when it only
-    /// applies to signed-out viewers and the viewer is signed in.
+    /// A label is dropped when it is negated (`neg == true`), when it has
+    /// expired (`exp <= options.now`), when an identical label (same issuer,
+    /// subject URI, value and target) is already recorded, when its value has
+    /// no definition, when it comes from a labeler the viewer does not
+    /// subscribe to (self-labels excepted), when it is a self-label of a value
+    /// that does not permit self-labeling, when the effective preference is
+    /// ``LabelPreference/ignore``, or when it only applies to signed-out
+    /// viewers and the viewer is signed in.
     ///
     /// - Parameters:
     ///   - target: What the label is attached to.
@@ -250,6 +253,11 @@ public struct ModerationDecision: Sendable, Hashable {
         _ label: ComAtprotoLabelDefs.Label,
         options: ModerationOptions
     ) {
+        // Inactive labels carry no moderation meaning.
+        if isInactiveLabel(label, now: options.now) {
+            return
+        }
+
         // Look up the label definition. Only syntactically valid custom values
         // may be defined by a labeler; everything else must be built in.
         let builtIn = KnownLabels.definitions[label.val]
@@ -271,6 +279,11 @@ public struct ModerationDecision: Sendable, Hashable {
         }
         if isSelf, labelDef.flags.contains(.noSelf) {
             return // skip self-labels that aren't supported
+        }
+
+        // Skip exact duplicates (same issuer, subject URI, value, and target).
+        if hasDuplicateLabel(label, target: target) {
+            return
         }
 
         let isAdultGated = labelDef.flags.contains(.adult) && !options.prefs.adultContentEnabled
@@ -337,5 +350,27 @@ public struct ModerationDecision: Sendable, Hashable {
     /// Whether `value` is syntactically a custom label value: one or more of `a-z` and `-`.
     static func isCustomLabelValue(_ value: String) -> Bool {
         !value.isEmpty && value.utf8.allSatisfy { ($0 >= 0x61 && $0 <= 0x7A) || $0 == 0x2D }
+    }
+}
+
+private extension ModerationDecision {
+    func isInactiveLabel(_ label: ComAtprotoLabelDefs.Label, now: Date) -> Bool {
+        if label.neg == true {
+            return true
+        }
+        if let exp = label.exp, exp.date <= now {
+            return true
+        }
+        return false
+    }
+
+    func hasDuplicateLabel(_ label: ComAtprotoLabelDefs.Label, target: LabelTarget) -> Bool {
+        causes.contains { existing in
+            guard let existingLabel = existing.labelCause else { return false }
+            return existingLabel.target == target
+                && existingLabel.label.val == label.val
+                && existingLabel.label.src == label.src
+                && existingLabel.label.uri.uriString() == label.uri.uriString()
+        }
     }
 }

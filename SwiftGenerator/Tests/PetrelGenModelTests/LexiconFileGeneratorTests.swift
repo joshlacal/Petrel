@@ -24,8 +24,8 @@ struct LexiconFileGeneratorTests {
         #expect(LexiconFileGenerator.postProcess(input) == "x}\npublic struct A {}\n// y}public struct B\nfoo\npublic indirect enum C\n/public enum D")
     }
 
-    @Test func jsonDumpsMatchesPythonEscaping() {
-        #expect(Python.jsonDumps("\u{E9}\u{1F600}\u{7F}") == #""\u00e9\ud83d\ude00\u007f""#)
-        #expect(Python.jsonDumps("é", ensureASCII: false) == "\"é\"")
+    @Test func jsonEscapingHandlesUnicodeAndControls() {
+        #expect("\u{E9}\u{1F600}\u{7F}".jsonEscaped() == #""\u00e9\ud83d\ude00\u007f""#)
+        #expect("é".jsonEscaped(asciiOnly: false) == "\"é\"")
     }
 }

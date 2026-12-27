@@ -75,10 +75,11 @@ python3 run.py --manifest generator/manifests/petrel-core.json --language kotlin
 python3 run.py --manifest generator/manifests/petrel-ozone.json --language kotlin
 ```
 
-To generate both Swift and Kotlin files:
+To regenerate both Swift and Kotlin files, run `petrel-gen-swift` for Swift and `run.py --language kotlin` for Kotlin (or `Scripts/regenerate-generated.sh` for all manifests):
 
 ```bash
-python3 run.py --manifest generator/manifests/petrel-core.json --language both
+swift run --package-path SwiftGenerator petrel-gen-swift --manifest generator/manifests/petrel-core.json
+python3 run.py --manifest generator/manifests/petrel-core.json --language kotlin
 ```
 
 ### Formatting behavior
