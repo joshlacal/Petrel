@@ -554,8 +554,4 @@ private final class IdentityStubURLProtocol: URLProtocol {
         stateLock.withLock { stopped = true }
     }
 }
-
-#if compiler(<6.2)
-    extension IdentityStubURLProtocol: @unchecked Sendable {}
-#endif
 #endif
