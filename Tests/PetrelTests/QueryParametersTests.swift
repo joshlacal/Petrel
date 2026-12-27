@@ -341,8 +341,7 @@ struct QueryParametersTests {
         ])
     }
 
-    // Exit tests (`processExitsWith:`) arrived in Swift 6.2; the minimum CI lanes run 6.1.
-    #if compiler(>=6.2) && DEBUG && (os(macOS) || os(Linux))
+    #if DEBUG && (os(macOS) || os(Linux))
         @Test("An unencodable leaf stops a debug build instead of leaving the request")
         func unencodableLeafTrapsInDebug() async {
             await #expect(processExitsWith: .failure) {
