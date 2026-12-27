@@ -175,7 +175,9 @@ expected_action_pins = {
   "peter-evans/create-pull-request" => "197560e40247a4a511e4a792e6dbcfbcabd37b03", # v8.1.4
   "anthropics/claude-code-action" => "bbf0250c9672175517039bce8e01e0ec1dfc7b23", # v1.0.298
   "actions/upload-artifact" => "cf430e030ddbb5b0abf93d22962f4752f3646cd9", # v7.0.2
+  "actions/download-artifact" => "9000827ccba6bdab643e8b6fd33ac0654aef8333", # v8.0.2
   "actions/deploy-pages" => "368f82528645a54fb793d4d04e342629a3f51346", # v5.0.1
+  "github/codeql-action/upload-sarif" => "536ab0cf61cdc964bbc218ac93b5274e7c297b2c", # v4.39.7
   "Swatinem/rust-cache" => "d1527c8f67ef9af357290475d4af4b0fab8f12e0", # v2.9.3
   "gitleaks/gitleaks-action" => "e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e", # v3.0.0
 }
@@ -245,12 +247,14 @@ workflow_paths.each do |path|
   jobs_for_security = loaded["jobs"]
   fail!("#{label} jobs must be a mapping") unless jobs_for_security.is_a?(Hash)
   jobs_for_security.each do |job_name, job|
-    # The Pages deploy job holds write scopes and the secret-scan gitleaks job
-    # holds read-only pull-requests scope; both exact shapes are checked below.
+    # The Pages deploy job holds write scopes, the secret-scan gitleaks job
+    # holds read-only pull-requests scope, and the supply-chain-guardrails
+    # upload-sarif job holds security-events: write; exact shapes are checked below.
     pages_deploy_job = label == "docs-pages.yml" && job_name == "deploy"
     secret_scan_job = label == "secret-scan.yml" && job_name == "gitleaks"
+    sarif_upload_job = label == "supply-chain-guardrails.yml" && job_name == "upload-sarif"
     fail!("#{label} #{job_name} must not declare job-level permissions") if
-      job.key?("permissions") && !claude_workflow_inventory.include?(label) && !pages_deploy_job && !secret_scan_job
+      job.key?("permissions") && !claude_workflow_inventory.include?(label) && !pages_deploy_job && !secret_scan_job && !sarif_upload_job
     if job.key?("uses")
       fail!("#{label} #{job_name} uses an unreviewed reusable workflow #{job['uses'].inspect}") unless
         expected_local_reusable_workflows.include?(job["uses"])
@@ -314,6 +318,11 @@ fail!("secret-scan.yml must define exactly the gitleaks job") unless
 secret_scan_job = secret_scan_workflow.fetch("jobs").fetch("gitleaks")
 fail!("secret-scan.yml gitleaks job must hold only contents: read and pull-requests: read") unless
   secret_scan_job["permissions"] == {"contents" => "read", "pull-requests" => "read"}
+
+supply_chain_workflow = loaded_workflows.fetch("supply-chain-guardrails.yml")
+supply_chain_sarif_job = supply_chain_workflow.fetch("jobs").fetch("upload-sarif")
+fail!("supply-chain-guardrails.yml upload-sarif job must hold only contents: read and security-events: write") unless
+  supply_chain_sarif_job["permissions"] == {"contents" => "read", "security-events" => "write"}
 
 # docs-pages.yml deploys the DocC site. It may run only for pushes to main or
 # by hand, never for a pull request, and only its deploy job, whose sole step is
