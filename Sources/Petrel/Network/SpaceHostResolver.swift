@@ -27,15 +27,18 @@ public struct SpaceAuthorityEndpoints: Sendable, Equatable {
 
 extension SpaceAuthorityEndpoints {
     /// Dedicated legacy Space services/keys are ignored. Throws without a PDS.
-    /// Filters candidates to authenticated-request-safe absolute hosts (https or loopback http).
-    public static func extract(from doc: DIDDocument) throws -> SpaceAuthorityEndpoints {
+    /// Filters candidates to authenticated-request-safe absolute hosts (https or loopback http when `allowLoopback` is `true`).
+    public static func extract(
+        from doc: DIDDocument,
+        allowLoopback: Bool = NetworkService.defaultAllowsLoopback
+    ) throws -> SpaceAuthorityEndpoints {
         let pdsURL = doc.service.lazy
             .filter { service in
                 service.id == "#atproto_pds" || service.id == doc.id + "#atproto_pds"
             }
             .compactMap { service -> URL? in
                 guard let url = URL(string: service.serviceEndpoint),
-                      isSecureOrLoopback(url)
+                      isSecureOrLoopback(url, allowLoopback: allowLoopback)
                 else {
                     return nil
                 }
@@ -53,13 +56,17 @@ extension SpaceAuthorityEndpoints {
         )
     }
 
-    static func isSecureOrLoopback(_ url: URL) -> Bool {
-        guard let scheme = url.scheme?.lowercased() else { return false }
-        if scheme == "https", let host = url.host, !host.isEmpty { return true }
-        if scheme == "http", let host = url.host?.lowercased() {
-            return host == "127.0.0.1" || host == "localhost" || host == "::1"
+    static func isSecureOrLoopback(
+        _ url: URL,
+        allowLoopback: Bool = NetworkService.defaultAllowsLoopback
+    ) -> Bool {
+        guard let scheme = url.scheme?.lowercased(),
+              let host = url.host?.lowercased(), !host.isEmpty
+        else { return false }
+        if NetworkService.isLoopbackHost(host) {
+            return allowLoopback && (scheme == "http" || scheme == "https")
         }
-        return false
+        return !IPAddress.isLoopbackHostOrAddress(host) && scheme == "https"
     }
 }
 
@@ -85,72 +92,66 @@ public enum SpaceHostResolutionError: Error, LocalizedError, Equatable, Sendable
     }
 }
 
-// MARK: - OwnedSessionInvalidator
-
-/// Invalidates a session its owner created, once the owner is released.
-/// URLSession keeps a strong reference to its delegate until it is
-/// invalidated, so an owner that only drops its session leaks the session
-/// and the delegate. Noncopyable unique ownership ensures invalidation runs
-/// exactly once without an extra heap allocation.
-struct OwnedSessionInvalidator: ~Copyable, Sendable {
-    private let session: URLSession
-
-    init(_ session: URLSession) {
-        self.session = session
-    }
-
-    deinit {
-        // Lets a request still running finish; with the owner gone, no new
-        // request can start on this session.
-        session.finishTasksAndInvalidate()
-    }
-}
-
 // MARK: - SpaceHostResolver
 
 public actor SpaceHostResolver {
     private let didResolver: any DIDResolving
     private let urlSession: URLSession
     let sessionDelegate: HardenedURLSessionDelegate?
+    /// Whether loopback hosts (`localhost`, `127.0.0.1`, `::1`) are permitted.
+    public let allowsLoopback: Bool
     /// Set only when this resolver created `urlSession`; invalidates it when
     /// the resolver is released. A caller's session stays the caller's.
     private let ownedSession: OwnedSessionInvalidator?
 
-    public init(didResolver: any DIDResolving) {
+    public init(
+        didResolver: any DIDResolving,
+        allowsLoopback: Bool = NetworkService.defaultAllowsLoopback
+    ) {
         self.didResolver = didResolver
+        self.allowsLoopback = allowsLoopback
         let config = URLSessionConfiguration.ephemeral
         #if DEBUG
             if let testClasses = NetworkService.getNetworkTestProtocolClasses() {
                 config.protocolClasses = testClasses
             }
         #endif
-        let delegate = HardenedURLSessionDelegate(allowsRedirects: false, limits: .default)
+        let delegate = HardenedURLSessionDelegate(allowsRedirects: false, limits: .default, allowsLoopback: allowsLoopback)
         sessionDelegate = delegate
         let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
         urlSession = session
         ownedSession = OwnedSessionInvalidator(session)
     }
 
-    init(didResolver: any DIDResolving, urlSession: URLSession) {
+    init(
+        didResolver: any DIDResolving,
+        urlSession: URLSession,
+        allowsLoopback: Bool? = nil
+    ) {
         self.didResolver = didResolver
         self.urlSession = urlSession
-        sessionDelegate = urlSession.delegate as? HardenedURLSessionDelegate
+        let delegate = urlSession.delegate as? HardenedURLSessionDelegate
+        sessionDelegate = delegate
+        self.allowsLoopback = allowsLoopback ?? delegate?.allowsLoopback ?? NetworkService.defaultAllowsLoopback
         ownedSession = nil
     }
 
     /// Resolves the space authority DID document and extracts endpoints.
     public func resolve(authorityDID: String) async throws -> SpaceAuthorityEndpoints {
         let doc = try await fetchDIDDocument(for: authorityDID)
-        return try SpaceAuthorityEndpoints.extract(from: doc)
+        return try SpaceAuthorityEndpoints.extract(from: doc, allowLoopback: allowsLoopback)
     }
 
     /// The DID document URL for a `did:plc` DID (in the public PLC directory) or a
     /// hostname-level `did:web` DID.
     ///
     /// `did:web` follows ``DIDWebIdentifier``: path-based DIDs and ports on hosts other than
-    /// `localhost` are rejected, and `localhost` and `.test` hosts are accepted in debug builds
-    /// only.
-    public static func didDocumentURL(for did: String) throws -> URL {
+    /// `localhost` are rejected, and `localhost` and `.test` hosts are accepted when
+    /// `allowsLoopback` is `true` (default: ``NetworkService/defaultAllowsLoopback``).
+    public static func didDocumentURL(
+        for did: String,
+        allowsLoopback: Bool = NetworkService.defaultAllowsLoopback
+    ) throws -> URL {
         guard IdentityResolver.isStrictlyValidDID(did) else {
             throw SpaceHostResolutionError.invalidDID(did)
         }
@@ -160,12 +161,7 @@ public actor SpaceHostResolver {
             }
             return url
         } else if did.starts(with: "did:web:") {
-            #if DEBUG
-                let allowsDevelopmentHosts = true
-            #else
-                let allowsDevelopmentHosts = false
-            #endif
-            guard let web = try? DIDWebIdentifier(did, allowingDevelopmentHosts: allowsDevelopmentHosts) else {
+            guard let web = try? DIDWebIdentifier(did, allowingDevelopmentHosts: allowsLoopback) else {
                 throw SpaceHostResolutionError.invalidDID(did)
             }
             return web.documentURL
@@ -193,7 +189,7 @@ public actor SpaceHostResolver {
             let fixtureAllowed = false
         #endif
         guard fixtureAllowed || (
-            host != "localhost" && host != "127.0.0.1" && host != "::1" &&
+            !IPAddress.isLoopbackHostOrAddress(host) &&
                 (url.port == nil || url.port == 443)
         ) else {
             throw SpaceHostResolutionError.networkError("Public service endpoint is not allowed")
@@ -226,11 +222,15 @@ public actor SpaceHostResolver {
         return (data, http)
     }
 
-    private static func resolveApprovedAddresses(for url: URL, fixtureAllowed: Bool) async throws -> Set<String>? {
+    private static func resolveApprovedAddresses(
+        for url: URL,
+        fixtureAllowed: Bool,
+        allowLoopback: Bool = NetworkService.defaultAllowsLoopback
+    ) async throws -> Set<String>? {
         #if DEBUG && canImport(Network) && canImport(Security)
             if fixtureAllowed { return nil }
         #endif
-        return try await NetworkService.validateAndResolveURL(url)
+        return try await NetworkService.validateAndResolveURL(url, allowLoopback: allowLoopback)
     }
 
     /// Process-wide ephemeral session shared by static public PDS and DID
@@ -247,31 +247,30 @@ public actor SpaceHostResolver {
     private static func fetchThroughHardenedSession(
         _ request: URLRequest,
         limits: NetworkResponseLimits,
-        approvedAddresses: Set<String>? = nil
+        approvedAddresses: Set<String>? = nil,
+        allowsLoopback: Bool = NetworkService.defaultAllowsLoopback
     ) async throws -> (Data, URLResponse) {
+        var perCallConfig: URLSessionConfiguration?
         #if DEBUG
             if let testClasses = NetworkService.getNetworkTestProtocolClasses() {
                 let config = URLSessionConfiguration.ephemeral
                 config.protocolClasses = testClasses
-                return try await withPerCallHardenedSession(configuration: config, limits: limits) { session, delegate in
-                    try await NetworkService.executeDataTask(
-                        request,
-                        using: session,
-                        delegate: delegate,
-                        limits: limits,
-                        approvedAddresses: approvedAddresses
-                    )
-                }
+                perCallConfig = config
             }
         #endif
         let (session, delegate) = sharedHardenedSession
-        return try await NetworkService.executeDataTask(
-            request,
-            using: session,
-            delegate: delegate,
-            limits: limits,
-            approvedAddresses: approvedAddresses
-        )
+        if perCallConfig == nil, allowsLoopback == delegate.allowsLoopback {
+            return try await NetworkService.executeDataTask(
+                request, using: session, delegate: delegate, limits: limits, approvedAddresses: approvedAddresses
+            )
+        }
+        return try await withPerCallHardenedSession(
+            configuration: perCallConfig ?? .ephemeral, limits: limits, allowsLoopback: allowsLoopback
+        ) { session, delegate in
+            try await NetworkService.executeDataTask(
+                request, using: session, delegate: delegate, limits: limits, approvedAddresses: approvedAddresses
+            )
+        }
     }
 
     /// Runs `body` with a hardened session made for this call alone, then
@@ -281,9 +280,14 @@ public actor SpaceHostResolver {
     static func withPerCallHardenedSession<T>(
         configuration: URLSessionConfiguration,
         limits: NetworkResponseLimits,
+        allowsLoopback: Bool = NetworkService.defaultAllowsLoopback,
         _ body: (URLSession, HardenedURLSessionDelegate) async throws -> T
     ) async rethrows -> T {
-        let delegate = HardenedURLSessionDelegate(allowsRedirects: false, limits: limits)
+        let delegate = HardenedURLSessionDelegate(
+            allowsRedirects: false,
+            limits: limits,
+            allowsLoopback: allowsLoopback
+        )
         let session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
         // Lets a request that `body` left running finish; nothing else holds
         // this session, so no new request can start on it.
@@ -296,24 +300,36 @@ public actor SpaceHostResolver {
     public static func fetchDIDDocument(
         for did: String,
         urlSession: URLSession? = nil,
-        limits: NetworkResponseLimits = .default
+        limits: NetworkResponseLimits = .default,
+        allowsLoopback: Bool = NetworkService.defaultAllowsLoopback
     ) async throws -> DIDDocument {
-        try await fetchDIDDocument(for: did, urlSession: urlSession, sessionDelegate: nil, limits: limits)
+        try await fetchDIDDocument(
+            for: did,
+            urlSession: urlSession,
+            sessionDelegate: nil,
+            limits: limits,
+            allowsLoopback: allowsLoopback
+        )
     }
 
     package static func fetchDIDDocument(
         for did: String,
         urlSession: URLSession? = nil,
         sessionDelegate: HardenedURLSessionDelegate? = nil,
-        limits: NetworkResponseLimits = .default
+        limits: NetworkResponseLimits = .default,
+        allowsLoopback: Bool = NetworkService.defaultAllowsLoopback
     ) async throws -> DIDDocument {
-        let url = try didDocumentURL(for: did)
+        let url = try didDocumentURL(for: did, allowsLoopback: allowsLoopback)
         #if DEBUG && canImport(Network) && canImport(Security)
             let fixtureAllowed = DebugFixtureTransport.current?.permits(url) == true
         #else
             let fixtureAllowed = false
         #endif
-        let approvedAddresses = try await resolveApprovedAddresses(for: url, fixtureAllowed: fixtureAllowed)
+        let approvedAddresses = try await resolveApprovedAddresses(
+            for: url,
+            fixtureAllowed: fixtureAllowed,
+            allowLoopback: allowsLoopback
+        )
 
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         request.httpMethod = "GET"
@@ -337,7 +353,7 @@ public actor SpaceHostResolver {
                 }
             } else {
                 (data, response) = try await fetchThroughHardenedSession(
-                    request, limits: limits, approvedAddresses: approvedAddresses
+                    request, limits: limits, approvedAddresses: approvedAddresses, allowsLoopback: allowsLoopback
                 )
             }
         } catch {
@@ -354,7 +370,15 @@ public actor SpaceHostResolver {
         return try decodeDIDDocument(data, expectedDID: did)
     }
 
-    private static func decodeDIDDocument(_ data: Data, expectedDID did: String) throws -> DIDDocument {
+    public func fetchDIDDocument(for did: String) async throws -> DIDDocument {
+        try await Self.fetchDIDDocument(
+            for: did, urlSession: urlSession, sessionDelegate: sessionDelegate, allowsLoopback: allowsLoopback
+        )
+    }
+}
+
+private extension SpaceHostResolver {
+    static func decodeDIDDocument(_ data: Data, expectedDID did: String) throws -> DIDDocument {
         let document: DIDDocument
         do {
             document = try PetrelJSON.decode(DIDDocument.self, from: data)
@@ -366,9 +390,5 @@ public actor SpaceHostResolver {
             throw SpaceHostResolutionError.decodingError("The DID document declares a different id than the requested DID")
         }
         return document
-    }
-
-    public func fetchDIDDocument(for did: String) async throws -> DIDDocument {
-        try await Self.fetchDIDDocument(for: did, urlSession: urlSession, sessionDelegate: sessionDelegate)
     }
 }

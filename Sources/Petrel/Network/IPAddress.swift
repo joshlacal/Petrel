@@ -245,4 +245,57 @@ package struct IPAddress: Sendable {
     static func isValidIPv6(_ string: String) -> Bool {
         ipv6Bytes(string) != nil
     }
+
+    /// Whether a host name or IP literal (optionally bracketed) refers to any loopback target:
+    /// `localhost` (including trailing-dot FQDNs and `.localhost` subdomains), any IPv4 address
+    /// in `127.0.0.0/8`, IPv6 `::1` in any textual form, IPv4-mapped/translated loopback IPv6
+    /// addresses (e.g. `[::ffff:127.0.0.1]`), or deprecated IPv4-compatible `::127.0.0.0/104`.
+    package static func isLoopbackHostOrAddress(_ host: String) -> Bool {
+        let trimmed = host.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !trimmed.isEmpty else { return false }
+        let unbracketed = trimmed.hasPrefix("[") && trimmed.hasSuffix("]") && trimmed.count >= 2
+            ? String(trimmed.dropFirst().dropLast())
+            : trimmed
+        var bareHost = unbracketed
+        while bareHost.hasSuffix(".") {
+            bareHost.removeLast()
+        }
+        if bareHost == "localhost" || bareHost.hasSuffix(".localhost") {
+            return true
+        }
+        return isLoopbackAddress(unbracketed)
+    }
+
+    /// Returns `true` when `host` is a loopback host/address that must be rejected under
+    /// `allowLoopback`: any loopback target when `allowLoopback` is `false`, and any
+    /// non-canonical loopback variant (e.g. `127.0.0.2`, `[::ffff:127.0.0.1]`, `localhost.`)
+    /// even when `allowLoopback` is `true`.
+    package static func isDisallowedLoopbackHost(_ host: String, allowLoopback: Bool) -> Bool {
+        if NetworkService.isLoopbackHost(host) {
+            return !allowLoopback
+        }
+        return isLoopbackHostOrAddress(host)
+    }
+
+    private static func isLoopbackAddress(_ host: String) -> Bool {
+        let normalized = normalizeIPv4MappedIPv6(host)
+        if let bytes = ipv6Bytes(normalized) {
+            let isV6Loopback = bytes[0 ..< 15].allSatisfy { $0 == 0 } && bytes[15] == 1
+            let isV4CompatLoopback = bytes[0 ..< 12].allSatisfy { $0 == 0 } && bytes[12] == 127
+            return isV6Loopback || isV4CompatLoopback
+        }
+        #if canImport(Network)
+            if let v4 = IPv4Address(normalized) {
+                return v4.rawValue[0] == 127
+            }
+            return false
+        #else
+            guard isValidIPv4(normalized),
+                  let firstOctet = normalized.split(separator: ".").first.flatMap({ UInt8($0) })
+            else {
+                return false
+            }
+            return firstOctet == 127
+        #endif
+    }
 }

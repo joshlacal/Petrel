@@ -19,7 +19,8 @@ extension SpaceCredentialManager {
         let document = try await SpaceHostResolver.fetchDIDDocument(
             for: repo,
             urlSession: urlSession,
-            sessionDelegate: sessionDelegate
+            sessionDelegate: sessionDelegate,
+            allowsLoopback: allowsLoopback
         )
         let key = try SpaceHostResolver.authorKEMKey(from: document, expectedDID: repo)
         authorKEMKeys[repo] = key

@@ -103,7 +103,11 @@ public final class URLSessionRepositoryResyncHTTPTransport: RepositoryResyncHTTP
     configuration.httpCookieStorage = nil
     configuration.urlCredentialStorage = nil
     configuration.urlCache = nil
-    let delegate = HardenedURLSessionDelegate(allowsRedirects: false, limits: .default)
+    let delegate = HardenedURLSessionDelegate(
+      allowsRedirects: false,
+      limits: .default,
+      allowsLoopback: allowLoopback
+    )
     self.delegate = delegate
     self.session = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
   }
@@ -162,7 +166,11 @@ public final class URLSessionRepositoryResyncHTTPTransport: RepositoryResyncHTTP
       throw RepositoryResyncError.securityViolation("Loopback target is not permitted: \(host)")
     }
     do {
-      _ = try await NetworkService.resolveApprovedAddresses(host: host, isLocal: isLocal)
+      _ = try await NetworkService.resolveApprovedAddresses(
+        host: host,
+        isLocal: isLocal,
+        allowLoopback: allowLoopback
+      )
     } catch NetworkError.securityViolation {
       throw RepositoryResyncError.securityViolation("Resolved address blocked by SSRF policy: \(host)")
     } catch {
