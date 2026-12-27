@@ -76,4 +76,8 @@ fi
 }
 
 cd "$ROOT"
-"$SWIFTLINT_BIN" lint --quiet --strict --baseline .swiftlint-baseline.json
+if [[ $# -gt 0 ]]; then
+  "$SWIFTLINT_BIN" lint --quiet --strict --force-exclude --baseline .swiftlint-baseline.json -- "$@"
+else
+  "$SWIFTLINT_BIN" lint --quiet --strict --baseline .swiftlint-baseline.json
+fi
