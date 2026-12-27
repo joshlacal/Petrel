@@ -19,7 +19,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   - `ATProtoClient.setAcceptLabelers(dids:)` and `ATProtoClient.setAcceptLabelers(_:)`.
     Use `ATProtoClient.configureLabelers(_:)` with typed `[AcceptedLabeler]` values and
     `ATProtoClient.clearLabelers()` to remove the header.
-  - `PetrelLog` (`PetrelLog.addObserver(_:)`) and `LogManager.addObserver(_:)`.
+  - `PetrelLog` (`PetrelLog.addObserver(_:)`), unused `PetrelLogEvent`, and `LogManager.addObserver(_:)`.
     Use `PetrelAuthEvents.addObserver(_:)` for typed authentication events instead.
   - `Multihash.blake2b256Code` and `Multihash.blake2b256Length` (incorrect single-byte constant; unused).
   - `PetrelCID` typealias in `PetrelRepo` (use `CID` directly).

@@ -11,13 +11,6 @@ import Foundation
 #endif
 import Logging
 
-public struct PetrelLogEvent: Sendable {
-    public enum Level: Sendable { case debug, info, warning, error }
-    public let level: Level
-    public let category: LogCategory
-    public let message: String
-}
-
 /// Internal logger that also broadcasts events to optional observers.
 public class LogManager {
     /// Petrel's loggers. A library must not call `LoggingSystem.bootstrap`: it can run only
