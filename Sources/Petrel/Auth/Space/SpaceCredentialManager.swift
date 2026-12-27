@@ -207,7 +207,7 @@ public actor SpaceCredentialManager {
 
     private let client: ATProtoClient
     private let authorityHostProvider: SpaceAuthorityHostProvider
-    private let urlSession: URLSession
+    let urlSession: URLSession
     let sessionDelegate: HardenedURLSessionDelegate?
     /// Whether loopback hosts (`localhost`, `127.0.0.1`, `::1`) are permitted.
     public let allowsLoopback: Bool
@@ -215,12 +215,13 @@ public actor SpaceCredentialManager {
     /// the manager is released. A caller's session stays the caller's.
     private let ownedSession: OwnedSessionInvalidator?
     private let delegationTokenProvider: DelegationTokenProvider
-    private let authorKEMKeyProvider: AuthorKEMKeyProvider
+    let customAuthorKEMKeyProvider: AuthorKEMKeyProvider?
     private let customAuthoritySigningKeyProvider: AuthoritySigningKeyProvider?
     private let authorityDIDDocumentFetcher: (@Sendable (String) async throws -> DIDDocument)?
     private let clientAttestationProvider: ClientAttestationProvider?
 
     private var cache: [SpaceRef: SpaceCredential] = [:]
+    var authorKEMKeys: [String: String] = [:]
     private var authoritySigningKeys: [String: ATProtoJWTVerificationKey] = [:]
     private var inFlight: [SpaceRef: Task<SpaceCredential, Error>] = [:]
     private var generations: [SpaceRef: UInt64] = [:]
@@ -264,15 +265,9 @@ public actor SpaceCredentialManager {
         self.client = client
         self.allowsLoopback = effectiveAllowsLoopback
         self.clientAttestationProvider = clientAttestationProvider
+        customAuthorKEMKeyProvider = authorKEMKeyProvider
         customAuthoritySigningKeyProvider = authoritySigningKeyProvider
         self.authorityDIDDocumentFetcher = authorityDIDDocumentFetcher
-        self.authorKEMKeyProvider = authorKEMKeyProvider ?? { repo, _ in
-            let document = try await SpaceHostResolver.fetchDIDDocument(
-                for: repo,
-                allowsLoopback: effectiveAllowsLoopback
-            )
-            return try SpaceHostResolver.authorKEMKey(from: document, expectedDID: repo)
-        }
         self.authorityHostProvider = authorityHostProvider
         if let urlSession {
             self.urlSession = urlSession
@@ -454,7 +449,7 @@ public actor SpaceCredentialManager {
             do {
                 let context: SpaceMAC.Encapsulation?
                 if needsMAC {
-                    let authorKey = try await authorKEMKeyProvider(audience, attempt > 0)
+                    let authorKey = try await resolveAuthorKEMKey(for: audience, forceRefresh: attempt > 0)
                     context = try SpaceMAC.encapsulate(authorKey: authorKey)
                 } else { context = nil }
                 return try await signedGet(
@@ -786,7 +781,8 @@ public actor SpaceCredentialManager {
             document = try await SpaceHostResolver.fetchDIDDocument(
                 for: authorityDID,
                 urlSession: urlSession,
-                sessionDelegate: sessionDelegate
+                sessionDelegate: sessionDelegate,
+                allowsLoopback: allowsLoopback
             )
         }
         let key = try SpaceHostResolver.authoritySigningKey(from: document, expectedDID: authorityDID)

@@ -24,7 +24,11 @@ public enum SwiftTemplateFilters {
             "allKeysJSONSafe": { value, _, _ in .bool(try value.iterated().allSatisfy { isJSONSafeKey(try name(of: $0)) }) },
             "isTrySpecPrimitive": { value, _, _ in .bool(trySpecPrimitives.contains(value.pythonString)) },
             "isCBORTrySpecPrimitive": { value, _, _ in .bool(trySpecPrimitives.contains(value.pythonString)) },
-            "isPreformattedScalarType": { value, _, _ in .bool(preformattedScalarTypes.contains(value.pythonString)) },
+            "isPreformattedScalarType": { value, _, _ in
+                let raw = value.pythonString
+                let unqualified = raw.hasPrefix("Petrel.") ? String(raw.dropFirst("Petrel.".count)) : raw
+                return .bool(preformattedScalarTypes.contains(unqualified))
+            },
             "packedFieldRawBytes": { value, args, kwargs in try packedFieldRawBytes(value, args, kwargs) },
             "packedRawByteVisitor": { value, args, kwargs in try packedRawByteVisitor(value, args, kwargs) },
             "estimateCompactCapacity": { value, args, kwargs in

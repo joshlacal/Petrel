@@ -1,5 +1,5 @@
 {
-  "$comment": "Overlay manifest for custom xyz.statusphere.* lexicons. Run from the Petrel repo root: python3 run.py --manifest Examples/StatusphereOverlay/petrel-manifest.json --language swift",
+  "$comment": "Overlay manifest for custom xyz.statusphere.* lexicons. Run from the Petrel repo root: swift run --package-path SwiftGenerator petrel-gen-swift --manifest Examples/StatusphereOverlay/petrel-manifest.json",
   "package": {
     "kind": "overlay",
     "name": "PetrelStatusphere",

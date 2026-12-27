@@ -549,11 +549,13 @@ public actor NetworkService: NetworkServiceProtocol {
 
     /// Whether loopback hosts (`localhost`, `127.0.0.1`, `::1`) are permitted by default.
     /// Enabled in Debug builds for local development stacks and disabled in Release builds.
-    #if DEBUG
-        public static let defaultAllowsLoopback = true
-    #else
-        public static let defaultAllowsLoopback = false
-    #endif
+    public static let defaultAllowsLoopback: Bool = {
+        #if DEBUG
+            return true
+        #else
+            return false
+        #endif
+    }()
 
     /// Whether a normalized host refers to a loopback address.
     package static func isLoopbackHost(_ normalizedHost: String) -> Bool {
@@ -3548,7 +3550,7 @@ public actor NetworkService: NetworkServiceProtocol {
                 LogManager.logError("Rejected cleartext scheme (\(scheme)) for remote host: \(host)")
                 throw NetworkError.securityViolation
             }
-        } else if scheme != "https" && scheme != "wss" {
+        } else if scheme != "https", scheme != "wss" {
             LogManager.logError("Invalid URL scheme: \(scheme)")
             throw NetworkError.securityViolation
         }
@@ -3620,7 +3622,7 @@ public actor NetworkService: NetworkServiceProtocol {
                 LogManager.logError("Rejected cleartext scheme (\(scheme)) for remote host: \(host)")
                 return false
             }
-        } else if scheme != "https" && scheme != "wss" {
+        } else if scheme != "https", scheme != "wss" {
             LogManager.logError("Invalid URL scheme: \(scheme)")
             return false
         }

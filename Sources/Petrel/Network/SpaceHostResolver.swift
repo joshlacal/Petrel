@@ -92,27 +92,6 @@ public enum SpaceHostResolutionError: Error, LocalizedError, Equatable, Sendable
     }
 }
 
-// MARK: - OwnedSessionInvalidator
-
-/// Invalidates a session its owner created, once the owner is released.
-/// URLSession keeps a strong reference to its delegate until it is
-/// invalidated, so an owner that only drops its session leaks the session
-/// and the delegate. Noncopyable unique ownership ensures invalidation runs
-/// exactly once without an extra heap allocation.
-struct OwnedSessionInvalidator: ~Copyable, Sendable {
-    private let session: URLSession
-
-    init(_ session: URLSession) {
-        self.session = session
-    }
-
-    deinit {
-        // Lets a request still running finish; with the owner gone, no new
-        // request can start on this session.
-        session.finishTasksAndInvalidate()
-    }
-}
-
 // MARK: - SpaceHostResolver
 
 public actor SpaceHostResolver {
@@ -254,19 +233,42 @@ public actor SpaceHostResolver {
         return try await NetworkService.validateAndResolveURL(url, allowLoopback: allowLoopback)
     }
 
+    /// Process-wide ephemeral session shared by static public PDS and DID
+    /// document fetches so TCP keep-alive, TLS resumption, and HTTP/2
+    /// multiplexing are reused across consecutive requests. Per-request
+    /// `limits` and `approvedAddresses` are enforced per task via
+    /// `HardenedURLSessionDelegate.TaskContextManager`.
+    static let sharedHardenedSession: (session: URLSession, delegate: HardenedURLSessionDelegate) = {
+        let delegate = HardenedURLSessionDelegate(allowsRedirects: false, limits: .default)
+        let session = URLSession(configuration: .ephemeral, delegate: delegate, delegateQueue: nil)
+        return (session, delegate)
+    }()
+
     private static func fetchThroughHardenedSession(
         _ request: URLRequest,
         limits: NetworkResponseLimits,
         approvedAddresses: Set<String>? = nil,
         allowsLoopback: Bool = NetworkService.defaultAllowsLoopback
     ) async throws -> (Data, URLResponse) {
-        try await withPerCallHardenedSession(
-            configuration: .ephemeral,
-            limits: limits,
-            allowsLoopback: allowsLoopback
+        var perCallConfig: URLSessionConfiguration?
+        #if DEBUG
+            if let testClasses = NetworkService.getNetworkTestProtocolClasses() {
+                let config = URLSessionConfiguration.ephemeral
+                config.protocolClasses = testClasses
+                perCallConfig = config
+            }
+        #endif
+        let (session, delegate) = sharedHardenedSession
+        if perCallConfig == nil, allowsLoopback == delegate.allowsLoopback {
+            return try await NetworkService.executeDataTask(
+                request, using: session, delegate: delegate, limits: limits, approvedAddresses: approvedAddresses
+            )
+        }
+        return try await withPerCallHardenedSession(
+            configuration: perCallConfig ?? .ephemeral, limits: limits, allowsLoopback: allowsLoopback
         ) { session, delegate in
             try await NetworkService.executeDataTask(
-                request, using: session, delegate: delegate, approvedAddresses: approvedAddresses
+                request, using: session, delegate: delegate, limits: limits, approvedAddresses: approvedAddresses
             )
         }
     }
@@ -339,32 +341,20 @@ public actor SpaceHostResolver {
             if let sessionDelegate {
                 let session = urlSession ?? URLSession.shared
                 (data, response) = try await NetworkService.executeDataTask(
-                    request, using: session, delegate: sessionDelegate, approvedAddresses: approvedAddresses
+                    request, using: session, delegate: sessionDelegate, limits: limits, approvedAddresses: approvedAddresses
                 )
             } else if let urlSession {
                 if let delegate = urlSession.delegate as? HardenedURLSessionDelegate {
                     (data, response) = try await NetworkService.executeDataTask(
-                        request, using: urlSession, delegate: delegate, approvedAddresses: approvedAddresses
+                        request, using: urlSession, delegate: delegate, limits: limits, approvedAddresses: approvedAddresses
                     )
                 } else {
                     (data, response) = try await urlSession.data(for: request)
                 }
             } else {
-                let config = URLSessionConfiguration.ephemeral
-                #if DEBUG
-                    if let testClasses = NetworkService.getNetworkTestProtocolClasses() {
-                        config.protocolClasses = testClasses
-                    }
-                #endif
-                (data, response) = try await withPerCallHardenedSession(
-                    configuration: config,
-                    limits: limits,
-                    allowsLoopback: allowsLoopback
-                ) { [request, approvedAddresses] session, delegate in
-                    try await NetworkService.executeDataTask(
-                        request, using: session, delegate: delegate, approvedAddresses: approvedAddresses
-                    )
-                }
+                (data, response) = try await fetchThroughHardenedSession(
+                    request, limits: limits, approvedAddresses: approvedAddresses, allowsLoopback: allowsLoopback
+                )
             }
         } catch {
             throw SpaceHostResolutionError.networkError(error.localizedDescription)
@@ -380,7 +370,15 @@ public actor SpaceHostResolver {
         return try decodeDIDDocument(data, expectedDID: did)
     }
 
-    private static func decodeDIDDocument(_ data: Data, expectedDID did: String) throws -> DIDDocument {
+    public func fetchDIDDocument(for did: String) async throws -> DIDDocument {
+        try await Self.fetchDIDDocument(
+            for: did, urlSession: urlSession, sessionDelegate: sessionDelegate, allowsLoopback: allowsLoopback
+        )
+    }
+}
+
+private extension SpaceHostResolver {
+    static func decodeDIDDocument(_ data: Data, expectedDID did: String) throws -> DIDDocument {
         let document: DIDDocument
         do {
             document = try PetrelJSON.decode(DIDDocument.self, from: data)
@@ -392,58 +390,5 @@ public actor SpaceHostResolver {
             throw SpaceHostResolutionError.decodingError("The DID document declares a different id than the requested DID")
         }
         return document
-    }
-
-    public func fetchDIDDocument(for did: String) async throws -> DIDDocument {
-        try await Self.fetchDIDDocument(
-            for: did, urlSession: urlSession, sessionDelegate: sessionDelegate, allowsLoopback: allowsLoopback
-        )
-    }
-}
-
-public extension SpaceHostResolver {
-    /// Resolve the author's sole P-256 KEM method from the exact account DID.
-    /// PLC can publish the legacy raw-point representation as well as Multikey.
-    static func authorKEMKey(from document: DIDDocument, expectedDID: String) throws -> String {
-        let candidates = document.verificationMethod.filter {
-            $0.id == "#atproto_kem" || $0.id == expectedDID + "#atproto_kem"
-        }
-        guard document.id == expectedDID, candidates.count == 1,
-              let method = candidates.first, method.controller == expectedDID
-        else {
-            throw SpaceVerificationError.missingKEMKey
-        }
-        switch method.type {
-        case "Multikey":
-            return try P256DIDKey("did:key:" + method.publicKeyMultibase).value
-        case "EcdsaSecp256r1VerificationKey2019":
-            let key = try PLCDIDKeyCodec.decodeLegacyMultibase(method.publicKeyMultibase, curve: .p256)
-            guard case .p256 = key else { throw SpaceVerificationError.missingKEMKey }
-            return key.didKey
-        default:
-            throw SpaceVerificationError.missingKEMKey
-        }
-    }
-
-    /// Resolve the authority's sole `#atproto` signing verification method from the exact account DID.
-    /// Supports both Multikey (`P-256` and `secp256k1`) and legacy W3C verification method encodings.
-    static func authoritySigningKey(
-        from document: DIDDocument,
-        expectedDID: String
-    ) throws -> ATProtoJWTVerificationKey {
-        let candidates = document.verificationMethod.filter {
-            $0.id == "#atproto" || $0.id == expectedDID + "#atproto"
-        }
-        guard document.id == expectedDID, candidates.count == 1,
-              let method = candidates.first, method.controller == expectedDID
-        else {
-            throw SpaceVerificationError.missingSigningKey
-        }
-        // `candidates.count == 1` above makes "first valid key" and "the only key" the same
-        // thing; the decoding rules are the ones every DID document shares.
-        guard let plcKey = document.verificationKeys(withID: "#atproto").first else {
-            throw SpaceVerificationError.missingSigningKey
-        }
-        return ATProtoJWTVerificationKey(plcKey)
     }
 }

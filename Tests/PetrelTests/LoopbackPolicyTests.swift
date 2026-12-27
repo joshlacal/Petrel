@@ -1,9 +1,9 @@
 import Foundation
+@testable import Petrel
+import Testing
 #if canImport(FoundationNetworking)
     import FoundationNetworking
 #endif
-@testable import Petrel
-import Testing
 
 @Suite("Loopback Policy Enforcement", .serialized)
 struct LoopbackPolicyTests {

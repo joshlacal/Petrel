@@ -1,11 +1,11 @@
 import Foundation
-#if canImport(FoundationNetworking)
-    import FoundationNetworking
-#endif
 import Petrel
 import PetrelFirehose
 import PetrelJetstream
 import Testing
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
 
 @Suite("Streaming Loopback Configuration")
 struct StreamingLoopbackConfigurationTests {

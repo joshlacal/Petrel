@@ -73,9 +73,14 @@ public struct LexiconSet: Sendable {
             return read
         }
 
+        let includeIDs = Set(manifest.includeIDs)
+        let excludeEmitIDs = Set(manifest.excludeEmitIDs)
+
         var emit: [LexiconDocument] = []
         for path in expand(manifest.emit) {
-            for document in try directory(path).documents where !isExcluded(document.id, manifest.excludeNamespaces) {
+            for document in try directory(path).documents
+                where (!isExcluded(document.id, manifest.excludeNamespaces) || includeIDs.contains(document.id))
+                    && !excludeEmitIDs.contains(document.id) {
                 emit.append(document)
             }
         }
@@ -83,7 +88,8 @@ public struct LexiconSet: Sendable {
         var reference: [LexiconDocument] = []
         for path in expand(manifest.reference) {
             for document in try directory(path).documents
-                where !isExcluded(document.id, referenceExclude) && !emitIDs.contains(document.id) {
+                where (!isExcluded(document.id, referenceExclude) || includeIDs.contains(document.id))
+                    && !emitIDs.contains(document.id) {
                 reference.append(document)
             }
         }

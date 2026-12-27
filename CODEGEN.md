@@ -1,10 +1,15 @@
-# Lexicon code generation (`petrel-gen`)
+# Lexicon code generation (`petrel-gen-swift` & `petrel-gen`)
 
-`petrel-gen` compiles AT Protocol Lexicon JSON schemas into Swift, Kotlin and Rust code. Petrel
-uses it for its own generated API, and you can use it to build an overlay package: a separate
-module that adds types and client methods for your own namespace (for example
+Petrel compiles AT Protocol Lexicon JSON schemas into Swift, Kotlin and Rust code:
+
+- **Swift**: `petrel-gen-swift` (`SwiftGenerator/`), also exposed to overlay packages via the
+  `PetrelLexgen` SwiftPM command plugin (`petrel-lexgen`).
+- **Kotlin, Rust, App Intents & scaffolding**: `petrel-gen` (`generator/`).
+
+Petrel uses these generators for its own generated API, and you can use them to build an overlay
+package: a separate module that adds types and client methods for your own namespace (for example
 `xyz.statusphere.*`) on top of `Petrel`. You do not need a checkout of the Petrel repository;
-the core Lexicons are bundled with the tool.
+the core Lexicons are bundled with the tools.
 
 ## Install
 
@@ -25,20 +30,26 @@ petrel-gen info
 mkdir PetrelStatusphere && cd PetrelStatusphere
 petrel-gen init --namespace xyz.statusphere --name PetrelStatusphere --petrel-version 3.5.0
 petrel-gen inspect lexicons/xyz/statusphere/status.json
-petrel-gen generate --manifest petrel-manifest.json
+
+# Generate Swift via the PetrelLexgen SwiftPM plugin
+swift package --allow-writing-to-package-directory --allow-network-connections all:443 \
+    petrel-lexgen --manifest petrel-manifest.json
 swiftformat Sources/PetrelStatusphere/Generated
+
+# Generate Kotlin (and/or Rust if configured) via petrel-gen
+petrel-gen generate --manifest petrel-manifest.json --language kotlin
 ```
 
 `init` creates `Package.swift`, `petrel-manifest.json`, a `Makefile`, a starter schema at
 `lexicons/xyz/statusphere/status.json`, a hand-written module file under
 `Sources/PetrelStatusphere/` (never overwritten), and a Kotlin Gradle project under `kotlin/`.
 Add a `"rust"` block to `petrel-manifest.json` if your overlay also publishes a Rust crate, add
-more schemas under `lexicons/`, and run `generate` again.
+more schemas under `lexicons/`, and regenerate.
 
-`generate` writes Swift to `Sources/PetrelStatusphere/Generated/` (one file per Lexicon, an
-`ATProtoClient` extension that adds `client.xyz.statusphere`, and a
-`PetrelStatusphereLexicons.register()` function), Kotlin to the configured Kotlin output, and
-Rust modules to the configured Rust output when present.
+`petrel-lexgen` (`petrel-gen-swift`) writes Swift to `Sources/PetrelStatusphere/Generated/` (one
+file per Lexicon, an `ATProtoClient` extension that adds `client.xyz.statusphere`, and a
+`PetrelStatusphereLexicons.register()` function). `petrel-gen generate --language kotlin|rust`
+writes Kotlin and Rust modules to their configured outputs.
 
 ## Using an overlay
 
@@ -91,12 +102,15 @@ Scaffolds an overlay package.
 
 ### `petrel-gen generate`
 
-Generates code for every schema in the manifest's `lexicons.emit`.
+Generates Kotlin, Rust, or App Intents code for every schema in the manifest's `lexicons.emit`.
+For Swift outputs, use `petrel-lexgen` or `petrel-gen-swift` (passing `--language swift`,
+`--language both`, or default `--language all` on a manifest with a `swift` section fails closed
+with migration instructions).
 
 | Option | Default | Description |
 | :-- | :-- | :-- |
 | `--manifest <file>` | `petrel-manifest.json` | Manifest path. |
-| `--language {swift,kotlin,both,rust,all}` | `all` | Languages to emit (of those configured in the manifest; `both` = Swift + Kotlin). |
+| `--language {kotlin,rust,all}` | `all` | Languages to emit (`kotlin`, `rust`, or `all` for manifests without a `swift` section; `app-intents` manifests remain supported). |
 | `--stdout` | | Print generated files instead of writing them. |
 | `--check` | | Exit non-zero if files on disk differ from what would be generated. Does not write. |
 | `--no-format` | | Skip formatting Swift output with the pinned SwiftFormat. |
@@ -120,35 +134,39 @@ Validates one Lexicon file (`-` reads stdin) and previews the result.
 Prints the version, the path to the bundled core Lexicons and the core namespace roots.
 `--json` prints the same as JSON.
 
-Inside a Petrel repository checkout, manifest-based generation runs directly via `run.py`:
+Inside a Petrel repository checkout, manifest-based generation runs via `petrel-gen-swift` for Swift and `run.py` for Kotlin/Rust (or `Scripts/regenerate-generated.sh` for all manifests):
 
 ```bash
-python3 run.py --manifest generator/manifests/petrel-core.json --language all
-python3 run.py --manifest generator/manifests/petrel-ozone.json --language all
+swift run --package-path SwiftGenerator petrel-gen-swift --manifest generator/manifests/petrel-core.json
+swift run --package-path SwiftGenerator petrel-gen-swift --manifest generator/manifests/petrel-ozone.json
+python3 run.py --manifest generator/manifests/petrel-core.json --language kotlin
+python3 run.py --manifest generator/manifests/petrel-core.json --language rust
 ```
 
 ## SwiftPM plugins
 
-- `PetrelCodegenPlugin` (verb `petrel-codegen`) runs `petrel-gen` with `petrel-manifest.json`.
-  It looks for the generator in this order: the `PETREL_GEN` environment variable,
-  `petrel-gen` on `PATH`, then `PETREL_PYTHON` or `python3` running the generator in the
-  Petrel package checkout (needs `jinja2` and `aiofiles`). Arguments after `--` are
-  passed to `petrel-gen generate`.
-- `PetrelLexgen` (verb `petrel-lexgen`) reads `lexgen.json` by default and installs its own
-  Python environment in the plugin work directory on first run, so it needs network access.
-  Options: `--manifest <path>`, `--python <path>`, `--verbose`.
+- `PetrelLexgen` (verb `petrel-lexgen`) is the Swift code generator plugin. It reads `lexgen.json`
+  by default, builds `petrel-gen-swift` from `SwiftGenerator/` into the plugin work directory on
+  first run (so it needs network access once to resolve `SwiftGenerator`'s SwiftPM dependencies;
+  set `PETREL_GEN_SWIFT` to point at a prebuilt binary), and emits Swift directly without Python.
+  Options: `--manifest <path>`, `--verbose`.
+- `PetrelCodegenPlugin` (verb `petrel-codegen`) runs `petrel-gen` with `petrel-manifest.json` for
+  Kotlin, Rust, or App Intents generation. It looks for the generator in this order: the
+  `PETREL_GEN` environment variable, `petrel-gen` on `PATH`, then `PETREL_PYTHON` or `python3`
+  running the generator in the Petrel package checkout (needs `jinja2` and `aiofiles`). Arguments
+  after `--` are passed to `petrel-gen generate` (e.g. `-- --language kotlin --check`).
 
 ```bash
-swift package plugin --allow-writing-to-package-directory petrel-codegen
-swift package plugin --allow-writing-to-package-directory petrel-codegen -- --check
-
 swift package --allow-writing-to-package-directory --allow-network-connections all:443 \
-    petrel-lexgen
+    petrel-lexgen --manifest petrel-manifest.json
+
+swift package plugin --allow-writing-to-package-directory petrel-codegen -- --language kotlin
+swift package plugin --allow-writing-to-package-directory petrel-codegen -- --language kotlin --check
 ```
 
 In Xcode, right-click the package in the Project Navigator and choose the plugin.
 
-The scaffolded `Makefile` has `generate`, `format-swift` and `check` targets.
+The scaffolded `Makefile` has `generate`, `generate-swift`, `generate-kotlin`, `format-swift` and `check` targets.
 
 ## Manifest reference
 
@@ -193,7 +211,10 @@ Petrel's own manifests are `generator/manifests/petrel-core.json` (`kind: "core"
 | `lexicons.emit` | string[] | Directories scanned for schemas to generate. |
 | `lexicons.reference` | string[] | Schemas loaded for `ref` resolution only. Required for overlays. `@petrel/core-lexicons` (also `petrel:core-lexicons`, `@bundled`) means the bundled core set. `emit` wins over `reference` for the same ID. |
 | `lexicons.exclude_namespaces` | string[] | NSID prefixes to skip. |
+| `lexicons.include_ids` | string[] | Specific NSIDs exempted from `exclude_namespaces`. |
+| `lexicons.exclude_emit_ids` | string[] | Specific NSIDs kept as reference-only (resolved for refs, not emitted). |
 | `swift.output` | string | Swift output directory. Stale files with the generated header are removed; other files are left alone. |
+| `swift.extra_imports` | string[] | Extra Swift module names imported into generated overlay files (e.g. `["PetrelGroups"]`). |
 | `swift.emit_server_contracts` | bool or string[] | Emit server handler protocols and strict input decoding, for all endpoints or those under the listed prefixes. Default `false`. |
 | `swift.emit_xrpc_error_parsing` | bool or string[] | Parse generic XRPC error bodies into thrown errors for endpoints that declare no `errors`. Endpoints that declare `errors` always get a typed error enum. Default `false`. |
 | `swift.lexicon_documents` | object | Optional `{"output": "...", "type": "...", "access": "public"}` bundle of raw Lexicon JSON schemas for `PetrelLexicon` runtime validation. |

@@ -1,9 +1,9 @@
 import Foundation
+@testable import Petrel
+import Testing
 #if canImport(FoundationNetworking)
     import FoundationNetworking
 #endif
-@testable import Petrel
-import Testing
 
 @Suite("Loopback Configuration Propagation")
 struct LoopbackConfigurationTests {
@@ -19,30 +19,33 @@ struct LoopbackConfigurationTests {
 
     @Test("GatewayConfiguration and ATProtoClient propagate allowsLoopback")
     func gatewayConfigurationPropagatesAllowsLoopback() async throws {
-        let gatewayURL = try #require(URL(string: "http://127.0.0.1:8080"))
-        let callbackURL = try #require(URL(string: "https://example.com/oauth/callback"))
-        let permissionURL = try #require(URL(string: "https://example.com/oauth/permission-callback"))
-        let config = try GatewayConfiguration(
-            gatewayURL: gatewayURL,
-            callbackURL: callbackURL,
-            permissionCallbackURL: permissionURL,
-            allowsLoopback: true
-        )
-        #expect(config.allowsLoopback == true)
+        try await withSerializedStorageOverrideTest {
+            let gatewayURL = try #require(URL(string: "http://127.0.0.1:8080"))
+            let callbackURL = try #require(URL(string: "https://example.com/oauth/callback"))
+            let permissionURL = try #require(URL(string: "https://example.com/oauth/permission-callback"))
+            let config = try GatewayConfiguration(
+                gatewayURL: gatewayURL,
+                callbackURL: callbackURL,
+                permissionCallbackURL: permissionURL,
+                allowsLoopback: true
+            )
+            #expect(config.allowsLoopback == true)
 
-        let oauthConfig = OAuthConfig(
-            clientId: "https://example.com/client-metadata.json",
-            redirectUri: "https://example.com/oauth/callback",
-            scope: "atproto"
-        )
+            let oauthConfig = OAuthConfig(
+                clientId: "https://example.com/client-metadata.json",
+                redirectUri: "https://example.com/oauth/callback",
+                scope: "atproto"
+            )
 
-        let client = try await ATProtoClient(
-            oauthConfig: oauthConfig,
-            namespace: "test.gateway.loopback.\(UUID().uuidString)",
-            authMode: .gateway(config),
-            allowsLoopback: false
-        )
-        #expect(await client.networkService.allowsLoopback == true)
+            let client = try await ATProtoClient(
+                oauthConfig: oauthConfig,
+                namespace: "test.gateway.loopback.\(UUID().uuidString)",
+                authMode: .gateway(config),
+                allowsLoopback: false
+            )
+            #expect(await client.networkService.allowsLoopback == true)
+            await client.waitForDeferredMaintenanceForTesting()
+        }
     }
 
     @Test("SpaceHostResolver and SpaceCredentialManager propagate allowsLoopback")

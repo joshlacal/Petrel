@@ -55,17 +55,19 @@ else
 fi
 
 # The core package (which also writes the Lexicon documents bundled into PetrelLexicon),
-# the tools.ozone overlay product, and the third-party fixture module that proves overlay
-# output compiles. Every tree is committed post-format and must be a fixed point of this
-# script.
-"$PETREL_PYTHON" run.py \
-  --manifest generator/manifests/petrel-core.json \
-  --language swift
-"$PETREL_PYTHON" run.py \
-  --manifest generator/manifests/petrel-ozone.json \
-  --language swift
-"$PETREL_PYTHON" run.py \
-  --manifest Tests/LexiconFixture/lexgen.json \
-  --language swift
+# the tools.ozone and org.atgrp overlay products, and the third-party fixture module that
+# proves overlay output compiles. Every tree is committed post-format and must be a fixed
+# point of this script.
+"$RELEASE_SWIFT" build --package-path SwiftGenerator -c release
+./SwiftGenerator/.build/release/petrel-gen-swift \
+  --manifest generator/manifests/petrel-core.json
+./SwiftGenerator/.build/release/petrel-gen-swift \
+  --manifest generator/manifests/petrel-ozone.json
+./SwiftGenerator/.build/release/petrel-gen-swift \
+  --manifest generator/manifests/petrel-groups.json
+./SwiftGenerator/.build/release/petrel-gen-swift \
+  --manifest generator/manifests/petrel-groups-internal.json
+./SwiftGenerator/.build/release/petrel-gen-swift \
+  --manifest Tests/LexiconFixture/lexgen.json
 "$RELEASE_MINT" run --executable swiftformat nicklockwood/SwiftFormat@0.61.1 \
-  Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Tests/LexiconFixture/Generated
+  Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Sources/PetrelGroups/Generated Sources/PetrelGroupsInternal/Generated Tests/LexiconFixture/Generated

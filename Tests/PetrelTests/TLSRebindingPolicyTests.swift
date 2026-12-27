@@ -1,10 +1,10 @@
 import Foundation
-#if canImport(FoundationNetworking)
-    import FoundationNetworking
-#endif
 @testable import Petrel
 import Synchronization
 import Testing
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
 
 @Suite("Redirect Origin and Task-Level TLS Rebinding Policy", .serialized)
 struct TLSRebindingPolicyTests {
@@ -258,7 +258,7 @@ struct TLSRebindingPolicyTests {
                 buffer.append(chunk)
                 if buffer.contains(UInt8(ascii: "\n")) { break }
             }
-            let line = String(decoding: buffer, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            let line = (String(bytes: buffer, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return Int(line)
         }
 

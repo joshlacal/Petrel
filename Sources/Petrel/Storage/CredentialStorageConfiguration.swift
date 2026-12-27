@@ -132,6 +132,27 @@ struct CredentialStorageBackend: Sendable {
         try await offload { try delete(key: key, namespace: namespace, accessGroup: accessGroup) }
     }
 
+    func retrieveDPoPKeyRepresentationAsync(keyTag: String, accessGroup: String?) async throws -> Data {
+        guard configuration.backend != nil else {
+            return try await KeychainManager.retrieveDPoPKeyRepresentationAsync(
+                keyTag: keyTag,
+                accessGroup: accessGroup
+            )
+        }
+        return try await offload { try retrieveDPoPKeyRepresentation(keyTag: keyTag, accessGroup: accessGroup) }
+    }
+
+    func isNegativelyCached(key: String, namespace: String, accessGroup: String?) -> Bool {
+        guard configuration.backend == nil else {
+            return false
+        }
+        return KeychainManager.isNegativelyCached(
+            key: key,
+            namespace: namespace,
+            accessGroup: accessGroup
+        )
+    }
+
     private func offload<T: Sendable>(_ operation: @escaping @Sendable () throws -> T) async throws -> T {
         try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
