@@ -172,6 +172,7 @@ final class CountingSecureStorage: SecureStorage, @unchecked Sendable {
             let kind: OpKind
             let account: String?
             let tag: String?
+            let useDataProtectionKeychain: Bool?
             let queueLabel: String
         }
 
@@ -180,6 +181,7 @@ final class CountingSecureStorage: SecureStorage, @unchecked Sendable {
             let key: String
             let account: String?
             let tag: String?
+            let useDataProtectionKeychain: Bool?
         }
 
         private let lock = NSLock()
@@ -202,14 +204,28 @@ final class CountingSecureStorage: SecureStorage, @unchecked Sendable {
         }
 
         private func storageKey(from dict: [String: Any]) -> StorageKeyInfo {
+            let useDataProtection = dict[kSecUseDataProtectionKeychain as String] as? Bool
+            let dpBucket = useDataProtection.map { $0 ? "dp" : "legacy" } ?? "default"
             let group = dict[kSecAttrAccessGroup as String] as? String ?? ""
             if let secClass = dict[kSecClass as String] as? String, secClass == (kSecClassKey as String) {
                 let tagData = dict[kSecAttrApplicationTag as String] as? Data
                 let tag = tagData.flatMap { String(data: $0, encoding: .utf8) }
-                return StorageKeyInfo(isKey: true, key: "\(group)|\(tag ?? "")", account: nil, tag: tag)
+                return StorageKeyInfo(
+                    isKey: true,
+                    key: "\(dpBucket)|\(group)|\(tag ?? "")",
+                    account: nil,
+                    tag: tag,
+                    useDataProtectionKeychain: useDataProtection
+                )
             }
             let account = dict[kSecAttrAccount as String] as? String
-            return StorageKeyInfo(isKey: false, key: "\(group)|\(account ?? "")", account: account, tag: nil)
+            return StorageKeyInfo(
+                isKey: false,
+                key: "\(dpBucket)|\(group)|\(account ?? "")",
+                account: account,
+                tag: nil,
+                useDataProtectionKeychain: useDataProtection
+            )
         }
 
         private func handleCopyMatching(query: CFDictionary, result: UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus {
@@ -218,7 +234,13 @@ final class CountingSecureStorage: SecureStorage, @unchecked Sendable {
             let label = currentQueueLabel()
             return lock.withLock {
                 recordedOps.append(
-                    RecordedOp(kind: .copyMatching, account: info.account, tag: info.tag, queueLabel: label)
+                    RecordedOp(
+                        kind: .copyMatching,
+                        account: info.account,
+                        tag: info.tag,
+                        useDataProtectionKeychain: info.useDataProtectionKeychain,
+                        queueLabel: label
+                    )
                 )
                 let data = info.isKey ? keyItems[info.key] : genericItems[info.key]
                 guard let data else {
@@ -238,7 +260,13 @@ final class CountingSecureStorage: SecureStorage, @unchecked Sendable {
             let label = currentQueueLabel()
             return lock.withLock {
                 recordedOps.append(
-                    RecordedOp(kind: .update, account: info.account, tag: info.tag, queueLabel: label)
+                    RecordedOp(
+                        kind: .update,
+                        account: info.account,
+                        tag: info.tag,
+                        useDataProtectionKeychain: info.useDataProtectionKeychain,
+                        queueLabel: label
+                    )
                 )
                 let exists = info.isKey ? (keyItems[info.key] != nil) : (genericItems[info.key] != nil)
                 guard exists else {
@@ -261,7 +289,13 @@ final class CountingSecureStorage: SecureStorage, @unchecked Sendable {
             let label = currentQueueLabel()
             return lock.withLock {
                 recordedOps.append(
-                    RecordedOp(kind: .add, account: info.account, tag: info.tag, queueLabel: label)
+                    RecordedOp(
+                        kind: .add,
+                        account: info.account,
+                        tag: info.tag,
+                        useDataProtectionKeychain: info.useDataProtectionKeychain,
+                        queueLabel: label
+                    )
                 )
                 let exists = info.isKey ? (keyItems[info.key] != nil) : (genericItems[info.key] != nil)
                 guard !exists else {
@@ -284,7 +318,13 @@ final class CountingSecureStorage: SecureStorage, @unchecked Sendable {
             let label = currentQueueLabel()
             return lock.withLock {
                 recordedOps.append(
-                    RecordedOp(kind: .delete, account: info.account, tag: info.tag, queueLabel: label)
+                    RecordedOp(
+                        kind: .delete,
+                        account: info.account,
+                        tag: info.tag,
+                        useDataProtectionKeychain: info.useDataProtectionKeychain,
+                        queueLabel: label
+                    )
                 )
                 let removed = info.isKey ? keyItems.removeValue(forKey: info.key) : genericItems.removeValue(forKey: info.key)
                 return removed != nil ? errSecSuccess : errSecItemNotFound
