@@ -175,7 +175,9 @@ expected_action_pins = {
   "peter-evans/create-pull-request" => "197560e40247a4a511e4a792e6dbcfbcabd37b03", # v8.1.4
   "anthropics/claude-code-action" => "bbf0250c9672175517039bce8e01e0ec1dfc7b23", # v1.0.298
   "actions/upload-artifact" => "cf430e030ddbb5b0abf93d22962f4752f3646cd9", # v7.0.2
+  "actions/download-artifact" => "9000827ccba6bdab643e8b6fd33ac0654aef8333", # v8.0.2
   "actions/deploy-pages" => "368f82528645a54fb793d4d04e342629a3f51346", # v5.0.1
+  "github/codeql-action/upload-sarif" => "536ab0cf61cdc964bbc218ac93b5274e7c297b2c", # v4.39.7
   "Swatinem/rust-cache" => "d1527c8f67ef9af357290475d4af4b0fab8f12e0", # v2.9.3
   "gitleaks/gitleaks-action" => "e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e", # v3.0.0
 }
@@ -245,12 +247,14 @@ workflow_paths.each do |path|
   jobs_for_security = loaded["jobs"]
   fail!("#{label} jobs must be a mapping") unless jobs_for_security.is_a?(Hash)
   jobs_for_security.each do |job_name, job|
-    # The Pages deploy job holds write scopes and the secret-scan gitleaks job
-    # holds read-only pull-requests scope; both exact shapes are checked below.
+    # The Pages deploy job holds write scopes, the secret-scan gitleaks job
+    # holds read-only pull-requests scope, and the supply-chain-guardrails
+    # upload-sarif job holds security-events: write; exact shapes are checked below.
     pages_deploy_job = label == "docs-pages.yml" && job_name == "deploy"
     secret_scan_job = label == "secret-scan.yml" && job_name == "gitleaks"
+    sarif_upload_job = label == "supply-chain-guardrails.yml" && job_name == "upload-sarif"
     fail!("#{label} #{job_name} must not declare job-level permissions") if
-      job.key?("permissions") && !claude_workflow_inventory.include?(label) && !pages_deploy_job && !secret_scan_job
+      job.key?("permissions") && !claude_workflow_inventory.include?(label) && !pages_deploy_job && !secret_scan_job && !sarif_upload_job
     if job.key?("uses")
       fail!("#{label} #{job_name} uses an unreviewed reusable workflow #{job['uses'].inspect}") unless
         expected_local_reusable_workflows.include?(job["uses"])
@@ -314,6 +318,11 @@ fail!("secret-scan.yml must define exactly the gitleaks job") unless
 secret_scan_job = secret_scan_workflow.fetch("jobs").fetch("gitleaks")
 fail!("secret-scan.yml gitleaks job must hold only contents: read and pull-requests: read") unless
   secret_scan_job["permissions"] == {"contents" => "read", "pull-requests" => "read"}
+
+supply_chain_workflow = loaded_workflows.fetch("supply-chain-guardrails.yml")
+supply_chain_sarif_job = supply_chain_workflow.fetch("jobs").fetch("upload-sarif")
+fail!("supply-chain-guardrails.yml upload-sarif job must hold only contents: read and security-events: write") unless
+  supply_chain_sarif_job["permissions"] == {"contents" => "read", "security-events" => "write"}
 
 # docs-pages.yml deploys the DocC site. It may run only for pushes to main or
 # by hand, never for a pull request, and only its deploy job, whose sole step is
@@ -730,7 +739,7 @@ fail!("macos matrix must contain only include") unless matrix.is_a?(Hash) && mat
 rows = matrix.fetch("include")
 fail!("macos matrix include must be an array") unless rows.is_a?(Array)
 lanes = rows.map { |row| row.is_a?(Hash) ? row["lane"] : nil }
-fail!("macos lanes must be [minimum, newest-stable]") unless lanes == ["minimum", "newest-stable"]
+fail!("macos lanes must be [minimum, shipping, newest-stable]") unless lanes == ["minimum", "shipping", "newest-stable"]
 
 expected_macos_test_branch = <<~'BASH'.chomp
   if [[ $RELEASE_TOOLCHAIN_LANE == minimum ]]; then
@@ -873,6 +882,20 @@ expected_minimum_apple_tuple = {
   "tvos-runtime" => "27.0",
   "visionos-runtime" => "27.0",
 }
+expected_shipping_apple_tuple = {
+  "lane" => "shipping",
+  "runner" => "xcode-27",
+  "selection" => "pinned-shipping",
+  "evidence-class" => "stable-release",
+  "developer-dir" => "/Applications/Xcode_27.1.app/Contents/Developer",
+  "xcode-version" => "27.1",
+  "xcode-build" => "27A9275",
+  "deployment-target" => "18.0",
+  "ios-runtime" => "27.1",
+  "watchos-runtime" => "27.1",
+  "tvos-runtime" => "27.1",
+  "visionos-runtime" => "27.1",
+}
 expected_newest_stable_apple_tuple = {
   "lane" => "newest-stable",
   "runner" => "xcode-27",
@@ -889,8 +912,10 @@ expected_newest_stable_apple_tuple = {
 }
 fail!("Reusable Swift gate minimum Apple toolchain tuple must be exact Xcode 27.0") unless
   rows.fetch(0) == expected_minimum_apple_tuple
+fail!("Reusable Swift gate shipping Apple toolchain tuple must be exact Xcode 27.1") unless
+  rows.fetch(1) == expected_shipping_apple_tuple
 fail!("Reusable Swift gate newest-stable Apple toolchain tuple must be exact") unless
-  rows.fetch(1) == expected_newest_stable_apple_tuple
+  rows.fetch(2) == expected_newest_stable_apple_tuple
 
 [
   ["Reusable Swift gate matrix", swift_gate_source, "xcode-build: '27A266a'", 1],
@@ -900,6 +925,8 @@ fail!("Reusable Swift gate newest-stable Apple toolchain tuple must be exact") u
   fail!("#{label} must source-quote Xcode build identity '27A266a'") unless
     workflow_source.scan(required).length == count
 end
+fail!("Reusable Swift gate matrix must source-quote Xcode build identity '27A9275'") unless
+  swift_gate_source.scan("xcode-build: '27A9275'").length == 1
 
 expected_minimum_exports = [
   "export RELEASE_DEVELOPER_DIR=/Applications/Xcode_27.0.app/Contents/Developer",
@@ -928,6 +955,21 @@ expected_activation_tuple = [
 ]
 expected_activation_tuple.each do |required|
   fail!("activation minimum Apple toolchain tuple must be exact Xcode 27.0") unless
+    activation_source.scan(required).length == 1
+end
+
+expected_shipping_activation_tuple = [
+  '${RELEASE_TOOLCHAIN_SELECTION:-} != pinned-shipping',
+  '$RELEASE_DEVELOPER_DIR != /Applications/Xcode_27.1.app/Contents/Developer',
+  '$RELEASE_XCODE_VERSION != 27.1',
+  '$RELEASE_XCODE_BUILD != 27A9275',
+  '${RELEASE_IOS_RUNTIME:-} != 27.1',
+  '${RELEASE_WATCHOS_RUNTIME:-} != 27.1',
+  '${RELEASE_TVOS_RUNTIME:-} != 27.1',
+  '${RELEASE_VISIONOS_RUNTIME:-} != 27.1',
+]
+expected_shipping_activation_tuple.each do |required|
+  fail!("activation shipping Apple toolchain tuple must be exact Xcode 27.1") unless
     activation_source.scan(required).length == 1
 end
 
@@ -982,7 +1024,7 @@ end
 complete_workflow_fingerprints = {
   "release" => "ba9a44483df65d05a0bcde82623d0ff778cc3203c484ba3a36528c6dc999130e",
   "Swift compatibility" => "bf5c867fd4908c5b0fde16f044147c76b1816957ea53d61664caa62a15a60be9",
-  "Reusable Swift gate" => "27305dc4a4d7450d42832f89f0fc39d8aeef1e14c8414f3d59fa2491df95e04e",
+  "Reusable Swift gate" => "642f8ec3319fe7254ed28ea772f7608733f18ca481ec168f33749085a2439b19",
   "DocC" => "cb757f579c65edfde3df9c4c50d4821bb4b6c952a8953cd6963dc10ff9606129",
 }
 [

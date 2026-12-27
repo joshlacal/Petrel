@@ -16,6 +16,8 @@ Petrel provides Swift, Rust, and Kotlin SDKs for the AT Protocol and Bluesky, pl
 | Test Kotlin (`JDK 17`) | `cd kotlin && ./gradlew test --no-daemon` |
 | Regenerate core & Ozone | `python3 run.py --manifest generator/manifests/petrel-core.json && python3 run.py --manifest generator/manifests/petrel-ozone.json` |
 | Format generated Swift | `swiftformat Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Tests/LexiconFixture/Generated` |
+| Install local git hooks | `brew install lefthook mint && mint bootstrap && lefthook install` |
+| Run hooks manually (`jj`) | `lefthook run pre-commit && lefthook run pre-push` |
 
 ## Repository Layout and Ownership
 

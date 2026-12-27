@@ -1,0 +1,85 @@
+# Local Git hooks for Petrel (https://github.com/evilmartians/lefthook)
+#
+# Install once:
+#   brew install lefthook mint
+#   mint bootstrap   # installs pinned SwiftFormat 0.61.1 from Mintfile
+#   lefthook install
+#
+# Note for Jujutsu (jj) users: jj does not invoke git hooks automatically.
+# Run `lefthook run pre-commit` and `lefthook run pre-push` manually before pushing or opening a PR.
+
+pre-commit:
+  parallel: true
+  commands:
+    swiftlint:
+      glob: "{Sources,Tests}/**/*.swift"
+      exclude: "(^|/)\\.build/|/Generated/"
+      run: Scripts/run-swiftlint.sh {staged_files}
+      fail_text: "SwiftLint failed (pinned 0.65.1 via Scripts/run-swiftlint.sh). Fix the reported violations above."
+
+    swiftformat:
+      glob: "{Sources,Tests}/**/*.swift"
+      exclude: "(^|/)\\.build/"
+      run: |
+        set -euo pipefail
+        REQUIRED_VERSION="0.61.1"
+        if [[ -x ".build/release-tools/mint" ]]; then
+          MINT_PATH=".build/release-tools/mint-packages" \
+          MINT_LINK_PATH=".build/release-tools/mint-links" \
+            .build/release-tools/mint run --executable swiftformat "nicklockwood/SwiftFormat@${REQUIRED_VERSION}" \
+            --lint {staged_files}
+        elif command -v mint >/dev/null 2>&1; then
+          mint run --executable swiftformat "nicklockwood/SwiftFormat@${REQUIRED_VERSION}" \
+            --lint {staged_files}
+        elif command -v swiftformat >/dev/null 2>&1; then
+          actual_version="$(swiftformat --version | tr -d '\r\n')"
+          if [[ "$actual_version" != "$REQUIRED_VERSION" ]]; then
+            echo "ERROR: Petrel pins SwiftFormat ${REQUIRED_VERSION} (found ${actual_version})." >&2
+            echo "Install with: brew install mint && mint bootstrap (or Scripts/bootstrap-release-tools.sh)" >&2
+            exit 1
+          fi
+          swiftformat --lint {staged_files}
+        else
+          echo "ERROR: SwiftFormat ${REQUIRED_VERSION} not found." >&2
+          echo "Install with: brew install mint && mint bootstrap (or Scripts/bootstrap-release-tools.sh)" >&2
+          exit 1
+        fi
+      fail_text: "SwiftFormat check failed (pinned 0.61.1). Fix with: mint run swiftformat <file.swift>"
+
+    no-print:
+      glob: "Sources/**/*.swift"
+      exclude: "^Sources/PetrelLoad/"
+      run: |
+        matches=$(grep -nE '^[^/]*\bprint\(|fputs\(' {staged_files} || true)
+        if [ -n "$matches" ]; then
+          echo "print()/fputs() found in library sources — use LogManager:" >&2
+          echo "$matches" >&2
+          exit 1
+        fi
+      fail_text: "Remove print()/fputs() calls from library sources and use LogManager instead."
+
+    app-specific-names:
+      glob: "{Sources/**,Package.swift,Server/Sources/**,Server/Package.swift,generator/**,Scripts/app-specific-names-allowlist.txt}"
+      run: Scripts/tests/check-app-specific-names.sh
+      fail_text: "App-specific name check failed. Use neutral names or update Scripts/app-specific-names-allowlist.txt."
+
+    rust-fmt:
+      glob: "rust/**/*.rs"
+      run: |
+        if ! command -v cargo >/dev/null 2>&1; then
+          echo "ERROR: cargo not found. Install Rust via https://rustup.rs" >&2
+          exit 1
+        fi
+        (cd rust && cargo fmt --all -- --check)
+      fail_text: "Rust formatting check failed. Fix with: (cd rust && cargo fmt --all)"
+
+pre-push:
+  commands:
+    rust-clippy:
+      run: |
+        if ! command -v cargo >/dev/null 2>&1; then
+          echo "ERROR: cargo not found. Install Rust via https://rustup.rs" >&2
+          exit 1
+        fi
+        (cd rust && cargo clippy --locked --workspace --all-features --all-targets -- -D warnings)
+      fail_text: "Rust clippy check failed. Fix warnings in rust/ before pushing."
