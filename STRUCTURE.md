@@ -13,8 +13,8 @@ Petrel/
 ├── Tests/                     # One test target per product, plus release consumers
 ├── Plugins/                   # `PetrelLexgen` (`petrel-lexgen`) and `PetrelCodegenPlugin` (`petrel-codegen`) command plugins
 ├── Server/                    # Nested Swift package (example OAuth server + CAB daemon), not a root dependency
-├── generator/                 # Python Lexicon code generator (`petrel-gen`, Swift + Kotlin + Rust)
-├── SwiftGenerator/            # Independent Swift port of the Lexicon generator (non-release)
+├── generator/                 # Python Lexicon code generator (`petrel-gen`: Kotlin, Rust, App Intents)
+├── SwiftGenerator/            # Swift Lexicon code generator (`petrel-gen-swift`, authoritative Swift backend)
 ├── Benchmarks/                # SwiftSerialization benchmark harness (SIMDSerialization vs Foundation)
 ├── kotlin/                    # Generated Kotlin bindings and runtime (`:petrel-kotlin`, `:petrel-ozone-kotlin`)
 ├── rust/                      # Rust SDK workspace (native + wasm32 crates and generated bindings)
@@ -90,14 +90,10 @@ Build and test it with `cd Server && swift test`.
 
 ## Code generation
 
-`run.py` drives `generator/`, configured by manifests in `generator/manifests/`
-(`petrel-core.json` for this package). Vendored Lexicons live in `generator/lexicons/`. Swift
-bindings go to `Sources/Petrel/Generated`, Kotlin bindings to `kotlin/src/main/kotlin/blue/catbird/petrel/generated/`, and Rust bindings to `rust/petrel-api/src/generated/`. The manifest also emits the schema documents bundled by the Swift and Rust validators.
+`petrel-gen-swift` (`SwiftGenerator/`) emits Swift bindings, and `run.py` (`generator/`) emits Kotlin and Rust bindings, all configured by manifests in `generator/manifests/` (`petrel-core.json`, `petrel-ozone.json`, `petrel-groups.json`, and `petrel-groups-internal.json`). Vendored Lexicons live in `generator/lexicons/`. Swift bindings go to `Sources/Petrel/Generated` (and the overlay targets), Kotlin bindings to `kotlin/.../generated/`, and Rust bindings to `rust/.../src/generated/`. The manifests also emit the schema documents bundled by the Swift and Rust validators.
 
 ```bash
-python3 run.py --manifest generator/manifests/petrel-core.json
-python3 run.py --manifest generator/manifests/petrel-ozone.json
-swiftformat Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Tests/LexiconFixture/Generated   # SwiftFormat 0.61.1, as pinned in CI
+Scripts/regenerate-generated.sh   # Runs petrel-gen-swift + run.py (Kotlin & Rust) + SwiftFormat 0.61.1
 ```
 
 CI regenerates and requires an empty diff.

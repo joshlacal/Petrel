@@ -2,14 +2,17 @@ import Foundation
 import PetrelGenModel
 import PetrelGenSwift
 
-// petrel-gen-swift: the Swift port of `run.py`. It loads a manifest's lexicons into the shared
-// model once, then
-//   --model-out FILE     writes that model as JSON for the Python Rust and Kotlin generators
-//                        (`PETREL_LEXICON_MODEL=FILE python3 run.py ...`), and
-//   --swift-output DIR   writes the generated Swift tree: one file per emitted lexicon plus the
-//                        whole-tree files (see SwiftGenerator).
-// Generated files are written unformatted; run the pinned SwiftFormat afterwards, as for the
-// Python generator.
+// petrel-gen-swift: generates the Swift projection from a Petrel manifest and optionally
+// exports the validated lexicon model for the Python Kotlin and Rust generators.
+//
+//   --manifest PATH               Manifest JSON file (required).
+//   --generator-dir DIR           Directory containing bundled `lexicons/` and `manifests/` (default: `generator`).
+//   --model-out FILE              Writes the validated lexicon model as JSON (`PETREL_LEXICON_MODEL=FILE`).
+//   --model-only                  Export the lexicon model without writing Swift output files.
+//   --swift-output DIR            Overrides `swift.output` from the manifest.
+//   --lexicon-documents-output DIR Overrides `swift.lexicon_documents.output` from the manifest.
+//
+// Generated Swift files are written unformatted; run the pinned SwiftFormat afterwards.
 
 struct Options {
     var manifest: String?
@@ -17,11 +20,12 @@ struct Options {
     var swiftOutput: String?
     var lexiconDocumentsOutput: String?
     var modelOut: String?
+    var modelOnly = false
 }
 
 func usage() -> Never {
     FileHandle.standardError.write(Data("""
-    usage: petrel-gen-swift --manifest PATH [--generator-dir DIR] [--model-out FILE]
+    usage: petrel-gen-swift --manifest PATH [--generator-dir DIR] [--model-out FILE] [--model-only]
                             [--swift-output DIR] [--lexicon-documents-output DIR]
 
     """.utf8))
@@ -32,60 +36,35 @@ func parseOptions() -> Options {
     var options = Options()
     var arguments = CommandLine.arguments.dropFirst()
     while let flag = arguments.popFirst() {
-        guard let value = arguments.popFirst() else { usage() }
         switch flag {
-        case "--manifest": options.manifest = value
-        case "--generator-dir": options.generatorDirectory = value
-        case "--swift-output": options.swiftOutput = value
-        case "--lexicon-documents-output": options.lexiconDocumentsOutput = value
-        case "--model-out": options.modelOut = value
-        default: usage()
+        case "--model-only":
+            options.modelOnly = true
+        case "--manifest":
+            guard let value = arguments.popFirst() else { usage() }
+            options.manifest = value
+        case "--generator-dir":
+            guard let value = arguments.popFirst() else { usage() }
+            options.generatorDirectory = value
+        case "--swift-output":
+            guard let value = arguments.popFirst() else { usage() }
+            options.swiftOutput = value
+        case "--lexicon-documents-output":
+            guard let value = arguments.popFirst() else { usage() }
+            options.lexiconDocumentsOutput = value
+        case "--model-out":
+            guard let value = arguments.popFirst() else { usage() }
+            options.modelOut = value
+        default:
+            usage()
         }
     }
     return options
 }
 
-func write(_ content: String, to path: String) throws {
+func writeFile(_ content: String, to path: String) throws {
     let url = URL(fileURLWithPath: path)
     try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
     try Data(content.utf8).write(to: url, options: .atomic)
-}
-
-if CommandLine.arguments.count == 4, CommandLine.arguments[1] == "replay-renders" {
-    // petrel-gen-swift replay-renders RECORDINGS_DIR TEMPLATES_DIR
-    do {
-        let (calls, mismatches) = try RenderReplay.run(recordingsDirectory: CommandLine.arguments[2], templatesDirectory: CommandLine.arguments[3])
-        for mismatch in mismatches {
-            print("MISMATCH \(mismatch.lexicon) \(mismatch.template) call \(mismatch.call): \(mismatch.detail)\n")
-        }
-        print("Replayed \(calls) template renders, \(mismatches.count) mismatched")
-        exit(mismatches.isEmpty ? 0 : 1)
-    } catch {
-        FileHandle.standardError.write(Data("petrel-gen-swift: \(error)\n".utf8))
-        exit(1)
-    }
-}
-
-if CommandLine.arguments.count == 5, CommandLine.arguments[1] == "compare-lexicons" {
-    // petrel-gen-swift compare-lexicons MANIFEST GENERATOR_DIR RECORDINGS_DIR
-    do {
-        let generatorDirectory = CommandLine.arguments[3]
-        let lexicons = try LexiconSet.load(manifestPath: CommandLine.arguments[2], generatorDirectory: generatorDirectory)
-        let report = try LexiconParity.run(
-            generator: SwiftGenerator(lexicons: lexicons),
-            templatesDirectory: generatorDirectory + "/templates",
-            recordingsDirectory: CommandLine.arguments[4]
-        )
-        for mismatch in report.mismatches.prefix(12) {
-            print("MISMATCH \(mismatch.lexicon): \(mismatch.detail)\n")
-        }
-        if !report.missingRecordings.isEmpty { print("No recording for: \(report.missingRecordings.joined(separator: ", "))") }
-        print("Compared \(report.compared) lexicon files, \(report.mismatches.count) mismatched")
-        exit(report.mismatches.isEmpty && report.missingRecordings.isEmpty ? 0 : 1)
-    } catch {
-        FileHandle.standardError.write(Data("petrel-gen-swift: \(error)\n".utf8))
-        exit(1)
-    }
 }
 
 do {
@@ -96,21 +75,21 @@ do {
     print("Loaded \(lexicons.emit.count) emitted and \(lexicons.reference.count) reference lexicons")
 
     if let modelOut = options.modelOut {
-        try write(lexicons.exportModel(), to: modelOut)
+        try writeFile(lexicons.exportModel(), to: modelOut)
         print("Wrote lexicon model to \(modelOut)")
     }
-    let generator = SwiftGenerator(lexicons: lexicons)
-    if let output = options.swiftOutput {
-        for file in try generator.wholeTreeFiles() + generator.lexiconFiles(templatesDirectory: options.generatorDirectory + "/templates") {
-            try write(file.content, to: "\(output)/\(file.path)")
+
+    if !options.modelOnly {
+        let generator = SwiftGenerator(lexicons: lexicons)
+        if let output = options.swiftOutput ?? generator.swiftOutputDirectory {
+            let files = try generator.wholeTreeFiles() + generator.lexiconFiles()
+            let result = try ProjectionWriter.write(files: files, to: output)
+            print("Wrote \(result.written) Swift files to \(output) (pruned \(result.pruned) stale)")
         }
-        print("Wrote Swift files to \(output)")
-    }
-    if let documents = try generator.lexiconDocumentsFile() {
-        let directory = options.lexiconDocumentsOutput ?? documents.directory
-        if options.lexiconDocumentsOutput != nil || options.swiftOutput != nil {
-            try write(documents.content, to: "\(directory)/\(documents.path)")
-            print("Wrote \(documents.path) to \(directory)")
+        if let documents = try generator.lexiconDocumentsFile() {
+            let directory = options.lexiconDocumentsOutput ?? documents.directory
+            let result = try ProjectionWriter.write(files: [(documents.path, documents.content)], to: directory)
+            print("Wrote \(documents.path) to \(directory) (pruned \(result.pruned) stale)")
         }
     }
 } catch {
