@@ -8,6 +8,7 @@ SWIFT_WORKFLOW=$ROOT/.github/workflows/swift.yml
 SWIFT_GATE_WORKFLOW=$ROOT/.github/workflows/_swift-gate.yml
 DOCC_WORKFLOW=$ROOT/.github/workflows/docc.yml
 ACTIVATE_RELEASE_TOOLCHAIN=$ROOT/Scripts/activate-release-toolchain.sh
+VERIFY_GENERATOR_DETERMINISM=$ROOT/Scripts/verify-generator-determinism.sh
 WORKFLOW_DIRECTORY=$ROOT/.github/workflows
 ACTIONS_DIRECTORY=$ROOT/.github/actions
 
@@ -21,6 +22,7 @@ required_release_executables=(
   Scripts/regenerate-generated.sh
   Scripts/run-api-compatibility.sh
   Scripts/validate-documentation.sh
+  Scripts/verify-generator-determinism.sh
   Scripts/verify-generator-environment.sh
   Scripts/verify-owned-warnings.sh
   Scripts/verify-release-workflow-topology.sh
@@ -72,7 +74,7 @@ done
 }
 
 /usr/bin/ruby - "$WORKFLOW" "$SWIFT_WORKFLOW" "$SWIFT_GATE_WORKFLOW" "$DOCC_WORKFLOW" \
-  "$WORKFLOW_DIRECTORY" "$ACTIONS_DIRECTORY" "$ACTIVATE_RELEASE_TOOLCHAIN" <<'RUBY'
+  "$WORKFLOW_DIRECTORY" "$ACTIONS_DIRECTORY" "$ACTIVATE_RELEASE_TOOLCHAIN" "$VERIFY_GENERATOR_DETERMINISM" <<'RUBY'
 require "psych"
 require "digest"
 require "json"
@@ -99,11 +101,13 @@ docc_workflow_path = ARGV.fetch(3)
 workflow_directory = ARGV.fetch(4)
 actions_directory = ARGV.fetch(5)
 activation_path = ARGV.fetch(6)
+verify_generator_determinism_path = ARGV.fetch(7)
 source = File.binread(workflow_path)
 swift_source = File.binread(swift_workflow_path)
 swift_gate_source = File.binread(swift_gate_path)
 docc_source = File.binread(docc_workflow_path)
 activation_source = File.binread(activation_path)
+verify_generator_determinism_source = File.binread(verify_generator_determinism_path)
 
 def fail!(message)
   abort "release workflow topology: #{message}"
@@ -528,21 +532,35 @@ fail!("release workflow must trigger only on SemVer tags and workflow_dispatch")
 
 jobs = workflow["jobs"]
 fail!("jobs must be a mapping") unless jobs.is_a?(Hash)
-expected_jobs = ["swift-gate", "release-checks", "tagged-clean-consumer"]
+expected_jobs = ["swift-gate", "release-checks", "generator-gate", "tagged-clean-consumer"]
 fail!("job IDs or order differ from #{expected_jobs.inspect}") unless jobs.keys == expected_jobs
 
 release_swift_gate = jobs.fetch("swift-gate")
 release_checks = jobs.fetch("release-checks")
+generator_gate = jobs.fetch("generator-gate")
 tagged = jobs.fetch("tagged-clean-consumer")
 fail!("release swift-gate must not declare needs") if release_swift_gate.key?("needs")
 fail!("release-checks must not declare needs") if release_checks.key?("needs")
+fail!("generator-gate must not declare needs") if generator_gate.key?("needs")
 fail!("release swift-gate must call _swift-gate.yml in tag mode") unless
   release_swift_gate == {
     "uses" => "./.github/workflows/_swift-gate.yml",
     "with" => {"dependency-gate-mode" => "tag"},
   }
-fail!("tagged-clean-consumer needs must be [swift-gate, release-checks]") unless
-  tagged["needs"] == ["swift-gate", "release-checks"]
+fail!("tagged-clean-consumer needs must be [swift-gate, release-checks, generator-gate]") unless
+  tagged["needs"] == ["swift-gate", "release-checks", "generator-gate"]
+
+fail!("release-checks timeout-minutes must be at least 60") unless
+  release_checks["timeout-minutes"].is_a?(Integer) && release_checks["timeout-minutes"] >= 60
+
+generator_workflow = loaded_workflows.fetch("generator.yml")
+generator_regen_diff = generator_workflow.fetch("jobs").fetch("regen-diff")
+generator_regen_timeout = generator_regen_diff["timeout-minutes"]
+generator_gate_timeout = generator_gate["timeout-minutes"]
+fail!("generator-gate timeout-minutes must be at least 75") unless
+  generator_gate_timeout.is_a?(Integer) && generator_gate_timeout >= 75
+fail!("generator-gate timeout-minutes must be at least generator.yml regen-diff timeout-minutes (#{generator_regen_timeout})") unless
+  generator_gate_timeout >= generator_regen_timeout
 expected_if = "${{ startsWith(github.ref, 'refs/tags/') }}"
 fail!("tagged-clean-consumer has the wrong condition") unless tagged["if"] == expected_if
 
@@ -569,6 +587,7 @@ expected_checkout = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
 
 [
   ["release-checks", release_checks],
+  ["generator-gate", generator_gate],
   ["tagged-clean-consumer", tagged],
 ].each do |job_name, job|
   steps = job["steps"]
@@ -602,15 +621,46 @@ end.join("\n")
   fail!("release-checks does not execute #{required.inspect}") unless release_checks_run_source.include?(required)
 end
 
+fail!("generator-gate must run on xcode-27") unless generator_gate["runs-on"] == "xcode-27"
+generator_gate_steps = generator_gate.fetch("steps")
+fail!("generator-gate must use ./.github/actions/setup-generator-tools") unless
+  generator_gate_steps.any? { |step| step.is_a?(Hash) && step["uses"] == "./.github/actions/setup-generator-tools" }
+generator_gate_run_source = generator_gate_steps.map do |step|
+  step.is_a?(Hash) ? step.fetch("run", "") : ""
+end.join("\n")
+fail!("generator-gate must execute Scripts/verify-generator-determinism.sh") unless
+  generator_gate_run_source.include?("Scripts/verify-generator-determinism.sh")
+
+generator_regen_run_source = generator_regen_diff.fetch("steps").map do |step|
+  step.is_a?(Hash) ? step.fetch("run", "") : ""
+end.join("\n")
+fail!("generator.yml regen-diff must execute Scripts/verify-generator-determinism.sh") unless
+  generator_regen_run_source.include?("Scripts/verify-generator-determinism.sh")
+
 # Each projection must reject both changed tracked files and new untracked files.
 [
   "Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Sources/PetrelGroups/Generated Sources/PetrelGroupsInternal/Generated Tests/LexiconFixture/Generated",
   "rust/petrel-api/src/generated rust/petrel-lexicon/src/generated rust/petrel-ozone/src/generated rust/petrel-groups/src/generated rust/petrel-lexicon-fixture/src/generated",
 ].each do |paths|
   ["git diff --exit-code --", "git status --porcelain --untracked-files=all --"].each do |command|
-    fail!("release-checks must guard generated paths with #{command}: #{paths}") unless
-      release_checks_run_source.include?("#{command} #{paths}")
+    fail!("verify-generator-determinism.sh must guard generated paths with #{command}: #{paths}") unless
+      verify_generator_determinism_source.include?("#{command} #{paths}")
   end
+end
+
+[
+  "--manifest generator/manifests/petrel-core.json --model-only",
+  "--manifest generator/manifests/petrel-ozone.json --model-only",
+  "--manifest generator/manifests/petrel-groups.json --model-only",
+  "--manifest generator/manifests/petrel-groups-internal.json --model-only",
+  "--manifest Tests/LexiconFixture/lexgen.json --model-only",
+  "--manifest generator/manifests/petrel-core.json --language kotlin --check",
+  "--manifest generator/manifests/petrel-ozone.json --language kotlin --check",
+  "--manifest generator/manifests/petrel-groups.json --language kotlin --check",
+  "--manifest generator/manifests/petrel-groups-internal.json --language kotlin --check",
+].each do |required|
+  fail!("verify-generator-determinism.sh must include #{required.inspect}") unless
+    verify_generator_determinism_source.include?(required)
 end
 
 api_compatibility_steps = release_checks_steps.select do |step|
@@ -1006,7 +1056,7 @@ jobs.each do |job_name, job|
   end
 end
 fail!("consumer path appears in a pre-tag job") unless
-  run_occurrences["swift-gate"] == 0 && run_occurrences["release-checks"] == 0
+  run_occurrences["swift-gate"] == 0 && run_occurrences["release-checks"] == 0 && run_occurrences["generator-gate"] == 0
 fail!("consumer path is absent from tagged-clean-consumer run steps") unless run_occurrences["tagged-clean-consumer"] > 0
 fail!("consumer path occurs outside tagged-clean-consumer run steps") unless source.scan(consumer).length == run_occurrences["tagged-clean-consumer"]
 
@@ -1031,7 +1081,7 @@ end
 # messages, while these canonical fingerprints cover every remaining parsed
 # workflow, job, and step control surface without depending on shell spellings.
 complete_workflow_fingerprints = {
-  "release" => "b6e2ca3f819acf155725d94e3e583d112edae0d9a5f191a8345eb3b3a055a8df",
+  "release" => "aeba9868817b345cca804f2a98b7c6a1eeb9996dbd7fd8fdbb205336c0281a2f",
   "Swift compatibility" => "bf5c867fd4908c5b0fde16f044147c76b1816957ea53d61664caa62a15a60be9",
   "Reusable Swift gate" => "642f8ec3319fe7254ed28ea772f7608733f18ca481ec168f33749085a2439b19",
   "DocC" => "cb757f579c65edfde3df9c4c50d4821bb4b6c952a8953cd6963dc10ff9606129",

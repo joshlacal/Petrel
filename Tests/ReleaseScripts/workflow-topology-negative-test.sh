@@ -27,6 +27,7 @@ make_fixture() {
     Scripts/tests/validate-dependency-requirements-contract.sh \
     Scripts/tests/validate-dependency-requirements-gate-test.sh \
     Scripts/validate-documentation.sh \
+    Scripts/verify-generator-determinism.sh \
     Scripts/verify-generator-environment.sh \
     Scripts/verify-owned-warnings.sh \
     Scripts/verify-release-workflow-topology.sh \
@@ -403,14 +404,14 @@ for projection in Sources/PetrelGroups/Generated Sources/PetrelGroupsInternal/Ge
   for command in "git diff --exit-code --" "git status --porcelain --untracked-files=all --"; do
     fixture="$TMP/generated-paths-${projection//\//-}-${command%% --*}"
     make_fixture "$fixture"
-    /usr/bin/ruby - "$fixture/.github/workflows/release.yml" "$projection" "$command" <<'RUBY'
+    /usr/bin/ruby - "$fixture/Scripts/verify-generator-determinism.sh" "$projection" "$command" <<'RUBY'
 path, projection, command = ARGV
 source = File.binread(path)
 line = source.lines.select { |text| text.include?(command) && text.include?(" #{projection} ") }
 abort "generated path fixture did not match" unless line.length == 1
 File.binwrite(path, source.sub(line.first, line.first.sub(" #{projection} ", " ")))
 RUBY
-    expect_failure "$fixture" "release-checks must guard generated paths with $command"
+    expect_failure "$fixture" "verify-generator-determinism.sh must guard generated paths with $command"
   done
 done
 
@@ -929,5 +930,103 @@ abort "secret-scan permissions fixture did not match" unless source.include?(rev
 File.binwrite(path, source.sub(reviewed, "      pull-requests: write\n"))
 RUBY
 expect_failure "$fixture" 'secret-scan.yml gitleaks job must hold only contents: read and pull-requests: read'
+
+fixture=$TMP/missing-generator-determinism-script
+make_fixture "$fixture"
+rm "$fixture/Scripts/verify-generator-determinism.sh"
+expect_failure "$fixture" 'required release executable is missing: Scripts/verify-generator-determinism.sh'
+
+fixture=$TMP/nonexecutable-generator-determinism-script
+make_fixture "$fixture"
+chmod -x "$fixture/Scripts/verify-generator-determinism.sh"
+expect_failure "$fixture" 'required release executable is not executable: Scripts/verify-generator-determinism.sh'
+
+fixture=$TMP/generator-gate-timeout-below-floor
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/release.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "  generator-gate:\n    name: Generator determinism\n    timeout-minutes: 90\n"
+abort "generator-gate timeout fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "  generator-gate:\n    name: Generator determinism\n    timeout-minutes: 60\n"))
+RUBY
+expect_failure "$fixture" 'generator-gate timeout-minutes must be at least 75'
+
+fixture=$TMP/generator-gate-timeout-below-generator-workflow
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/generator.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "    timeout-minutes: 75\n"
+abort "generator.yml timeout fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "    timeout-minutes: 100\n"))
+RUBY
+expect_failure "$fixture" 'generator-gate timeout-minutes must be at least generator.yml regen-diff timeout-minutes (100)'
+
+fixture=$TMP/release-checks-timeout-below-floor
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/release.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "  release-checks:\n    name: Release topology, DocC, and API compatibility\n    timeout-minutes: 60\n"
+abort "release-checks timeout fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "  release-checks:\n    name: Release topology, DocC, and API compatibility\n    timeout-minutes: 45\n"))
+RUBY
+expect_failure "$fixture" 'release-checks timeout-minutes must be at least 60'
+
+fixture=$TMP/tagged-consumer-missing-generator-gate-needs
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/release.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "    needs: [swift-gate, release-checks, generator-gate]\n"
+abort "tagged-clean-consumer needs fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "    needs: [swift-gate, release-checks]\n"))
+RUBY
+expect_failure "$fixture" 'tagged-clean-consumer needs must be [swift-gate, release-checks, generator-gate]'
+
+fixture=$TMP/release-missing-generator-determinism-script
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/release.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "        run: Scripts/verify-generator-determinism.sh\n"
+abort "release generator script fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "        run: echo skipped\n"))
+RUBY
+expect_failure "$fixture" 'generator-gate must execute Scripts/verify-generator-determinism.sh'
+
+fixture=$TMP/generator-workflow-missing-determinism-script
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/generator.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "        run: Scripts/verify-generator-determinism.sh\n"
+abort "generator.yml script fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "        run: echo skipped\n"))
+RUBY
+expect_failure "$fixture" 'generator.yml regen-diff must execute Scripts/verify-generator-determinism.sh'
+
+fixture=$TMP/determinism-script-missing-groups-internal-model
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/Scripts/verify-generator-determinism.sh" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+line = source.lines.find { |l| l.include?("petrel-groups-internal.json --model-only") }
+abort "groups-internal model export fixture did not match" unless line
+File.binwrite(path, source.sub(line, ""))
+RUBY
+expect_failure "$fixture" 'verify-generator-determinism.sh must include "--manifest generator/manifests/petrel-groups-internal.json --model-only"'
+
+fixture=$TMP/determinism-script-missing-kotlin-check
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/Scripts/verify-generator-determinism.sh" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+line = source.lines.find { |l| l.include?("petrel-groups-internal.json --language kotlin --check") }
+abort "kotlin check fixture did not match" unless line
+File.binwrite(path, source.sub(line, ""))
+RUBY
+expect_failure "$fixture" 'verify-generator-determinism.sh must include "--manifest generator/manifests/petrel-groups-internal.json --language kotlin --check"'
 
 echo "workflow topology negative contracts: PASS"
