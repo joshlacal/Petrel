@@ -2,7 +2,7 @@ import Foundation
 import Synchronization
 
 /// Noncopyable RAII lease for `AsyncSerialGate`, guaranteeing release on scope exit.
-struct SerialGateLease: ~Copyable, Sendable {
+struct SerialGateLease: ~Copyable {
     private let gate: AsyncSerialGate
 
     init(gate: AsyncSerialGate) {

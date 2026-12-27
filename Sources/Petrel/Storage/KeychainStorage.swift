@@ -486,26 +486,8 @@ public actor KeychainStorage {
 
         let scopeDID = accountScopeDID(for: did)
         AccountMutationHub.shared.bumpGeneration(for: scopeDID)
-        let request = AccountAndSessionCommitRequest(
-            accountData: try encoder.encode(account),
-            sessionData: try encoder.encode(session),
-            accountKey: makeKey("account", did: did),
-            sessionKey: makeKey("session", did: did),
-            tempAccountKey: makeKey("account.temp", did: did),
-            tempSessionKey: makeKey("session.temp", did: did),
-            backupAccountKey: makeKey("account.backup", did: did),
-            backupSessionKey: makeKey("session.backup", did: did),
-            did: did,
-            namespace: namespace,
-            accessGroup: accessGroup,
-            backend: credentialBackend
-        )
-        let staleCheck = StaleCheckContext(
-            key: request.sessionKey,
-            did: did,
-            namespace: namespace,
-            accessGroup: accessGroup,
-            backend: credentialBackend
+        let (request, staleCheck) = try makeAccountAndSessionCommitContext(
+            account: account, session: session, did: did
         )
 
         // Newest-wins guard: refresh tokens are single-use and rotate on every refresh,
@@ -1240,9 +1222,6 @@ public actor KeychainStorage {
     ///   - session: The session to save
     ///   - did: The DID associated with the session
     public func saveSession(_ session: Session, for did: String) async throws {
-        let key = makeKey("session", did: did)
-        let tempKey = makeKey("session.temp", did: did)
-        let backupKey = makeKey("session.backup", did: did)
         // Validate session before attempting to save
         guard !session.accessToken.isEmpty else {
             LogManager.logError(
@@ -1264,24 +1243,7 @@ public actor KeychainStorage {
         let gateLease = await Self.sessionCommitCoordinator.gate(for: scopeKey(for: did)).acquireLease()
         defer { gateLease.keepAlive() }
 
-        let request = SessionCommitRequest(
-            session: session,
-            data: data,
-            key: key,
-            tempKey: tempKey,
-            backupKey: backupKey,
-            did: did,
-            namespace: namespace,
-            accessGroup: accessGroup,
-            backend: credentialBackend
-        )
-        let staleCheck = StaleCheckContext(
-            key: key,
-            did: did,
-            namespace: namespace,
-            accessGroup: accessGroup,
-            backend: credentialBackend
-        )
+        let (request, staleCheck) = makeSessionCommitContext(session: session, data: data, did: did)
 
         let outcome = try await credentialBackend.offload { () throws -> SessionCommitOutcome in
             // Newest-wins guard: never replace a newer stored session with an older one
