@@ -161,14 +161,14 @@ final class CountingSecureStorage: SecureStorage, @unchecked Sendable {
 
 #if os(iOS) || os(macOS)
     final class InstrumentedAppleKeychain: @unchecked Sendable {
-        enum OpKind: Sendable, Equatable {
+        enum OpKind: Equatable {
             case copyMatching
             case update
             case add
             case delete
         }
 
-        struct RecordedOp: Sendable {
+        struct RecordedOp {
             let kind: OpKind
             let account: String?
             let tag: String?
