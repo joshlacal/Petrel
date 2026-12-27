@@ -122,8 +122,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p /tmp/repo-ts-interop
-          cp Tests/PetrelRepoTests/Vectors/repo-ts-interop/package.json /tmp/repo-ts-interop/
-          npm install --ignore-scripts --prefix /tmp/repo-ts-interop --no-audit --no-fund
+          cp Tests/PetrelRepoTests/Vectors/repo-ts-interop/package{,-lock}.json /tmp/repo-ts-interop/
+          npm ci --ignore-scripts --prefix /tmp/repo-ts-interop --no-audit --no-fund
       - name: Write repositories, diffs and proofs with Petrel Kotlin
         working-directory: kotlin
         run: ./gradlew :test --tests 'blue.catbird.petrel.core.repo.RepositoryTsInteropExportTest'

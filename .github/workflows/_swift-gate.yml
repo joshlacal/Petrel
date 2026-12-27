@@ -31,6 +31,18 @@ jobs:
             watchos-runtime: '27.0'
             tvos-runtime: '27.0'
             visionos-runtime: '27.0'
+          - lane: shipping
+            runner: xcode-27
+            selection: pinned-shipping
+            evidence-class: stable-release
+            developer-dir: /Applications/Xcode_27.1.app/Contents/Developer
+            xcode-version: '27.1'
+            xcode-build: '27A9275'
+            deployment-target: '18.0'
+            ios-runtime: '27.1'
+            watchos-runtime: '27.1'
+            tvos-runtime: '27.1'
+            visionos-runtime: '27.1'
           - lane: newest-stable
             runner: xcode-27
             selection: official-runner-inventory

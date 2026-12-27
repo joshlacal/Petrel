@@ -17,6 +17,8 @@ Petrel provides Swift, Rust, and Kotlin SDKs for the AT Protocol and Bluesky, pl
 | Regenerate all SDKs | `Scripts/regenerate-generated.sh` |
 | Regenerate Swift (core) | `swift run --package-path SwiftGenerator petrel-gen-swift --manifest generator/manifests/petrel-core.json` |
 | Format generated Swift | `swiftformat Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Sources/PetrelGroups/Generated Sources/PetrelGroupsInternal/Generated Tests/LexiconFixture/Generated` |
+| Install local git hooks | `brew install lefthook mint && mint bootstrap && lefthook install` |
+| Run hooks manually (`jj`) | `lefthook run pre-commit && lefthook run pre-push` |
 
 ## Repository Layout and Ownership
 

@@ -7,12 +7,20 @@ name: Lint
       - 'Sources/**'
       - 'Tests/**'
       - '.swiftformat'
+      - '.swiftlint.yml'
+      - '.swiftlint-baseline.json'
+      - 'Scripts/run-swiftlint.sh'
+      - 'Scripts/check-swiftlint-baseline.py'
       - '.github/workflows/lint.yml'
   pull_request:
     paths:
       - 'Sources/**'
       - 'Tests/**'
       - '.swiftformat'
+      - '.swiftlint.yml'
+      - '.swiftlint-baseline.json'
+      - 'Scripts/run-swiftlint.sh'
+      - 'Scripts/check-swiftlint-baseline.py'
       - '.github/workflows/lint.yml'
 
 permissions:
@@ -34,6 +42,46 @@ jobs:
           persist-credentials: false
       - name: Setup locked generator and release tools
         uses: ./.github/actions/setup-generator-tools
+      - name: Check SwiftLint baseline ratchet
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          ZERO_SHA="0000000000000000000000000000000000000000"
+          BASE_BASELINE="$(mktemp)"
+          trap 'rm -f "$BASE_BASELINE"' EXIT
+
+          BASE_REF=""
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            if git rev-parse -q --verify 'HEAD^2^{commit}' >/dev/null; then
+              BASE_REF="$(git rev-parse 'HEAD^1')"
+            elif [[ -n "$EVENT_BASE_SHA" ]] && git cat-file -e "${EVENT_BASE_SHA}^{commit}" 2>/dev/null; then
+              BASE_REF="$(git merge-base "$EVENT_BASE_SHA" HEAD)"
+            else
+              echo "Could not resolve pull request base commit for baseline ratchet." >&2
+              exit 1
+            fi
+          elif [[ "$EVENT_NAME" == "push" && -n "$BEFORE_SHA" && "$BEFORE_SHA" != "$ZERO_SHA" ]] && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            BASE_REF="$BEFORE_SHA"
+          fi
+
+          if [[ -n "$BASE_REF" ]]; then
+            if git cat-file -e "${BASE_REF}:.swiftlint-baseline.json" 2>/dev/null; then
+              git show "${BASE_REF}:.swiftlint-baseline.json" > "$BASE_BASELINE"
+            else
+              echo "[]" > "$BASE_BASELINE"
+            fi
+            python3 Scripts/check-swiftlint-baseline.py \
+              --base "$BASE_BASELINE" \
+              --head .swiftlint-baseline.json
+          else
+            python3 Scripts/check-swiftlint-baseline.py \
+              --base .swiftlint-baseline.json \
+              --head .swiftlint-baseline.json
+          fi
       - name: SwiftLint (new violations fail; existing ones are in the baseline)
         shell: bash
         run: Scripts/run-swiftlint.sh

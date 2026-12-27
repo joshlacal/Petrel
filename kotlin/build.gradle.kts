@@ -44,6 +44,12 @@ tasks.withType<ProcessResources> {
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
 }
 
+if (project == rootProject) {
+    dependencyLocking {
+        lockAllConfigurations()
+    }
+}
+
 dependencies {
     // Kotlin standard library
     api(kotlin("stdlib"))
