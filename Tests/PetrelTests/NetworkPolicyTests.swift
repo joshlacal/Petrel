@@ -919,12 +919,6 @@ private final class PolicyTestURLProtocol: URLProtocol {
     override func stopLoading() {}
 }
 
-// Older toolchains require the explicit conformance for strict-concurrency;
-// newer SDKs mark URLProtocol's inherited Sendable unavailable and warn on it.
-#if compiler(<6.2)
-    extension PolicyTestURLProtocol: @unchecked Sendable {}
-#endif
-
 /// Carries a non-Sendable value across a task boundary in tests where the
 /// URLProtocol machinery guarantees exclusive access.
 private final class UncheckedSendableBox<T>: @unchecked Sendable {
