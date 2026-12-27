@@ -25,6 +25,7 @@ jobs:
     uses: ./.github/workflows/_swift-gate.yml
     with:
       dependency-gate-mode: tag
+      macos-lane-set: full
 
   release-checks:
     name: Release topology, generator, DocC, and API compatibility

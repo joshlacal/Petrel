@@ -34,14 +34,15 @@ jobs:
   swiftformat:
     name: SwiftFormat (generated tree)
     timeout-minutes: 30
-    runs-on: xcode-27
+    runs-on: ubuntu-24.04
+    env:
+      SWIFTFORMAT_VERSION: '0.61.1'
+      SWIFTFORMAT_LINUX_SHA256: '7bc8706e3fd51963f1f29eb99098ebdf482f3497fa527c68e6cf75cbee29c77a'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Setup locked generator and release tools
-        uses: ./.github/actions/setup-generator-tools
       - name: Check SwiftLint baseline ratchet
         shell: bash
         env:
@@ -74,23 +75,38 @@ jobs:
             else
               echo "[]" > "$BASE_BASELINE"
             fi
-            "$PETREL_PYTHON" Scripts/check-swiftlint-baseline.py \
+            python3 Scripts/check-swiftlint-baseline.py \
               --base "$BASE_BASELINE" \
               --head .swiftlint-baseline.json
           else
-            "$PETREL_PYTHON" Scripts/check-swiftlint-baseline.py \
+            python3 Scripts/check-swiftlint-baseline.py \
               --base .swiftlint-baseline.json \
               --head .swiftlint-baseline.json
           fi
       - name: SwiftLint (new violations fail; existing ones are in the baseline)
         shell: bash
         run: Scripts/run-swiftlint.sh
+      - name: Install checksum-pinned SwiftFormat 0.61.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          sf_dir="${RUNNER_TEMP}/swiftformat-${SWIFTFORMAT_VERSION}"
+          mkdir -p "$sf_dir"
+          archive="${sf_dir}/swiftformat_linux.zip"
+          curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-all-errors \
+            -o "$archive" \
+            "https://github.com/nicklockwood/SwiftFormat/releases/download/${SWIFTFORMAT_VERSION}/swiftformat_linux.zip"
+          echo "${SWIFTFORMAT_LINUX_SHA256}  ${archive}" | sha256sum -c -
+          unzip -qq "$archive" -d "$sf_dir"
+          chmod +x "${sf_dir}/swiftformat_linux"
+          actual_version="$("${sf_dir}/swiftformat_linux" --version | tr -d '\r\n')"
+          test "$actual_version" = "$SWIFTFORMAT_VERSION"
+          echo "SWIFTFORMAT_BIN=${sf_dir}/swiftformat_linux" >> "$GITHUB_ENV"
       - name: SwiftFormat (files listed in .swiftformat --exclude are grandfathered)
         shell: bash
         run: |
           set -euo pipefail
-          "$RELEASE_MINT" run --executable swiftformat nicklockwood/SwiftFormat@0.61.1 \
-            Sources Tests --lint
+          "$SWIFTFORMAT_BIN" Sources Tests --lint
 
   hygiene:
     name: No print() in library code
