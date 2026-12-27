@@ -104,7 +104,7 @@
             did: String,
             staleData: Data,
             signInData: Data
-        ) -> Mutex<Int> {
+        ) -> @Sendable () -> Int {
             let stage = Mutex<Int>(0)
             let sessionKey = "session.\(did)"
             let tempKey = "session.temp.\(did)"
@@ -129,7 +129,7 @@
                     try? KeychainManager.store(key: sessionKey, value: signInData, namespace: namespace)
                 }
             }
-            return stage
+            return { stage.withLock { $0 } }
         }
 
         @Test("recoverSessionFromBackup rechecks primary and preserves a concurrent sign-in")
@@ -152,7 +152,7 @@
                 try await storage.saveAccount(account, for: did)
                 try KeychainManager.store(key: "accountDIDs", value: JSONEncoder().encode([did]), namespace: namespace)
 
-                let stage = installRecoveryRaceObserver(
+                let readStage = installRecoveryRaceObserver(
                     on: backend,
                     namespace: namespace,
                     did: did,
@@ -162,7 +162,7 @@
                 let result = await storage.validateAndRepairAuthenticationState(authMode: .legacy)
                 backend.setOperationObserver(nil)
 
-                #expect(stage.withLock { $0 } == 2)
+                #expect(readStage() == 2)
                 #expect(result.recoveredSessions.isEmpty)
                 #expect(result.requiresReauth.isEmpty)
                 try await expectPersistedSessionToken(
