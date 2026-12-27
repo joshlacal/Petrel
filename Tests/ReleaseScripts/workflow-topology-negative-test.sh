@@ -399,6 +399,21 @@ sdk-argument|--sdk "$SDK_PATH"
 simulator-destination|-destination 'generic/platform=iOS Simulator'
 CASES
 
+for projection in Sources/PetrelGroups/Generated Sources/PetrelGroupsInternal/Generated rust/petrel-groups/src/generated; do
+  for command in "git diff --exit-code --" "git status --porcelain --untracked-files=all --"; do
+    fixture="$TMP/generated-paths-${projection//\//-}-${command%% --*}"
+    make_fixture "$fixture"
+    /usr/bin/ruby - "$fixture/.github/workflows/release.yml" "$projection" "$command" <<'RUBY'
+path, projection, command = ARGV
+source = File.binread(path)
+line = source.lines.select { |text| text.include?(command) && text.include?(" #{projection} ") }
+abort "generated path fixture did not match" unless line.length == 1
+File.binwrite(path, source.sub(line.first, line.first.sub(" #{projection} ", " ")))
+RUBY
+    expect_failure "$fixture" "release-checks must guard generated paths with $command"
+  done
+done
+
 for api_mutation in false shell continue-on-error env delete duplicate; do
   fixture=$TMP/release-api-compatibility-$api_mutation
   make_fixture "$fixture"
