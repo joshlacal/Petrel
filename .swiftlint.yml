@@ -36,8 +36,8 @@ custom_rules:
 
 reporter: "xcode"
 
-# Existing violations are grandfathered in .swiftlint-baseline.json; CI runs
-#   swiftlint lint --quiet --strict --baseline .swiftlint-baseline.json
-# so any new violation fails. Regenerate the baseline only to deliberately
-# accept debt (and say so in the pull request):
-#   swiftlint lint --write-baseline .swiftlint-baseline.json
+# Existing violations are grandfathered in .swiftlint-budget.json (per-file, per-rule counts);
+# CI runs `Scripts/run-swiftlint.sh` (which checks `swiftlint lint --reporter json --quiet`
+# against `.swiftlint-budget.json`), so any new violation fails. Shrink the budget after
+# paying down debt:
+#   swiftlint lint --reporter json --quiet | python3 Scripts/check-swiftlint-baseline.py --write-budget --report - --output .swiftlint-budget.json

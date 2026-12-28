@@ -1,0 +1,1822 @@
+{
+  "files": {
+    "Sources/Petrel/Account/AccountManager.swift": {
+      "file_length": 1,
+      "function_body_length": 4,
+      "orphaned_doc_comment": 1,
+      "type_body_length": 1
+    },
+    "Sources/Petrel/Account/LogManager.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 1,
+      "function_parameter_count": 1,
+      "opening_brace": 4,
+      "type_body_length": 1
+    },
+    "Sources/Petrel/Auth/ATProtoClient+Authentication.swift": {
+      "large_tuple": 1
+    },
+    "Sources/Petrel/Auth/AuthManager.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 1,
+      "function_parameter_count": 1,
+      "large_tuple": 4,
+      "type_body_length": 1
+    },
+    "Sources/Petrel/Auth/AuthStrategy.swift": {
+      "large_tuple": 2
+    },
+    "Sources/Petrel/Auth/ConfidentialGatewayStrategy.swift": {
+      "cyclomatic_complexity": 6,
+      "file_length": 1,
+      "function_body_length": 9,
+      "implicit_optional_initialization": 3,
+      "large_tuple": 5,
+      "nesting": 4,
+      "opening_brace": 18,
+      "type_body_length": 1
+    },
+    "Sources/Petrel/Auth/GatewaySignInFailure.swift": {
+      "cyclomatic_complexity": 1
+    },
+    "Sources/Petrel/Auth/KeychainManager.swift": {
+      "file_length": 1,
+      "trailing_newline": 1,
+      "type_body_length": 1
+    },
+    "Sources/Petrel/Auth/OAuth/OAuthClientAuthentication.swift": {
+      "opening_brace": 1
+    },
+    "Sources/Petrel/Auth/OAuth/OAuthConfig.swift": {
+      "cyclomatic_complexity": 1
+    },
+    "Sources/Petrel/Auth/OAuth/OAuthCore+Flow.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 3,
+      "large_tuple": 2,
+      "opening_brace": 1
+    },
+    "Sources/Petrel/Auth/OAuth/OAuthCore.swift": {
+      "cyclomatic_complexity": 3,
+      "file_length": 1,
+      "for_where": 1,
+      "function_body_length": 3,
+      "function_parameter_count": 2,
+      "opening_brace": 7,
+      "type_body_length": 1
+    },
+    "Sources/Petrel/Auth/OAuth/OAuthMetadataValidation.swift": {
+      "function_body_length": 1
+    },
+    "Sources/Petrel/Auth/Space/SpaceCredentialManager.swift": {
+      "cyclomatic_complexity": 3,
+      "file_length": 1,
+      "function_body_length": 4,
+      "function_parameter_count": 2,
+      "nesting": 1,
+      "opening_brace": 3,
+      "type_body_length": 1
+    },
+    "Sources/Petrel/Auth/Space/SpaceMACHeader.swift": {
+      "file_length": 1,
+      "function_parameter_count": 1,
+      "large_tuple": 1,
+      "opening_brace": 2,
+      "optional_data_string_conversion": 5,
+      "type_body_length": 1
+    },
+    "Sources/Petrel/Auth/Strategies/LegacyPasswordStrategy.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 3,
+      "large_tuple": 3,
+      "type_body_length": 1
+    },
+    "Sources/Petrel/Auth/Strategies/OAuthCoreBackedStrategy.swift": {
+      "large_tuple": 2
+    },
+    "Sources/Petrel/Auth/Token/RefreshCircuitBreaker.swift": {
+      "function_body_length": 1,
+      "implicit_optional_initialization": 1,
+      "opening_brace": 1,
+      "type_body_length": 1
+    },
+    "Sources/Petrel/Core/CAR/CARRepository.swift": {
+      "function_body_length": 1
+    },
+    "Sources/Petrel/Core/CAR/MSTTraverser.swift": {
+      "cyclomatic_complexity": 1,
+      "function_body_length": 1,
+      "implicit_optional_initialization": 1
+    },
+    "Sources/Petrel/Core/Types/ATProtoData+NewCodable.swift": {
+      "cyclomatic_complexity": 8,
+      "file_length": 1,
+      "function_body_length": 5,
+      "opening_brace": 2,
+      "optional_data_string_conversion": 9
+    },
+    "Sources/Petrel/Core/Types/ATProtoData.swift": {
+      "cyclomatic_complexity": 6,
+      "file_length": 1,
+      "force_cast": 7,
+      "function_body_length": 4,
+      "opening_brace": 5,
+      "type_body_length": 1
+    },
+    "Sources/Petrel/Core/Types/ATProtoDataDecoder.swift": {
+      "force_cast": 6
+    },
+    "Sources/Petrel/Core/Types/ATProtocolDecodingFailure.swift": {
+      "type_name": 1
+    },
+    "Sources/Petrel/Core/Types/ATProtocolUnknown+NewCodable.swift": {
+      "cyclomatic_complexity": 2,
+      "file_length": 1,
+      "force_cast": 3,
+      "function_body_length": 3,
+      "large_tuple": 4,
+      "nesting": 1,
+      "opening_brace": 3,
+      "type_name": 4
+    },
+    "Sources/Petrel/Core/Types/ATProtocolUnknown.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "force_cast": 7,
+      "large_tuple": 1,
+      "nesting": 3,
+      "opening_brace": 8,
+      "type_body_length": 2,
+      "type_name": 5
+    },
+    "Sources/Petrel/Core/Types/LexiconDecoding.swift": {
+      "file_length": 1,
+      "function_parameter_count": 22,
+      "nesting": 1,
+      "opening_brace": 1,
+      "optional_data_string_conversion": 1,
+      "type_body_length": 2,
+      "type_name": 9
+    },
+    "Sources/Petrel/Core/Types/PetrelCore+NewCodable.swift": {
+      "cyclomatic_complexity": 13,
+      "file_length": 1,
+      "function_body_length": 4,
+      "function_parameter_count": 1,
+      "large_tuple": 2,
+      "nesting": 16,
+      "opening_brace": 1,
+      "optional_data_string_conversion": 2,
+      "type_name": 27
+    },
+    "Sources/Petrel/Core/Types/XRPCSubscriptionMessage.swift": {
+      "type_name": 1
+    },
+    "Sources/Petrel/Core/Utils/ATProtoTypes.swift": {
+      "cyclomatic_complexity": 3,
+      "file_length": 1,
+      "function_body_length": 1,
+      "opening_brace": 1,
+      "optional_data_string_conversion": 9,
+      "type_body_length": 1
+    },
+    "Sources/Petrel/Core/Utils/DIDDocHandler.swift": {
+      "nesting": 1
+    },
+    "Sources/Petrel/Core/Utils/ImageContainerSurgery.swift": {
+      "cyclomatic_complexity": 5,
+      "file_length": 1,
+      "function_body_length": 4,
+      "opening_brace": 3,
+      "type_body_length": 1
+    },
+    "Sources/Petrel/Core/Utils/ImageMetadataStripper.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "opening_brace": 3,
+      "type_body_length": 1
+    },
+    "Sources/Petrel/Core/Utils/RichText.swift": {
+      "cyclomatic_complexity": 1,
+      "function_body_length": 1,
+      "large_tuple": 2
+    },
+    "Sources/Petrel/Helpers/BskyAgent+Graph.swift": {
+      "opening_brace": 1
+    },
+    "Sources/Petrel/Helpers/BskyAgent+Posts.swift": {
+      "file_length": 1,
+      "opening_brace": 2
+    },
+    "Sources/Petrel/Helpers/BskyAgent+Video.swift": {
+      "function_body_length": 1
+    },
+    "Sources/Petrel/Helpers/Moderation/LabelDefinitions.swift": {
+      "cyclomatic_complexity": 1,
+      "function_body_length": 1
+    },
+    "Sources/Petrel/Helpers/Moderation/Moderation.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 1,
+      "opening_brace": 2,
+      "type_body_length": 1
+    },
+    "Sources/Petrel/Helpers/Moderation/ModerationDecision.swift": {
+      "cyclomatic_complexity": 2,
+      "function_body_length": 2
+    },
+    "Sources/Petrel/Helpers/Moderation/MuteWords.swift": {
+      "cyclomatic_complexity": 1,
+      "function_body_length": 1,
+      "opening_brace": 1
+    },
+    "Sources/Petrel/Helpers/Preferences/BskyPreferencesEngine.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 1,
+      "opening_brace": 1,
+      "vertical_whitespace": 1
+    },
+    "Sources/Petrel/Helpers/RichText/RichTextDetection.swift": {
+      "cyclomatic_complexity": 1,
+      "function_body_length": 1,
+      "invisible_character": 2
+    },
+    "Sources/Petrel/Helpers/RichText/RichTextValue.swift": {
+      "file_length": 1,
+      "invisible_character": 2,
+      "optional_data_string_conversion": 4,
+      "type_body_length": 1
+    },
+    "Sources/Petrel/Helpers/Support/BskyAsyncLock.swift": {
+      "orphaned_doc_comment": 1
+    },
+    "Sources/Petrel/Helpers/Support/BskyJSON.swift": {
+      "nesting": 1,
+      "opening_brace": 1
+    },
+    "Sources/Petrel/Helpers/Support/JSText.swift": {
+      "invisible_character": 1
+    },
+    "Sources/Petrel/Identity/DIDWebIdentifier.swift": {
+      "cyclomatic_complexity": 1,
+      "function_body_length": 1
+    },
+    "Sources/Petrel/Identity/IdentityResolver.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Sources/Petrel/Identity/IdentityTransport.swift": {
+      "cyclomatic_complexity": 1,
+      "function_body_length": 1
+    },
+    "Sources/Petrel/Identity/SystemDNSTXTQuery.swift": {
+      "optional_data_string_conversion": 1
+    },
+    "Sources/Petrel/Logging/OSLogHandler.swift": {
+      "function_parameter_count": 1
+    },
+    "Sources/Petrel/Macros/PetrelAttachedMacros.swift": {
+      "file_length": 1,
+      "type_name": 4
+    },
+    "Sources/Petrel/Network/ATProtoWebSocketFrameDecoder.swift": {
+      "cyclomatic_complexity": 7,
+      "file_length": 1,
+      "force_cast": 1,
+      "function_body_length": 5,
+      "opening_brace": 2,
+      "optional_data_string_conversion": 1,
+      "type_body_length": 2,
+      "type_name": 1
+    },
+    "Sources/Petrel/Network/DebugFixtureTransport.swift": {
+      "closure_parameter_position": 1,
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 1,
+      "orphaned_doc_comment": 2
+    },
+    "Sources/Petrel/Network/HardenedURLSessionDelegate.swift": {
+      "cyclomatic_complexity": 2,
+      "file_length": 1,
+      "function_body_length": 2,
+      "implicit_optional_initialization": 5,
+      "large_tuple": 1,
+      "nesting": 1,
+      "opening_brace": 5,
+      "type_body_length": 1
+    },
+    "Sources/Petrel/Network/IPAddress.swift": {
+      "cyclomatic_complexity": 2,
+      "for_where": 2,
+      "function_body_length": 1
+    },
+    "Sources/Petrel/Network/NetworkService.swift": {
+      "cyclomatic_complexity": 6,
+      "file_length": 1,
+      "function_body_length": 9,
+      "function_parameter_count": 1,
+      "implicit_optional_initialization": 12,
+      "large_tuple": 3,
+      "nesting": 5,
+      "opening_brace": 21,
+      "type_body_length": 1
+    },
+    "Sources/Petrel/Network/RequestDeduplicator.swift": {
+      "for_where": 1,
+      "opening_brace": 1
+    },
+    "Sources/Petrel/Network/ServerSentEvents.swift": {
+      "cyclomatic_complexity": 1,
+      "nesting": 1,
+      "opening_brace": 3,
+      "optional_data_string_conversion": 3
+    },
+    "Sources/Petrel/Storage/AppleKeychainStore.swift": {
+      "file_length": 1,
+      "force_cast": 1,
+      "function_body_length": 2,
+      "opening_brace": 2,
+      "type_body_length": 1
+    },
+    "Sources/Petrel/Storage/CredentialStorageConfiguration.swift": {
+      "inclusive_language": 1
+    },
+    "Sources/Petrel/Storage/FileEncryptedStore.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 1,
+      "inclusive_language": 4,
+      "opening_brace": 2,
+      "type_body_length": 1
+    },
+    "Sources/Petrel/Storage/FixtureKeychain.swift": {
+      "nesting": 1
+    },
+    "Sources/Petrel/Storage/KeychainStorage.swift": {
+      "cyclomatic_complexity": 2,
+      "file_length": 1,
+      "function_body_length": 6,
+      "opening_brace": 4,
+      "type_body_length": 1,
+      "vertical_whitespace": 5
+    },
+    "Sources/PetrelCore/CARReader.swift": {
+      "cyclomatic_complexity": 2,
+      "file_length": 1,
+      "function_body_length": 1,
+      "type_body_length": 1
+    },
+    "Sources/PetrelCore/CID+NewCodable.swift": {
+      "file_length": 1,
+      "nesting": 4,
+      "opening_brace": 4,
+      "type_name": 5
+    },
+    "Sources/PetrelCore/CID.swift": {
+      "cyclomatic_complexity": 8,
+      "file_length": 1,
+      "for_where": 1,
+      "function_body_length": 7,
+      "large_tuple": 1,
+      "opening_brace": 9,
+      "optional_data_string_conversion": 5,
+      "type_body_length": 3
+    },
+    "Sources/PetrelCore/DAGCBORJSONBridge.swift": {
+      "cyclomatic_complexity": 3,
+      "function_body_length": 2,
+      "large_tuple": 1,
+      "type_body_length": 1
+    },
+    "Sources/PetrelCore/JSONCoders.swift": {
+      "opening_brace": 4
+    },
+    "Sources/PetrelCore/NewCodableSupport.swift": {
+      "file_length": 1,
+      "force_cast": 4,
+      "opening_brace": 9,
+      "type_name": 9
+    },
+    "Sources/PetrelCore/OrderedCBORMap.swift": {
+      "type_name": 1
+    },
+    "Sources/PetrelCrypto/ATProtoCrypto.swift": {
+      "type_name": 1
+    },
+    "Sources/PetrelCrypto/ATProtoKeypairs.swift": {
+      "opening_brace": 2
+    },
+    "Sources/PetrelCrypto/Hex.swift": {
+      "optional_data_string_conversion": 1
+    },
+    "Sources/PetrelCrypto/ServiceAuth/ServiceAuthVerifier.swift": {
+      "file_length": 1,
+      "function_body_length": 1
+    },
+    "Sources/PetrelCrypto/ServiceJWT.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "for_where": 1,
+      "function_parameter_count": 1,
+      "type_body_length": 1
+    },
+    "Sources/PetrelCrypto/SpaceSetHash.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 2,
+      "function_parameter_count": 4,
+      "large_tuple": 5,
+      "type_body_length": 1
+    },
+    "Sources/PetrelCrypto/StrictJSON.swift": {
+      "cyclomatic_complexity": 5,
+      "file_length": 1,
+      "function_parameter_count": 1,
+      "opening_brace": 2,
+      "type_body_length": 2
+    },
+    "Sources/PetrelFirehose/EventStreamPump.swift": {
+      "cyclomatic_complexity": 1,
+      "function_body_length": 1
+    },
+    "Sources/PetrelFirehose/FirehoseFrameLimits.swift": {
+      "force_try": 1
+    },
+    "Sources/PetrelFirehose/RelayCommitRecords.swift": {
+      "opening_brace": 1
+    },
+    "Sources/PetrelFirehose/RelayFrameDecoder.swift": {
+      "cyclomatic_complexity": 9,
+      "file_length": 1,
+      "for_where": 3,
+      "function_body_length": 8,
+      "optional_data_string_conversion": 2,
+      "type_body_length": 2
+    },
+    "Sources/PetrelFirehose/RelayRepositoryVerifier.swift": {
+      "cyclomatic_complexity": 2,
+      "file_length": 1,
+      "function_body_length": 3,
+      "function_parameter_count": 1,
+      "type_body_length": 1,
+      "unneeded_synthesized_initializer": 1
+    },
+    "Sources/PetrelFirehose/RepositoryResyncFetcher.swift": {
+      "file_length": 1
+    },
+    "Sources/PetrelFirehose/RepositoryResynchronizer.swift": {
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Sources/PetrelJetstream/JetstreamClient.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 3,
+      "type_body_length": 1
+    },
+    "Sources/PetrelJetstream/JetstreamEvent.swift": {
+      "cyclomatic_complexity": 1,
+      "for_where": 2
+    },
+    "Sources/PetrelJetstream/JetstreamHTTP.swift": {
+      "file_length": 1,
+      "function_body_length": 1,
+      "opening_brace": 3
+    },
+    "Sources/PetrelJetstream/JetstreamSubscription.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 2,
+      "function_parameter_count": 1,
+      "large_tuple": 1,
+      "opening_brace": 1,
+      "optional_data_string_conversion": 1,
+      "type_body_length": 1
+    },
+    "Sources/PetrelJetstream/JetstreamWire.swift": {
+      "cyclomatic_complexity": 9,
+      "file_length": 1,
+      "for_where": 3,
+      "function_body_length": 8,
+      "optional_data_string_conversion": 3,
+      "type_body_length": 1
+    },
+    "Sources/PetrelJetstream/JetstreamZstd.swift": {
+      "function_parameter_count": 1
+    },
+    "Sources/PetrelJetstream/SegmentBlock.swift": {
+      "file_length": 1,
+      "function_body_length": 5,
+      "large_tuple": 1,
+      "optional_data_string_conversion": 12,
+      "type_body_length": 1
+    },
+    "Sources/PetrelLexicon/LexStringFormat.swift": {
+      "cyclomatic_complexity": 3,
+      "file_length": 1,
+      "function_body_length": 1,
+      "optional_data_string_conversion": 3,
+      "type_body_length": 1
+    },
+    "Sources/PetrelLexicon/LexValue.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "opening_brace": 1,
+      "optional_data_string_conversion": 1
+    },
+    "Sources/PetrelLexicon/LexValueCBOR.swift": {
+      "cyclomatic_complexity": 1,
+      "optional_data_string_conversion": 1
+    },
+    "Sources/PetrelLexicon/LexValueJSON.swift": {
+      "cyclomatic_complexity": 6,
+      "file_length": 1,
+      "function_body_length": 1,
+      "optional_data_string_conversion": 5,
+      "type_body_length": 1
+    },
+    "Sources/PetrelLexicon/LexiconCatalog.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Sources/PetrelLexicon/LexiconDataValidator.swift": {
+      "cyclomatic_complexity": 1,
+      "function_parameter_count": 2,
+      "type_body_length": 1
+    },
+    "Sources/PetrelLexicon/LexiconDoc.swift": {
+      "file_length": 1
+    },
+    "Sources/PetrelLexicon/LexiconDocCoding.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Sources/PetrelLexicon/LexiconResolver.swift": {
+      "file_length": 1
+    },
+    "Sources/PetrelLexicon/LexiconSchemaValidation.swift": {
+      "cyclomatic_complexity": 2,
+      "file_length": 1,
+      "function_body_length": 1,
+      "type_body_length": 1
+    },
+    "Sources/PetrelLoad/main.swift": {
+      "cyclomatic_complexity": 3,
+      "file_length": 1,
+      "function_body_length": 2,
+      "implicit_optional_initialization": 1,
+      "nesting": 1,
+      "type_body_length": 1
+    },
+    "Sources/PetrelMacrosPlugin/Attached/ATProtoObjectMacro.swift": {
+      "control_statement": 1,
+      "cyclomatic_complexity": 9,
+      "file_length": 1,
+      "function_body_length": 16,
+      "opening_brace": 2,
+      "type_body_length": 1
+    },
+    "Sources/PetrelMacrosPlugin/Attached/ATProtoUnionMacro.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 7,
+      "type_body_length": 1
+    },
+    "Sources/PetrelMacrosPlugin/Attached/AttachedMacroUtilities.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 2,
+      "opening_brace": 5,
+      "optional_data_string_conversion": 1
+    },
+    "Sources/PetrelMacrosPlugin/Attached/ParametrizableMacro.swift": {
+      "function_body_length": 2,
+      "opening_brace": 1
+    },
+    "Sources/PetrelMacrosPlugin/Attached/PetrelFastJSONMacro.swift": {
+      "cyclomatic_complexity": 2,
+      "file_length": 1,
+      "function_body_length": 4,
+      "opening_brace": 2,
+      "type_body_length": 1
+    },
+    "Sources/PetrelMacrosPlugin/Literals/IdentifierLiteralMacros.swift": {
+      "optional_data_string_conversion": 2
+    },
+    "Sources/PetrelMacrosPlugin/Literals/ValueLiteralMacros.swift": {
+      "cyclomatic_complexity": 1
+    },
+    "Sources/PetrelOAuthScopes/AtprotoSyntax.swift": {
+      "cyclomatic_complexity": 2,
+      "file_length": 1,
+      "function_body_length": 1,
+      "optional_data_string_conversion": 2,
+      "type_body_length": 1
+    },
+    "Sources/PetrelOAuthScopes/ByteWiseComparison.swift": {
+      "optional_data_string_conversion": 1
+    },
+    "Sources/PetrelOAuthScopes/Families/BlobPermission.swift": {
+      "optional_data_string_conversion": 4
+    },
+    "Sources/PetrelOAuthScopes/ScopeParameterSchema.swift": {
+      "cyclomatic_complexity": 1,
+      "function_body_length": 1,
+      "large_tuple": 2,
+      "vertical_whitespace": 1
+    },
+    "Sources/PetrelOAuthScopes/ScopeStringSyntax.swift": {
+      "optional_data_string_conversion": 2
+    },
+    "Sources/PetrelOAuthServer/Clients/OAuthClientAssertionValidator.swift": {
+      "cyclomatic_complexity": 1,
+      "function_body_length": 1
+    },
+    "Sources/PetrelOAuthServer/Clients/OAuthClientMetadata.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 1,
+      "type_body_length": 1
+    },
+    "Sources/PetrelOAuthServer/Clients/OAuthClientMetadataLoader.swift": {
+      "opening_brace": 1
+    },
+    "Sources/PetrelOAuthServer/Clients/OAuthRemoteFetch.swift": {
+      "file_length": 1,
+      "function_body_length": 1,
+      "opening_brace": 3,
+      "optional_data_string_conversion": 1
+    },
+    "Sources/PetrelOAuthServer/DPoP/OAuthDPoPNonceService.swift": {
+      "for_where": 1
+    },
+    "Sources/PetrelOAuthServer/DPoP/OAuthDPoPProofValidator.swift": {
+      "cyclomatic_complexity": 2,
+      "function_body_length": 1,
+      "nesting": 1
+    },
+    "Sources/PetrelOAuthServer/HTTP/OAuthAuthorizationServer+Authorize.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 2,
+      "opening_brace": 1
+    },
+    "Sources/PetrelOAuthServer/HTTP/OAuthAuthorizationServer+PAR.swift": {
+      "cyclomatic_complexity": 1,
+      "function_body_length": 1,
+      "nesting": 1
+    },
+    "Sources/PetrelOAuthServer/HTTP/OAuthAuthorizationServer+Token.swift": {
+      "cyclomatic_complexity": 2,
+      "file_length": 1,
+      "function_body_length": 3,
+      "function_parameter_count": 1
+    },
+    "Sources/PetrelOAuthServer/HTTP/OAuthAuthorizationServer.swift": {
+      "cyclomatic_complexity": 2,
+      "file_length": 1,
+      "nesting": 1,
+      "type_body_length": 1
+    },
+    "Sources/PetrelOAuthServer/Interface/OAuthInterfaceRendering.swift": {
+      "function_body_length": 1
+    },
+    "Sources/PetrelOAuthServer/JOSE/JOSECurveBackend.swift": {
+      "function_parameter_count": 1
+    },
+    "Sources/PetrelOAuthServer/JOSE/OAuthCompactJWT.swift": {
+      "control_statement": 1,
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 1
+    },
+    "Sources/PetrelOAuthServer/JOSE/OAuthJSONWebKey.swift": {
+      "nesting": 1
+    },
+    "Sources/PetrelOAuthServer/Lexicon/CachingOAuthLexiconResolver.swift": {
+      "opening_brace": 1
+    },
+    "Sources/PetrelOAuthServer/Lexicon/OAuthLexiconScopeResolution.swift": {
+      "cyclomatic_complexity": 1,
+      "function_body_length": 1,
+      "vertical_whitespace": 2
+    },
+    "Sources/PetrelOAuthServer/Storage/InMemoryOAuthStore.swift": {
+      "file_length": 1,
+      "opening_brace": 3,
+      "type_body_length": 1
+    },
+    "Sources/PetrelOAuthServer/Support/PublicAddressPolicy.swift": {
+      "cyclomatic_complexity": 1
+    },
+    "Sources/PetrelOAuthServerLexicon/AuthenticatedOAuthLexiconResolver.swift": {
+      "file_length": 1,
+      "function_body_length": 1,
+      "opening_brace": 1
+    },
+    "Sources/PetrelOAuthServerNIO/PinnedNIOOAuthRemoteTransport.swift": {
+      "function_parameter_count": 1,
+      "nesting": 1
+    },
+    "Sources/PetrelPLC/PLCAuditLog.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 1
+    },
+    "Sources/PetrelPLC/PLCClient.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 1,
+      "trailing_newline": 1
+    },
+    "Sources/PetrelPLC/PLCDirectoryClient.swift": {
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Sources/PetrelPLC/PLCOperation.swift": {
+      "cyclomatic_complexity": 2,
+      "file_length": 1,
+      "function_body_length": 2,
+      "function_parameter_count": 2,
+      "type_body_length": 1
+    },
+    "Sources/PetrelPLC/PLCStrictJSON.swift": {
+      "cyclomatic_complexity": 1,
+      "non_optional_string_data_conversion": 2,
+      "opening_brace": 1,
+      "optional_data_string_conversion": 2
+    },
+    "Sources/PetrelRepo/PetrelRepo.swift": {
+      "file_length": 1,
+      "function_body_length": 1,
+      "type_body_length": 1
+    },
+    "Sources/PetrelRepo/PublicRepositoryCAR.swift": {
+      "cyclomatic_complexity": 2,
+      "file_length": 1,
+      "function_body_length": 4,
+      "function_parameter_count": 1,
+      "multiple_closures_with_trailing_closure": 1,
+      "type_body_length": 1
+    },
+    "Sources/PetrelRepo/PublicRepositoryCommit.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "type_body_length": 1,
+      "type_name": 1
+    },
+    "Sources/PetrelRepo/PublicRepositoryEngine.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 1,
+      "function_parameter_count": 2,
+      "type_body_length": 1
+    },
+    "Sources/PetrelRepo/PublicRepositoryLimits.swift": {
+      "force_try": 2
+    },
+    "Sources/PetrelRepo/PublicRepositoryRecordCodec.swift": {
+      "cyclomatic_complexity": 3,
+      "file_length": 1,
+      "function_body_length": 2,
+      "type_body_length": 1
+    },
+    "Sources/PetrelRepo/PublicRepositoryReferenceImport.swift": {
+      "cyclomatic_complexity": 1,
+      "function_body_length": 1
+    },
+    "Sources/PetrelRepo/PublicRepositoryTID.swift": {
+      "for_where": 1
+    },
+    "Sources/PetrelRepo/PublicRepositoryTypes.swift": {
+      "cyclomatic_complexity": 2,
+      "for_where": 2,
+      "function_body_length": 1,
+      "optional_data_string_conversion": 6
+    },
+    "Sources/PetrelRepo/Repository.swift": {
+      "cyclomatic_complexity": 5,
+      "file_length": 1,
+      "function_body_length": 7,
+      "multiple_closures_with_trailing_closure": 2,
+      "opening_brace": 2,
+      "optional_data_string_conversion": 1,
+      "type_body_length": 1
+    },
+    "Sources/PetrelRepo/RepositoryBlockStore.swift": {
+      "file_length": 1,
+      "function_body_length": 1,
+      "opening_brace": 1
+    },
+    "Sources/PetrelRepo/RepositoryCommitDiff.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_parameter_count": 1
+    },
+    "Sources/PetrelRepo/RepositoryMST.swift": {
+      "cyclomatic_complexity": 3,
+      "file_length": 1,
+      "function_body_length": 4,
+      "function_parameter_count": 1,
+      "syntactic_sugar": 2,
+      "type_body_length": 1
+    },
+    "Sources/PetrelRepo/RepositoryMSTCodec.swift": {
+      "cyclomatic_complexity": 2,
+      "file_length": 1,
+      "function_body_length": 1,
+      "type_body_length": 1
+    },
+    "Sources/PetrelRepo/RepositoryMSTProof.swift": {
+      "cyclomatic_complexity": 1,
+      "function_body_length": 2
+    },
+    "Sources/PetrelRepo/RepositoryMSTValidation.swift": {
+      "cyclomatic_complexity": 6,
+      "file_length": 1,
+      "function_body_length": 5,
+      "function_parameter_count": 1,
+      "large_tuple": 1,
+      "opening_brace": 2,
+      "optional_data_string_conversion": 1,
+      "type_body_length": 1
+    },
+    "Sources/PetrelRepo/RepositoryMSTWalker.swift": {
+      "cyclomatic_complexity": 2,
+      "function_body_length": 1
+    },
+    "Sources/PetrelRepo/RepositoryRecordJSON.swift": {
+      "cyclomatic_complexity": 8,
+      "file_length": 1,
+      "function_body_length": 3,
+      "large_tuple": 1,
+      "opening_brace": 2,
+      "optional_data_string_conversion": 4,
+      "type_body_length": 1
+    },
+    "Sources/PetrelSyntaxCore/ATProtoSyntax.swift": {
+      "cyclomatic_complexity": 11,
+      "file_length": 1,
+      "for_where": 4,
+      "function_body_length": 7,
+      "large_tuple": 4,
+      "opening_brace": 4,
+      "optional_data_string_conversion": 1,
+      "type_body_length": 1
+    },
+    "Sources/PetrelSyntaxCore/ATURISyntax.swift": {
+      "cyclomatic_complexity": 5,
+      "file_length": 1,
+      "function_body_length": 3,
+      "large_tuple": 1,
+      "opening_brace": 11,
+      "optional_data_string_conversion": 12,
+      "type_body_length": 1
+    },
+    "Sources/PetrelSyntaxCore/DatetimeSyntax.swift": {
+      "control_statement": 1,
+      "cyclomatic_complexity": 5,
+      "file_length": 1,
+      "function_body_length": 3,
+      "function_parameter_count": 1,
+      "large_tuple": 1,
+      "type_body_length": 1
+    },
+    "Sources/PetrelSyntaxCore/LanguageTagSyntax.swift": {
+      "cyclomatic_complexity": 5,
+      "file_length": 1,
+      "for_where": 4,
+      "function_body_length": 6,
+      "opening_brace": 1,
+      "optional_data_string_conversion": 3,
+      "type_body_length": 1
+    },
+    "Tests/PetrelAttachedMacrosTests/AttachedMacrosRuntimeTests.swift": {
+      "file_length": 1,
+      "function_body_length": 4,
+      "redundant_void_return": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelAttachedMacrosTests/MacroExpansionAndDiagnosticTests.swift": {
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelAttachedMacrosTests/PetrelOnlyImportTests.swift": {
+      "redundant_void_return": 2
+    },
+    "Tests/PetrelCryptoTests/ATProtoKeypairTests.swift": {
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelCryptoTests/PetrelCryptoTests.swift": {
+      "force_try": 2
+    },
+    "Tests/PetrelCryptoTests/ServiceAuthDocumentationTests.swift": {
+      "nesting": 1
+    },
+    "Tests/PetrelCryptoTests/ServiceAuthVerifierTests.swift": {
+      "file_length": 1,
+      "function_body_length": 3,
+      "nesting": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelCryptoTests/ServiceJWTTests.swift": {
+      "file_length": 1,
+      "function_body_length": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelCryptoTests/SpaceSetHashOracleTests.swift": {
+      "optional_data_string_conversion": 1
+    },
+    "Tests/PetrelFirehoseTests/EventStreamsDocumentationTests.swift": {
+      "cyclomatic_complexity": 1,
+      "function_body_length": 1
+    },
+    "Tests/PetrelFirehoseTests/FirehoseCommitProofVectorTests.swift": {
+      "function_body_length": 1
+    },
+    "Tests/PetrelFirehoseTests/FirehoseFrameEncoderTests.swift": {
+      "file_length": 1,
+      "force_try": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelFirehoseTests/FirehoseFrameTestDecoder.swift": {
+      "cyclomatic_complexity": 2,
+      "function_body_length": 1,
+      "opening_brace": 1
+    },
+    "Tests/PetrelFirehoseTests/FirehoseLiveSmokeTests.swift": {
+      "cyclomatic_complexity": 1,
+      "large_tuple": 1
+    },
+    "Tests/PetrelFirehoseTests/FirehoseSubscriptionResilienceTests.swift": {
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelFirehoseTests/FirehoseSubscriptionTests.swift": {
+      "file_length": 1,
+      "nesting": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelFirehoseTests/PublicRelayVerifierTests.swift": {
+      "file_length": 1,
+      "function_body_length": 4,
+      "large_tuple": 3,
+      "type_body_length": 1
+    },
+    "Tests/PetrelFirehoseTests/RelayFrameFastPathDifferentialTests.swift": {
+      "file_length": 1,
+      "function_body_length": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelFirehoseTests/RelayFrameLenientDecodingTests.swift": {
+      "type_body_length": 1
+    },
+    "Tests/PetrelFirehoseTests/RepositoryResynchronizerTests.swift": {
+      "file_length": 1,
+      "function_body_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelJetstreamTests/ClientOrchestrationTests.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 6,
+      "non_optional_string_data_conversion": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelJetstreamTests/JetstreamLegacyAPITests.swift": {
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelJetstreamTests/JetstreamLiveSmokeTests.swift": {
+      "opening_brace": 1
+    },
+    "Tests/PetrelJetstreamTests/SegmentBlockTests.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelJetstreamTests/SubscriptionTests.swift": {
+      "file_length": 1,
+      "function_body_length": 1,
+      "non_optional_string_data_conversion": 3,
+      "type_body_length": 1
+    },
+    "Tests/PetrelJetstreamTests/ZstdTests.swift": {
+      "force_cast": 1
+    },
+    "Tests/PetrelLexiconFixtureTests/FixtureCodecTests.swift": {
+      "function_body_length": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelLexiconFixtureTests/FixtureXRPCCallTests.swift": {
+      "file_length": 1,
+      "static_over_final_class": 4,
+      "type_body_length": 1
+    },
+    "Tests/PetrelLexiconFixtureTests/OzoneOverlayTests.swift": {
+      "function_body_length": 1,
+      "static_over_final_class": 2
+    },
+    "Tests/PetrelLexiconTests/DataModelVectorTests.swift": {
+      "optional_data_string_conversion": 1
+    },
+    "Tests/PetrelLexiconTests/DocumentationSnippetTests.swift": {
+      "type_body_length": 1
+    },
+    "Tests/PetrelLexiconTests/LexValueTests.swift": {
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelLexiconTests/LexiconConstraintTests.swift": {
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelLexiconTests/LexiconIdentityResolutionTests.swift": {
+      "force_try": 1,
+      "large_tuple": 2
+    },
+    "Tests/PetrelLexiconTests/LexiconResolverTests.swift": {
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelLexiconTests/LexiconSchemaRuleTests.swift": {
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelLexiconTests/StringFormatVectorTests.swift": {
+      "large_tuple": 1
+    },
+    "Tests/PetrelLexiconTests/VectorSupport.swift": {
+      "cyclomatic_complexity": 1,
+      "function_body_length": 1,
+      "optional_data_string_conversion": 1
+    },
+    "Tests/PetrelLexiconTests/XRPCValidationTests.swift": {
+      "duplicated_key_in_dictionary_literal": 12,
+      "type_body_length": 1
+    },
+    "Tests/PetrelLiteralMacrosTests/InteropVectorParityTests.swift": {
+      "function_body_length": 1,
+      "large_tuple": 2,
+      "nesting": 1,
+      "optional_data_string_conversion": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelLiteralMacrosTests/MacroExpansionTests.swift": {
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelLiteralMacrosTests/RuntimeLiteralMacroTests.swift": {
+      "opening_brace": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelLoadTests/PetrelLoadCLITests.swift": {
+      "file_length": 1,
+      "function_body_length": 2,
+      "inclusive_language": 5,
+      "optional_data_string_conversion": 3,
+      "type_body_length": 1
+    },
+    "Tests/PetrelOAuthScopesTests/ClientScopeModelAccountTests.swift": {
+      "large_tuple": 3
+    },
+    "Tests/PetrelOAuthScopesTests/ClientScopeModelBlobTests.swift": {
+      "large_tuple": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelOAuthScopesTests/ClientScopeModelIncludeTests.swift": {
+      "file_length": 1,
+      "large_tuple": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelOAuthScopesTests/ClientScopeModelRPCTests.swift": {
+      "type_body_length": 1
+    },
+    "Tests/PetrelOAuthScopesTests/ClientScopeModelRepoTests.swift": {
+      "type_body_length": 1
+    },
+    "Tests/PetrelOAuthScopesTests/ClientScopeModelScopeSetTests.swift": {
+      "file_length": 1,
+      "large_tuple": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelOAuthScopesTests/ClientScopeModelSyntaxTests.swift": {
+      "large_tuple": 5,
+      "type_body_length": 1
+    },
+    "Tests/PetrelOAuthScopesTests/ClientScopeModelTestSupport.swift": {
+      "nesting": 1
+    },
+    "Tests/PetrelOAuthScopesTests/OAuthScopesGrammarTests.swift": {
+      "type_body_length": 1
+    },
+    "Tests/PetrelOAuthScopesTests/OAuthScopesIncludeExpansionTests.swift": {
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelOAuthScopesTests/ScopeLosslessRoundTripTests.swift": {
+      "cyclomatic_complexity": 1
+    },
+    "Tests/PetrelOAuthScopesTests/Upstream/AccountPermissionTests.swift": {
+      "nesting": 4
+    },
+    "Tests/PetrelOAuthScopesTests/Upstream/BlobPermissionTests.swift": {
+      "nesting": 4
+    },
+    "Tests/PetrelOAuthScopesTests/Upstream/IdentityPermissionTests.swift": {
+      "nesting": 4
+    },
+    "Tests/PetrelOAuthScopesTests/Upstream/RepoPermissionTests.swift": {
+      "nesting": 4
+    },
+    "Tests/PetrelOAuthScopesTests/Upstream/RpcPermissionTests.swift": {
+      "nesting": 4
+    },
+    "Tests/PetrelOAuthScopesTests/Upstream/SyntaxStringTests.swift": {
+      "nesting": 2
+    },
+    "Tests/PetrelOAuthScopesTests/Upstream/SyntaxTests.swift": {
+      "nesting": 3
+    },
+    "Tests/PetrelOAuthScopesTests/UpstreamScopeConformanceTests.swift": {
+      "cyclomatic_complexity": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelOAuthServerTests/Clients/OAuthClientMetadataTests.swift": {
+      "cyclomatic_complexity": 2,
+      "file_length": 1
+    },
+    "Tests/PetrelOAuthServerTests/DPoP/OAuthDPoPTests.swift": {
+      "nesting": 1
+    },
+    "Tests/PetrelOAuthServerTests/Documentation/DocumentationExampleTests.swift": {
+      "optional_data_string_conversion": 1
+    },
+    "Tests/PetrelOAuthServerTests/Lexicon/AuthenticatedOAuthLexiconResolverTests.swift": {
+      "large_tuple": 1
+    },
+    "Tests/PetrelOAuthServerTests/Lexicon/OAuthPermissionSetTests.swift": {
+      "type_body_length": 1
+    },
+    "Tests/PetrelOAuthServerTests/Server/OAuthAuthorizationInterfaceTests.swift": {
+      "file_length": 1,
+      "opening_brace": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelOAuthServerTests/Server/OAuthResourceServerAndMetadataTests.swift": {
+      "cyclomatic_complexity": 1,
+      "function_body_length": 1,
+      "large_tuple": 1,
+      "opening_brace": 2
+    },
+    "Tests/PetrelOAuthServerTests/Server/OAuthServerHardeningTests.swift": {
+      "nesting": 1
+    },
+    "Tests/PetrelOAuthServerTests/Server/OAuthTokenEndpointTests.swift": {
+      "type_body_length": 1
+    },
+    "Tests/PetrelOAuthServerTests/Support/OAuthTestHarness.swift": {
+      "file_length": 1,
+      "function_body_length": 1,
+      "optional_data_string_conversion": 1
+    },
+    "Tests/PetrelPLCTests/PLCAuditVerifierTests.swift": {
+      "type_body_length": 1
+    },
+    "Tests/PetrelPLCTests/PLCClientTests.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "force_cast": 2,
+      "force_try": 2,
+      "function_body_length": 3,
+      "static_over_final_class": 2,
+      "trailing_newline": 1,
+      "type_body_length": 2
+    },
+    "Tests/PetrelPLCTests/PLCCorpusTests.swift": {
+      "type_body_length": 1
+    },
+    "Tests/PetrelPLCTests/PLCDirectoryEndpointTests.swift": {
+      "file_length": 1,
+      "function_body_length": 2,
+      "static_over_final_class": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelPLCTests/PLCDocumentationExampleTests.swift": {
+      "large_tuple": 1
+    },
+    "Tests/PetrelPLCTests/PLCOperationRulesTests.swift": {
+      "file_length": 1,
+      "function_body_length": 1,
+      "optional_data_string_conversion": 1,
+      "type_body_length": 2
+    },
+    "Tests/PetrelPLCTests/PLCOperationTests.swift": {
+      "force_cast": 2,
+      "force_try": 2,
+      "optional_data_string_conversion": 4,
+      "type_body_length": 1
+    },
+    "Tests/PetrelPLCTests/PLCPDSOperationFlowTests.swift": {
+      "large_tuple": 1
+    },
+    "Tests/PetrelPLCTests/PLCTestSupport.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1
+    },
+    "Tests/PetrelRepoTestSupport/PublicRepositoryProofFixtures.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelRepoTests/CommitProofFixtureTests.swift": {
+      "large_tuple": 1
+    },
+    "Tests/PetrelRepoTests/DataModelInteropVectorTests.swift": {
+      "optional_data_string_conversion": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelRepoTests/PetrelRepoTests.swift": {
+      "force_try": 1,
+      "large_tuple": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelRepoTests/PublicRepositoryCARTests.swift": {
+      "file_length": 1,
+      "function_body_length": 2,
+      "large_tuple": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelRepoTests/PublicRepositoryCommitTests.swift": {
+      "file_length": 1,
+      "function_body_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelRepoTests/PublicRepositoryDomainTests.swift": {
+      "duplicated_key_in_dictionary_literal": 2,
+      "file_length": 1,
+      "function_body_length": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelRepoTests/PublicRepositoryEngineTests.swift": {
+      "file_length": 1,
+      "function_body_length": 2,
+      "function_parameter_count": 1,
+      "large_tuple": 4,
+      "type_body_length": 1
+    },
+    "Tests/PetrelRepoTests/RealRepositoryDifferentialTests.swift": {
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelRepoTests/RepositoryCommitDiffTests.swift": {
+      "file_length": 1,
+      "function_body_length": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelRepoTests/RepositoryCommitSigningTests.swift": {
+      "file_length": 1,
+      "function_body_length": 1,
+      "nesting": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelRepoTests/RepositoryDocumentationTests.swift": {
+      "large_tuple": 1
+    },
+    "Tests/PetrelRepoTests/RepositoryFacadeTests.swift": {
+      "file_length": 1,
+      "function_body_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelRepoTests/RepositoryInteropVectorTests.swift": {
+      "optional_data_string_conversion": 1
+    },
+    "Tests/PetrelRepoTests/RepositoryMSTDifferentialTests.swift": {
+      "function_body_length": 1,
+      "opening_brace": 1
+    },
+    "Tests/PetrelRepoTests/RepositoryMSTMutationTests.swift": {
+      "file_length": 1,
+      "function_body_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelRepoTests/RepositoryMSTProjectionDifferentialTests.swift": {
+      "function_body_length": 1,
+      "large_tuple": 1
+    },
+    "Tests/PetrelRepoTests/RepositoryMSTProofTests.swift": {
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelRepoTests/RepositoryMSTValidationTests.swift": {
+      "file_length": 1,
+      "function_body_length": 4,
+      "type_body_length": 1
+    },
+    "Tests/PetrelRepoTests/RepositoryMSTVectorTests.swift": {
+      "optional_data_string_conversion": 2,
+      "vertical_whitespace": 1
+    },
+    "Tests/PetrelRepoTests/RepositoryMSTWalkerTests.swift": {
+      "optional_data_string_conversion": 1
+    },
+    "Tests/PetrelRepoTests/RepositoryReadPolicyTests.swift": {
+      "large_tuple": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelRepoTests/RepositoryTypeScriptInteropTests.swift": {
+      "function_body_length": 1,
+      "nesting": 5,
+      "optional_data_string_conversion": 1
+    },
+    "Tests/PetrelRepoTests/VectorSupport.swift": {
+      "function_body_length": 1,
+      "optional_data_string_conversion": 1
+    },
+    "Tests/PetrelStreamingTestSupport/LoopbackWebSocketServer.swift": {
+      "cyclomatic_complexity": 2,
+      "file_length": 1,
+      "function_body_length": 1,
+      "optional_data_string_conversion": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelStreamingTestSupport/TestDAGCBOR.swift": {
+      "cyclomatic_complexity": 1
+    },
+    "Tests/PetrelTests/ATProtoDataStackDepthTests.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 5,
+      "large_tuple": 2,
+      "optional_data_string_conversion": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/ATProtoInteropTests.swift": {
+      "file_length": 1,
+      "function_body_length": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/ATProtoTypesTests.swift": {
+      "file_length": 1,
+      "function_body_length": 1,
+      "large_tuple": 1,
+      "nesting": 1,
+      "optional_data_string_conversion": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/ATProtocolValueContainerDecodingTests.swift": {
+      "file_length": 1,
+      "function_body_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/ATProtocolValueContainerTypedFirstTests.swift": {
+      "file_length": 1,
+      "function_body_length": 3,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/Auth/AccountStatusAndPasswordTests.swift": {
+      "file_length": 1,
+      "force_try": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/Auth/DPoPNonceStoreTests.swift": {
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/Auth/GatewayLoginSessionSwapTests.swift": {
+      "file_length": 1,
+      "static_over_final_class": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/Auth/GatewaySignInFailureTests.swift": {
+      "multiple_closures_with_trailing_closure": 3,
+      "static_over_final_class": 2
+    },
+    "Tests/PetrelTests/Auth/KeychainAccessGroupIsolationTests.swift": {
+      "vertical_whitespace": 1
+    },
+    "Tests/PetrelTests/Auth/KeychainFailClosedTests.swift": {
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/Auth/OAuthCharacterizationTests.swift": {
+      "function_body_length": 1
+    },
+    "Tests/PetrelTests/Auth/OAuthConfidentialClientTests.swift": {
+      "optional_data_string_conversion": 1
+    },
+    "Tests/PetrelTests/Auth/OAuthDPoPConformanceTests.swift": {
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/Auth/OAuthFlowConformanceTests.swift": {
+      "file_length": 1,
+      "large_tuple": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/Auth/OAuthFlowStateTests.swift": {
+      "file_length": 1,
+      "function_body_length": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/Auth/OAuthMetadataValidationTests.swift": {
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/Auth/OAuthRefreshConformanceTests.swift": {
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/Auth/OAuthRevocationTests.swift": {
+      "force_try": 1
+    },
+    "Tests/PetrelTests/Auth/OAuthStrictBindingTests.swift": {
+      "function_body_length": 1,
+      "static_over_final_class": 2
+    },
+    "Tests/PetrelTests/Auth/PARParameterTests.swift": {
+      "function_body_length": 1
+    },
+    "Tests/PetrelTests/Auth/RefreshTokenReliabilityTests.swift": {
+      "file_length": 1,
+      "vertical_whitespace": 5
+    },
+    "Tests/PetrelTests/Auth/SpaceCredentialManagerTests.swift": {
+      "duplicate_imports": 1,
+      "file_length": 1,
+      "function_body_length": 9,
+      "non_optional_string_data_conversion": 7,
+      "static_over_final_class": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/Auth/SpaceSTARTests.swift": {
+      "file_length": 1,
+      "force_try": 1,
+      "function_body_length": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/Auth/Support/OAuthTestServer.swift": {
+      "cyclomatic_complexity": 3,
+      "file_length": 1,
+      "function_body_length": 1,
+      "large_tuple": 4,
+      "opening_brace": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/AuthContinuityNetworkRequestTests.swift": {
+      "file_length": 1,
+      "static_over_final_class": 4,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/AuthContinuityTests.swift": {
+      "file_length": 1,
+      "function_body_length": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/BackendDifferentialSupport.swift": {
+      "cyclomatic_complexity": 1,
+      "optional_data_string_conversion": 2
+    },
+    "Tests/PetrelTests/BenchmarkFixtureValidationTests.swift": {
+      "control_statement": 1,
+      "for_where": 1,
+      "nesting": 1
+    },
+    "Tests/PetrelTests/BskyAgentRecordTests.swift": {
+      "file_length": 1
+    },
+    "Tests/PetrelTests/BskyAgentServiceTests.swift": {
+      "file_length": 1
+    },
+    "Tests/PetrelTests/BskyAgentTestSupport.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 1,
+      "opening_brace": 1,
+      "static_over_final_class": 2
+    },
+    "Tests/PetrelTests/BskyDocumentationExampleTests.swift": {
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/BskyPreferencesGetSetTests.swift": {
+      "file_length": 1,
+      "function_body_length": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/BskyPreferencesMutedWordsTests.swift": {
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/BskyPreferencesRobustnessTests.swift": {
+      "function_body_length": 1,
+      "large_tuple": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/BskyPreferencesSavedFeedsTests.swift": {
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/BytesBase64DecodingTests.swift": {
+      "optional_data_string_conversion": 3
+    },
+    "Tests/PetrelTests/CARBorrowedRecordWalkTests.swift": {
+      "function_body_length": 1
+    },
+    "Tests/PetrelTests/CARStrictnessTests.swift": {
+      "file_length": 1,
+      "function_body_length": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/CIDTests.swift": {
+      "for_where": 2,
+      "non_optional_string_data_conversion": 6
+    },
+    "Tests/PetrelTests/ConfidentialGatewayNamedLogoutTests.swift": {
+      "file_length": 1,
+      "function_body_length": 1,
+      "static_over_final_class": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/ConfidentialGatewayScopeUpgradeTests.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 46,
+      "large_tuple": 2,
+      "non_optional_string_data_conversion": 176,
+      "static_over_final_class": 2,
+      "type_body_length": 1,
+      "unused_closure_parameter": 6,
+      "vertical_whitespace": 1
+    },
+    "Tests/PetrelTests/CredentialStorageConfigurationTests.swift": {
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/DAGCBORDirectCodableTests.swift": {
+      "function_body_length": 1,
+      "nesting": 1
+    },
+    "Tests/PetrelTests/DAGCBORJSONBridgeTests.swift": {
+      "file_length": 1,
+      "function_body_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/DIDResolutionBidirectionalTests.swift": {
+      "file_length": 1,
+      "function_body_length": 1,
+      "large_tuple": 1,
+      "static_over_final_class": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/DIDResolutionDocumentTests.swift": {
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/DIDResolutionHandleTests.swift": {
+      "file_length": 1,
+      "large_tuple": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/DIDResolutionIdentityResolverTests.swift": {
+      "file_length": 1,
+      "for_where": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/DIDResolutionTestSupport.swift": {
+      "force_try": 1,
+      "large_tuple": 1
+    },
+    "Tests/PetrelTests/DIDResolutionTransportTests.swift": {
+      "file_length": 1,
+      "optional_data_string_conversion": 1,
+      "static_over_final_class": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/DIDResolutionUnauthorizedHostTests.swift": {
+      "file_length": 1,
+      "large_tuple": 2,
+      "static_over_final_class": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/DNSCacheAndIPForwardingTests.swift": {
+      "file_length": 1,
+      "function_body_length": 1,
+      "static_over_final_class": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/DebugFixtureTransportTests.swift": {
+      "force_try": 1,
+      "optional_data_string_conversion": 2
+    },
+    "Tests/PetrelTests/ExtraFieldSinglePassPurityTests.swift": {
+      "function_body_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/FileEncryptedStoreTests.swift": {
+      "inclusive_language": 2
+    },
+    "Tests/PetrelTests/FoundationFieldStorageTests.swift": {
+      "optional_data_string_conversion": 1
+    },
+    "Tests/PetrelTests/GatewayHostAddressPolicyTests.swift": {
+      "optional_data_string_conversion": 1,
+      "static_over_final_class": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/GatewayLegacyEquivalentConfiguration.swift": {
+      "force_try": 1
+    },
+    "Tests/PetrelTests/GatewaySessionFailureContextTests.swift": {
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/GeneratedLexiconCodecTests.swift": {
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/GeneratedStructDuplicateKeyParityTests.swift": {
+      "file_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/GeneratedXRPCCallTests.swift": {
+      "file_length": 1,
+      "static_over_final_class": 4,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/HTTPErrorResponseTests.swift": {
+      "file_length": 1,
+      "static_over_final_class": 4,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/HardenedIdentityTransportLifetimeTests.swift": {
+      "static_over_final_class": 2
+    },
+    "Tests/PetrelTests/IdentifierSyntaxTests.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "multiple_closures_with_trailing_closure": 12
+    },
+    "Tests/PetrelTests/ImageMetadataStripperTests.swift": {
+      "file_length": 1,
+      "large_tuple": 1,
+      "optional_data_string_conversion": 3
+    },
+    "Tests/PetrelTests/JustAuthenticatedAccountTests.swift": {
+      "large_tuple": 1
+    },
+    "Tests/PetrelTests/LanguageCodeContainerFidelityTests.swift": {
+      "optional_data_string_conversion": 1
+    },
+    "Tests/PetrelTests/LogManagerTests.swift": {
+      "non_optional_string_data_conversion": 5,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/ModerationLabelDefinitionsTests.swift": {
+      "nesting": 1
+    },
+    "Tests/PetrelTests/ModerationMuteWordsTests.swift": {
+      "file_length": 1,
+      "large_tuple": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/ModerationSubjectsTests.swift": {
+      "file_length": 1,
+      "function_body_length": 3,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/Network/NetworkResponseLimitScopeTests.swift": {
+      "static_over_final_class": 2
+    },
+    "Tests/PetrelTests/Network/SpaceHostResolverTests.swift": {
+      "file_length": 1,
+      "redundant_void_return": 1,
+      "static_over_final_class": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/NetworkPerformanceHygieneTests.swift": {
+      "file_length": 1,
+      "function_body_length": 1,
+      "large_tuple": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/NetworkPolicyTests.swift": {
+      "file_length": 1,
+      "function_body_length": 2,
+      "nesting": 1,
+      "static_over_final_class": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/NewCodableBackendEdgeCaseTests.swift": {
+      "large_tuple": 1,
+      "optional_data_string_conversion": 4,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/NewCodableCorpusDifferentialTests.swift": {
+      "cyclomatic_complexity": 4,
+      "file_length": 1,
+      "function_body_length": 7,
+      "large_tuple": 1,
+      "nesting": 6,
+      "opening_brace": 5,
+      "optional_data_string_conversion": 3,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/NewCodableParityTests.swift": {
+      "file_length": 1,
+      "function_body_length": 3,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/OAuthDIDDuplicateKeyParityTests.swift": {
+      "file_length": 1,
+      "function_body_length": 5,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/OverDeepRecordDegradationTests.swift": {
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/PetrelRuntimeHardeningTests.swift": {
+      "optional_data_string_conversion": 1
+    },
+    "Tests/PetrelTests/PolicyLoopbackHTTPServer.swift": {
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/QueryParametersTests.swift": {
+      "function_body_length": 1,
+      "large_tuple": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/RequestDeduplicatorHeaderTests.swift": {
+      "function_body_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/RetryAccountDriftAndPeerPinningTests.swift": {
+      "static_over_final_class": 2
+    },
+    "Tests/PetrelTests/RichTextDetectionTests.swift": {
+      "nesting": 1
+    },
+    "Tests/PetrelTests/RichTextFacetTests.swift": {
+      "large_tuple": 1
+    },
+    "Tests/PetrelTests/RichTextTests.swift": {
+      "file_length": 1
+    },
+    "Tests/PetrelTests/ServiceAuth/ServiceAuthClientTests.swift": {
+      "static_over_final_class": 4
+    },
+    "Tests/PetrelTests/ServiceAuth/ServiceAuthDIDDocumentTests.swift": {
+      "large_tuple": 1
+    },
+    "Tests/PetrelTests/ServiceAuth/ServiceAuthInteropTests.swift": {
+      "file_length": 1,
+      "nesting": 8,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/SpaceRefTests.swift": {
+      "function_body_length": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/SpacesCrossLanguageVectorsTests.swift": {
+      "file_length": 1,
+      "function_body_length": 2,
+      "function_parameter_count": 1,
+      "static_over_final_class": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/SyntaxFastPathParityTests.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 2,
+      "optional_data_string_conversion": 1,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/SyntaxSIMDDifferentialTests.swift": {
+      "file_length": 1,
+      "optional_data_string_conversion": 2,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/SyntaxVectorTests.swift": {
+      "optional_data_string_conversion": 1
+    },
+    "Tests/PetrelTests/TrailingCommaParityMatrixTests.swift": {
+      "cyclomatic_complexity": 1,
+      "file_length": 1,
+      "function_body_length": 2,
+      "nesting": 3,
+      "type_body_length": 1
+    },
+    "Tests/PetrelTests/URISerializationTests.swift": {
+      "type_body_length": 1
+    }
+  },
+  "schemaVersion": 1
+}
