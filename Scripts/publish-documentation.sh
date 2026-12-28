@@ -83,7 +83,7 @@ command -v "$SWIFT" >/dev/null 2>&1 || fail "swift executable not found: $SWIFT"
 BUILD_ROOT=$ROOT/.build/documentation-site
 OUTPUT=$BUILD_ROOT/Petrel.doccarchive-static
 
-rm -rf -- "$BUILD_ROOT"
+rm -rf -- "$OUTPUT"
 mkdir -p -- "$BUILD_ROOT"
 
 echo "publish-documentation: building DocC site (base path: ${BASE_PATH:-/}, targets: ${TARGETS[*]})"

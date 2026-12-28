@@ -73,6 +73,8 @@ _APPROVED_DYNAMIC_EXECUTABLES = {
     "$RELEASE_MINT",
     "$RELEASE_SWIFT",
     "$RELEASE_XCRUN",
+    # Set only by lint.yml, after its checksum and version checks pass.
+    "$SWIFTFORMAT_BIN",
 }
 
 
@@ -1690,6 +1692,8 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
             "Scripts/bootstrap-release-tools.sh",
         )
         for name, text in self.text.items():
+            if name == "lint.yml":
+                continue
             with self.subTest(workflow=name):
                 self.assertIn("runs-on: xcode-27", text)
                 self.assertIn("uses: ./.github/actions/setup-generator-tools", text)
@@ -1879,7 +1883,9 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
                 self.assertFalse(has_one_isolated_setup_python_action(mutated))
 
     def test_generator_runs_tests_then_the_clean_projection_twice_and_checks_all_diff(self):
-        text = self.text["generator.yml"]
+        script = "Scripts/verify-generator-determinism.sh"
+        self.assertEqual(self.text["generator.yml"].count(f"run: {script}\n"), 1)
+        text = (REPOSITORY_ROOT / script).read_text(encoding="utf-8")
         tests_command = '"$PETREL_PYTHON" -m unittest discover -s generator/tests -v'
         regenerate_command = "Scripts/regenerate-generated.sh"
         # Every generated tree: the core package, the Lexicon documents bundled for the
@@ -1914,13 +1920,24 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
             ),
         )
 
-    def test_lint_uses_only_the_fully_qualified_pinned_mint_command(self):
+    def test_lint_uses_only_the_checksum_pinned_linux_formatter(self):
         text = self.text["lint.yml"]
-        self.assertIn(
-            '"$RELEASE_MINT" run --executable swiftformat nicklockwood/SwiftFormat@0.61.1 \\\n'
-            '            Sources Tests --lint',
-            text,
+        self.assertNotIn("xcode-27", text)
+        self.assertIn("SWIFTFORMAT_VERSION: '0.61.1'", text)
+        self.assertIn("PETREL_PYTHON: /usr/bin/python3\n", text)
+        self.assertEqual(text.count("SWIFTFORMAT_BIN="), 1)
+        self.assertRegex(text, r"SWIFTFORMAT_LINUX_SHA256: '[0-9a-f]{64}'")
+        ordered_fragments = (
+            'echo "${SWIFTFORMAT_LINUX_SHA256}  ${archive}" | sha256sum -c -',
+            'unzip -qq "$archive"',
+            'test "$actual_version" = "$SWIFTFORMAT_VERSION"',
+            'echo "SWIFTFORMAT_BIN=${sf_dir}/swiftformat_linux" >> "$GITHUB_ENV"',
+            '"$SWIFTFORMAT_BIN" Sources Tests --lint',
         )
+        for fragment in ordered_fragments:
+            self.assertEqual(text.count(fragment), 1, fragment)
+        positions = [text.index(fragment) for fragment in ordered_fragments]
+        self.assertEqual(positions, sorted(positions))
         self.assertIn("Scripts/run-swiftlint.sh", text)
         swiftformat_config = (REPOSITORY_ROOT / ".swiftformat").read_text(encoding="utf-8")
         for generated_tree in (

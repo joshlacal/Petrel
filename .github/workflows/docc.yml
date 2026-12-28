@@ -1,11 +1,20 @@
 name: Validate DocC Documentation
 
 'on':
-  push:
-    branches: [main]
+  pull_request:
     paths:
       - 'Sources/**'
       - 'Package.swift'
+      - 'docs/**'
+      - 'README.md'
+      - 'GETTING_STARTED.md'
+      - 'CONNECTION_POLICY_ADAPTER.md'
+      - 'SERVICE_DID_CONFIGURATION.md'
+      - 'LINUX_SUPPORT.md'
+      - 'Scripts/validate-documentation.sh'
+      - 'Scripts/extract-documentation-examples.sh'
+      - 'Scripts/extract-doc-comment-examples.py'
+      - 'Scripts/doc-comment-examples/**'
       - 'Scripts/publish-documentation.sh'
       - '.github/workflows/docc.yml'
   workflow_dispatch:
@@ -27,6 +36,16 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Cache SwiftPM and DocC build artifacts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .build/release-documentation
+            .build/release-documentation-examples
+            ~/Library/Caches/org.swift.swiftpm
+          key: ${{ runner.os }}-docc-27A266a-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          restore-keys: |
+            ${{ runner.os }}-docc-27A266a-
       - name: Select and verify minimum stable Xcode
         shell: bash
         run: |
