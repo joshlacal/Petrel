@@ -1742,10 +1742,11 @@ public actor KeychainStorage {
         return nil
     }
 
-    private enum FallbackPromotionOutcome {
-        case promoted(KeychainManager.CacheVersion?)
-        case preservedNewerPrimary(Session, KeychainManager.CacheVersion?)
-        case primaryUnreadable(Error)
+    private enum SessionLoadOutcome {
+        case primary
+        case promotedFallback
+        case superseded
+        case notFound
     }
 
     private struct SessionPromotionContext {
@@ -1754,6 +1755,12 @@ public actor KeychainStorage {
         let pKey: String
         let scopeDID: AccountMutationHub.ScopeDID
         let expectedGeneration: UInt64
+    }
+
+    private struct SessionCopyRead {
+        let data: Data?
+        let error: Error?
+        let cacheVersion: KeychainManager.CacheVersion?
     }
 
     private func cacheSessionIfVersioned(
@@ -1784,11 +1791,13 @@ public actor KeychainStorage {
     private func commitPromotedSessionCache(
         _ session: Session,
         context: SessionPromotionContext,
-        expectedVersion: KeychainManager.CacheVersion?
+        expectedVersion: KeychainManager.CacheVersion?,
+        canCache: Bool
     ) {
         let stillCurrent = AccountMutationHub.shared.generation(for: context.scopeDID) == context.expectedGeneration
         let newGen = AccountMutationHub.shared.bumpGeneration(for: context.scopeDID)
-        if stillCurrent {
+        let hasPendingNow = Self.pendingSessionState.withLock { $0.knownGenerations[context.pKey] != nil }
+        if canCache, stillCurrent, !hasPendingNow, checkedPendingDIDs.contains(context.did) {
             cacheSessionIfVersioned(
                 session,
                 for: context.did,
@@ -1799,51 +1808,6 @@ public actor KeychainStorage {
         } else {
             sessionCache.removeValue(forKey: context.did)
         }
-    }
-
-    /// Atomically rechecks the primary session and writes `candidateData` only if no
-    /// competing primary session should be preserved.
-    ///
-    /// Synchronous by design so no actor reentrancy can interleave between the primary
-    /// recheck and the primary write. Fails closed when the primary cannot be read.
-    private func promoteFallbackSessionIfPrimaryAllows(
-        _ candidate: Session,
-        encoded candidateData: Data,
-        to sessionKey: String,
-        for did: String,
-        replaceOlderPrimary: Bool
-    ) throws -> FallbackPromotionOutcome {
-        do {
-            let currentPrimary = try credentialBackend.retrieveWithCacheVersion(
-                key: sessionKey,
-                namespace: namespace,
-                accessGroup: accessGroup,
-                bypassCache: true
-            )
-            if let existing = decodeSession(currentPrimary.data),
-               !existing.accessToken.isEmpty,
-               !replaceOlderPrimary || existing.createdAt >= candidate.createdAt {
-                LogManager.logInfo(
-                    "Skipping fallback promotion for DID \(LogManager.logDID(did)): primary session is already present"
-                )
-                return .preservedNewerPrimary(existing, currentPrimary.cacheVersion)
-            }
-        } catch {
-            if !KeychainManager.isItemNotFound(error) {
-                LogManager.logError(
-                    "Skipping fallback promotion for DID \(LogManager.logDID(did)): could not recheck primary session (\(error))"
-                )
-                return .primaryUnreadable(error)
-            }
-        }
-
-        let storedVersion = try credentialBackend.storeWithCacheVersion(
-            key: sessionKey,
-            value: candidateData,
-            namespace: namespace,
-            accessGroup: accessGroup
-        )
-        return .promoted(storedVersion)
     }
 
     private func clearPendingMarkerIfUnchanged(
@@ -1859,46 +1823,42 @@ public actor KeychainStorage {
         checkedPendingDIDs.insert(did)
     }
 
-    private func cachePreservedPrimaryIfSafe(
-        _ primary: Session,
-        context: SessionPromotionContext,
-        version: KeychainManager.CacheVersion?
-    ) {
-        let hasPendingNow = Self.pendingSessionState.withLock { $0.knownGenerations[context.pKey] != nil }
-        if !hasPendingNow, checkedPendingDIDs.contains(context.did) {
-            let latestGen = AccountMutationHub.shared.generation(for: context.scopeDID)
-            cacheSessionIfVersioned(
-                primary,
-                for: context.did,
-                generation: latestGen,
-                key: context.key,
-                expectedVersion: version
-            )
-        } else {
-            sessionCache.removeValue(forKey: context.did)
-        }
-    }
-
     private func promotePendingSession(
         _ pending: Session,
-        pendingKey: String,
+        pendingRead: SessionCopyRead,
+        primaryData: Data?,
         knownGen: UInt64?,
         context: SessionPromotionContext
-    ) async throws -> Session {
-        guard let data = try? encoder.encode(pending) else {
-            return pending
+    ) throws -> (session: Session?, outcome: SessionLoadOutcome) {
+        LogManager.logInfo(
+            "Promoting pending session to primary for DID: \(LogManager.logDID(context.did))"
+        )
+        guard let data = try? encoder.encode(pending), let observed = pendingRead.data else {
+            sessionCache.removeValue(forKey: context.did)
+            return (pending, .notFound)
         }
-        let outcome: FallbackPromotionOutcome?
-        do {
-            outcome = try promoteFallbackSessionIfPrimaryAllows(
+        let pendingKey = makeKey("session.pending", did: context.did)
+        switch try publishFallbackSession(
+            data, from: pendingKey, holding: observed, over: primaryData, for: context.did
+        ) {
+        case let .superseded(current):
+            sessionCache.removeValue(forKey: context.did)
+            return (decodeSession(current), .superseded)
+        case let .stored(storedVersion):
+            let discarded = discardSessionCopy(pendingKey, holding: observed)
+            if discarded {
+                clearPendingMarkerIfUnchanged(pKey: context.pKey, knownGen: knownGen, did: context.did)
+            } else {
+                checkedPendingDIDs.remove(context.did)
+            }
+            commitPromotedSessionCache(
                 pending,
-                encoded: data,
-                to: context.key,
-                for: context.did,
-                replaceOlderPrimary: true
+                context: context,
+                expectedVersion: storedVersion,
+                canCache: discarded
             )
-        } catch {
-            outcome = nil
+            return (pending, .promotedFallback)
+        case .writeFailed:
             sessionCache.removeValue(forKey: context.did)
             let token = AccountMutationHub.shared.nextEpoch()
             Self.pendingSessionState.withLock { state in
@@ -1906,77 +1866,53 @@ public actor KeychainStorage {
                     state.knownGenerations[context.pKey] = token
                 }
             }
-        }
-
-        switch outcome {
-        case let .promoted(storedVersion):
-            LogManager.logInfo(
-                "Promoting pending session to primary for DID: \(LogManager.logDID(context.did))"
-            )
-            try? await credentialBackend.deleteAsync(key: pendingKey, namespace: namespace, accessGroup: accessGroup)
-            clearPendingMarkerIfUnchanged(pKey: context.pKey, knownGen: knownGen, did: context.did)
-            commitPromotedSessionCache(pending, context: context, expectedVersion: storedVersion)
-            return pending
-        case let .preservedNewerPrimary(newerPrimary, primaryVersion):
-            let pendingUnchanged = Self.pendingSessionState.withLock { $0.knownGenerations[context.pKey] == knownGen }
-            if pendingUnchanged {
-                try? await credentialBackend.deleteAsync(key: pendingKey, namespace: namespace, accessGroup: accessGroup)
-            }
-            clearPendingMarkerIfUnchanged(pKey: context.pKey, knownGen: knownGen, did: context.did)
-            cachePreservedPrimaryIfSafe(newerPrimary, context: context, version: primaryVersion)
-            return newerPrimary
-        case let .primaryUnreadable(primaryError):
-            sessionCache.removeValue(forKey: context.did)
-            throw primaryError
-        case nil:
-            return pending
+            return (pending, .notFound)
         }
     }
 
     private func promoteRecoveredFallbackSession(
-        _ recovered: Session,
-        sourceKey: String,
-        label: String,
+        _ candidate: FallbackCopy,
+        primaryData: Data?,
+        canCache: Bool,
         context: SessionPromotionContext
-    ) async throws -> Session {
+    ) throws -> (session: Session?, outcome: SessionLoadOutcome) {
+        let recovered = candidate.session
+        LogManager.logInfo(
+            "Session recovered from \(candidate.label) location for DID: \(LogManager.logDID(context.did))"
+        )
         guard let data = try? encoder.encode(recovered) else {
             sessionCache.removeValue(forKey: context.did)
-            return recovered
+            return (recovered, .notFound)
         }
-        let outcome: FallbackPromotionOutcome?
-        do {
-            outcome = try promoteFallbackSessionIfPrimaryAllows(
+        switch try publishFallbackSession(
+            data, from: candidate.key, holding: candidate.bytes, over: primaryData, for: context.did
+        ) {
+        case let .superseded(current):
+            sessionCache.removeValue(forKey: context.did)
+            return (decodeSession(current), .superseded)
+        case let .stored(storedVersion):
+            _ = discardSessionCopy(candidate.key, holding: candidate.bytes)
+            commitPromotedSessionCache(
                 recovered,
-                encoded: data,
-                to: context.key,
-                for: context.did,
-                replaceOlderPrimary: false
+                context: context,
+                expectedVersion: storedVersion,
+                canCache: canCache
             )
-        } catch {
-            outcome = nil
+            return (recovered, .promotedFallback)
+        case .writeFailed:
             sessionCache.removeValue(forKey: context.did)
-        }
-
-        switch outcome {
-        case let .promoted(storedVersion):
-            LogManager.logInfo(
-                "Session recovered from \(label) location for DID: \(LogManager.logDID(context.did))"
-            )
-            try? await credentialBackend.deleteAsync(key: sourceKey, namespace: namespace, accessGroup: accessGroup)
-            commitPromotedSessionCache(recovered, context: context, expectedVersion: storedVersion)
-            return recovered
-        case let .preservedNewerPrimary(newerPrimary, primaryVersion):
-            cachePreservedPrimaryIfSafe(newerPrimary, context: context, version: primaryVersion)
-            return newerPrimary
-        case let .primaryUnreadable(primaryError):
-            sessionCache.removeValue(forKey: context.did)
-            throw primaryError
-        case nil:
-            return recovered
+            return (recovered, .notFound)
         }
     }
 
     public func getSession(for did: String, bypassCache: Bool = false) async throws -> Session? {
+        try await loadSession(for: did, bypassCache: bypassCache).session
+    }
+
+    private func loadSession(
+        for did: String,
+        bypassCache: Bool = false
+    ) async throws -> (session: Session?, outcome: SessionLoadOutcome) {
         let scopeDID = accountScopeDID(for: did)
         let key = makeKey("session", did: did)
         let pKey = scopeKey(for: did)
@@ -1988,10 +1924,8 @@ public actor KeychainStorage {
             generation: currentGen,
             bypassCache: bypassCache
         ) {
-            return cached
+            return (cached, .primary)
         }
-        let tempKey = makeKey("session.temp", did: did)
-        let backupKey = makeKey("session.backup", did: did)
         let pendingKey = makeKey("session.pending", did: did)
         var readErrors: [Error] = []
 
@@ -2021,15 +1955,18 @@ public actor KeychainStorage {
                         scopeDID: scopeDID,
                         expectedGeneration: currentGen
                     )
-                    return try await promotePendingSession(
+                    return try promotePendingSession(
                         pending,
-                        pendingKey: pendingKey,
+                        pendingRead: pendingRead,
+                        primaryData: primaryRead.data,
                         knownGen: knownGen,
                         context: context
                     )
-                } else {
-                    try? await credentialBackend.deleteAsync(key: pendingKey, namespace: namespace, accessGroup: accessGroup)
+                } else if let observed = pendingRead.data, discardSessionCopy(pendingKey, holding: observed) {
                     clearPendingMarkerIfUnchanged(pKey: pKey, knownGen: knownGen, did: did)
+                } else {
+                    checkedPendingDIDs.remove(did)
+                    sessionCache.removeValue(forKey: did)
                 }
             } else if pendingRead.data == nil && pendingRead.error == nil {
                 clearPendingMarkerIfUnchanged(pKey: pKey, knownGen: knownGen, did: did)
@@ -2050,8 +1987,26 @@ public actor KeychainStorage {
                     expectedVersion: primaryCacheVersion
                 )
             }
-            return primary
+            return (primary, .primary)
         }
+        return try await recoverFallbackSession(
+            for: did,
+            primaryData: primaryRead.data,
+            bypassCache: bypassCache,
+            readErrors: readErrors
+        )
+    }
+
+    private func recoverFallbackSession(
+        for did: String,
+        primaryData: Data?,
+        bypassCache: Bool,
+        readErrors initialReadErrors: [Error]
+    ) async throws -> (session: Session?, outcome: SessionLoadOutcome) {
+        let tempKey = makeKey("session.temp", did: did)
+        let backupKey = makeKey("session.backup", did: did)
+        var readErrors = initialReadErrors
+
         LogManager.logDebug(
             "Failed to retrieve session from primary location for DID: \(LogManager.logDID(did)), attempting recovery"
         )
@@ -2066,11 +2021,18 @@ public actor KeychainStorage {
         let temp = decodeSession(tempRead.data)
         let backup = decodeSession(backupRead.data)
 
-        let candidates = [(temp, tempKey, "temporary"), (backup, backupKey, "backup")]
-            .compactMap { session, sourceKey, label in session.map { ($0, sourceKey, label) } }
-            .sorted { $0.0.createdAt > $1.0.createdAt }
+        let candidates = [
+            temp.flatMap { session in
+                tempRead.data.map { FallbackCopy(session: session, bytes: $0, key: tempKey, label: "temporary") }
+            },
+            backup.flatMap { session in
+                backupRead.data.map { FallbackCopy(session: session, bytes: $0, key: backupKey, label: "backup") }
+            },
+        ]
+        .compactMap { $0 }
+        .sorted { $0.session.createdAt > $1.session.createdAt }
 
-        guard let (recovered, sourceKey, label) = candidates.first else {
+        guard let candidate = candidates.first else {
             if let firstError = readErrors.first {
                 // No copy was readable and at least one read genuinely failed, so
                 // "no session" is not a supported conclusion: report the failure.
@@ -2079,28 +2041,92 @@ public actor KeychainStorage {
                 )
                 throw firstError
             }
-            return nil
+            return (nil, .notFound)
         }
 
+        let scopeDID = accountScopeDID(for: did)
         let recoveryContext = SessionPromotionContext(
             did: did,
-            key: key,
-            pKey: pKey,
+            key: makeKey("session", did: did),
+            pKey: scopeKey(for: did),
             scopeDID: scopeDID,
             expectedGeneration: AccountMutationHub.shared.generation(for: scopeDID)
         )
-        return try await promoteRecoveredFallbackSession(
-            recovered,
-            sourceKey: sourceKey,
-            label: label,
+        return try promoteRecoveredFallbackSession(
+            candidate,
+            primaryData: primaryData,
+            canCache: readErrors.isEmpty,
             context: recoveryContext
         )
     }
 
-    private struct SessionCopyRead {
-        let data: Data?
-        let error: Error?
-        let cacheVersion: KeychainManager.CacheVersion?
+    /// A readable temporary or backup copy, with the bytes that were read.
+    private struct FallbackCopy {
+        let session: Session
+        let bytes: Data
+        let key: String
+        let label: String
+    }
+
+    private enum FallbackPublication {
+        case stored(KeychainManager.CacheVersion?)
+        case superseded(Data?)
+        case writeFailed
+    }
+
+    /// Writes a fallback copy (pending, temporary or backup) to the primary session.
+    ///
+    /// The reads that chose the copy suspend, so a sign-in or sign-out can finish in
+    /// between. The write happens only if the primary still holds what the caller read
+    /// and the fallback copy still exists unchanged. There is no suspension between the
+    /// check and the write, which orders it against other work on this actor. Storage
+    /// writes already handed to a background queue, and other processes, can still
+    /// interleave because the keychain has no compare-and-swap.
+    private func publishFallbackSession(
+        _ data: Data, from sourceKey: String, holding observed: Data,
+        over original: Data?, for did: String
+    ) throws -> FallbackPublication {
+        let key = makeKey("session", did: did)
+        let current = try authoritativeSessionData(key)
+        guard current == original else { return .superseded(current) }
+        // Replaced means a writer saved again. Gone leaves whatever the primary holds,
+        // which after a sign-out is nothing.
+        let source = try authoritativeSessionData(sourceKey)
+        guard source == observed else { return .superseded(source ?? current) }
+        do {
+            let storedVersion = try credentialBackend.storeWithCacheVersion(
+                key: key, value: data, namespace: namespace, accessGroup: accessGroup
+            )
+            return .stored(storedVersion)
+        } catch {
+            return .writeFailed
+        }
+    }
+
+    /// Deletes a fallback copy only while it still holds `observed`. A post-refresh
+    /// save can replace the pending copy while a read is suspended, and that copy may
+    /// hold the only usable refresh token.
+    /// - Returns: False when the copy was replaced or could not be re-read.
+    private func discardSessionCopy(_ copyKey: String, holding observed: Data) -> Bool {
+        do {
+            if let stored = try authoritativeSessionData(copyKey), stored != observed { return false }
+        } catch {
+            return false
+        }
+        try? credentialBackend.delete(key: copyKey, namespace: namespace, accessGroup: accessGroup)
+        return true
+    }
+
+    /// Reads a session copy from storage rather than the cache; nil means proven absent.
+    private func authoritativeSessionData(_ copyKey: String) throws -> Data? {
+        do {
+            return try credentialBackend.retrieve(
+                key: copyKey, namespace: namespace, accessGroup: accessGroup, bypassCache: true
+            )
+        } catch {
+            if KeychainManager.isItemNotFound(error) { return nil }
+            throw error
+        }
     }
 
     /// Reads one stored session copy.
@@ -2721,7 +2747,7 @@ public actor KeychainStorage {
             }
 
             // Clean up any temporary files that might have been left behind
-            try await cleanupTemporaryFiles(for: accountDIDs)
+            try await cleanupTemporaryFiles(for: accountDIDs, includingSessions: checks.standard)
 
             LogManager.logInfo("Authentication state validation complete: \(result.summary)")
 
@@ -2777,83 +2803,38 @@ public actor KeychainStorage {
         }
     }
 
-    private func tryPromoteRecoveredBackup(
-        _ fallbackData: Data,
-        sourceKey: String,
-        label: String,
-        to sessionKey: String,
-        for did: String
-    ) async -> SessionRecoveryOutcome? {
-        do {
-            let session = try decoder.decode(Session.self, from: fallbackData)
-            guard !session.accessToken.isEmpty else { return .notFound }
-
-            let scopeDID = accountScopeDID(for: did)
-            let beforeGen = AccountMutationHub.shared.generation(for: scopeDID)
-            switch try promoteFallbackSessionIfPrimaryAllows(
-                session,
-                encoded: fallbackData,
-                to: sessionKey,
-                for: did,
-                replaceOlderPrimary: false
-            ) {
-            case let .promoted(storedVersion):
-                try? await credentialBackend.deleteAsync(key: sourceKey, namespace: namespace, accessGroup: accessGroup)
-                let context = SessionPromotionContext(
-                    did: did,
-                    key: sessionKey,
-                    pKey: scopeKey(for: did),
-                    scopeDID: scopeDID,
-                    expectedGeneration: beforeGen
-                )
-                commitPromotedSessionCache(session, context: context, expectedVersion: storedVersion)
-                LogManager.logDebug(
-                    "Session recovered from \(label) location for DID: \(LogManager.logDID(did))"
-                )
-                return .recovered
-            case .preservedNewerPrimary:
-                sessionCache.removeValue(forKey: did)
-                return .primaryAlreadyPresent
-            case .primaryUnreadable:
-                sessionCache.removeValue(forKey: did)
-                return .primaryUnreadable
-            }
-        } catch {
-            sessionCache.removeValue(forKey: did)
-            LogManager.logDebug("Failed to recover session from \(label) location: \(error)")
-            return nil
-        }
-    }
-
-    /// Attempts to recover a missing session from temporary or backup locations
+    /// Recovers a missing session through the guarded read path, because a sign-in can
+    /// complete while validation is suspended.
     /// - Parameter did: The DID for which to recover the session
     /// - Returns: The recovery outcome, preserving any concurrent sign-in or unreadable primary
     private func recoverMissingSessionFromBackup(for did: String) async -> SessionRecoveryOutcome {
-        let sessionKey = makeKey("session", did: did)
-        let tempSessionKey = makeKey("session.temp", did: did)
-        let backupSessionKey = makeKey("session.backup", did: did)
-
-        // Try temporary location first
-        if let tempData = try? await credentialBackend.retrieveAsync(key: tempSessionKey, namespace: namespace, accessGroup: accessGroup),
-           let outcome = await tryPromoteRecoveredBackup(
-               tempData, sourceKey: tempSessionKey, label: "temporary", to: sessionKey, for: did
-           ) {
-            return outcome
+        let loaded: (session: Session?, outcome: SessionLoadOutcome)
+        do {
+            loaded = try await loadSession(for: did, bypassCache: true)
+        } catch {
+            return .primaryUnreadable
         }
-
-        // Try backup location
-        if let backupData = try? await credentialBackend.retrieveAsync(key: backupSessionKey, namespace: namespace, accessGroup: accessGroup),
-           let outcome = await tryPromoteRecoveredBackup(
-               backupData, sourceKey: backupSessionKey, label: "backup", to: sessionKey, for: did
-           ) {
-            return outcome
+        guard loaded.session != nil else { return .notFound }
+        // A failed promotion still returns the fallback, so check what was persisted.
+        let primary = await readSessionCopy(makeKey("session", did: did), for: did, bypassCache: true)
+        if primary.error != nil { return .primaryUnreadable }
+        guard decodeSession(primary.data)?.accessToken.isEmpty == false else { return .notFound }
+        switch loaded.outcome {
+        case .promotedFallback:
+            return .recovered
+        case .primary, .superseded:
+            return .primaryAlreadyPresent
+        case .notFound:
+            return .notFound
         }
-
-        return .notFound
     }
 
     /// Cleans up temporary and backup files that might have been left behind from interrupted operations
-    private func cleanupTemporaryFiles(for accountDIDs: [String]? = nil) async throws {
+    /// - Parameter includingSessions: False leaves session copies untouched, for modes that
+    ///   do not read the standard session.
+    private func cleanupTemporaryFiles(
+        for accountDIDs: [String]? = nil, includingSessions: Bool = true
+    ) async throws {
         let dids: [String]
         if let accountDIDs {
             dids = accountDIDs
@@ -2863,6 +2844,7 @@ public actor KeychainStorage {
 
         let tempKeyPrefixes = ["session.temp", "account.temp", "session.backup", "account.backup"]
         for did in dids {
+            var primaryConfirmed: Bool?
             for prefix in tempKeyPrefixes {
                 let key = makeKey(prefix, did: did)
                 if credentialBackend.isNegativelyCached(
@@ -2871,6 +2853,17 @@ public actor KeychainStorage {
                     accessGroup: accessGroup
                 ) {
                     continue
+                }
+                if prefix.hasPrefix("session.") {
+                    guard includingSessions else { continue }
+                    let confirmed: Bool = if let primaryConfirmed {
+                        primaryConfirmed
+                    } else {
+                        await hasUsablePrimarySession(for: did)
+                    }
+                    primaryConfirmed = confirmed
+                    // Without a usable primary this may be the only copy of the session.
+                    guard confirmed else { continue }
                 }
                 try? await credentialBackend.deleteAsync(
                     key: key,
@@ -2881,6 +2874,14 @@ public actor KeychainStorage {
         }
 
         LogManager.logDebug("Cleaned up temporary keychain files")
+    }
+
+    /// True only when the primary session reads back from storage and decodes for `did`.
+    /// A failed read counts as false, so the fallback copies survive for a later startup.
+    private func hasUsablePrimarySession(for did: String) async -> Bool {
+        let primary = await readSessionCopy(makeKey("session", did: did), for: did, bypassCache: true)
+        guard primary.error == nil, let session = decodeSession(primary.data) else { return false }
+        return session.did == did && !session.accessToken.isEmpty
     }
 
     /// Result of authentication state validation

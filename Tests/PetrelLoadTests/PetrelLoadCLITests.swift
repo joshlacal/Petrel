@@ -1,4 +1,3 @@
-import Dispatch
 import Foundation
 import Petrel
 @testable import PetrelLoad
@@ -788,27 +787,6 @@ struct PetrelLoadCLITests {
         let standardError: String
     }
 
-    private struct ProcessTimeoutError: Error, CustomStringConvertible {
-        let arguments: [String]
-        let timeoutSeconds: TimeInterval
-        let standardOutput: String
-        let standardError: String
-
-        var description: String {
-            "PetrelLoad timed out after \(timeoutSeconds)s for \(arguments); stdout: \(standardOutput); stderr: \(standardError)"
-        }
-    }
-
-    private struct ProcessOutputDecodingError: Error, CustomStringConvertible {
-        let streamName: String
-        let arguments: [String]
-        let byteCount: Int
-
-        var description: String {
-            "PetrelLoad produced invalid UTF-8 on \(streamName) (\(byteCount) bytes) for \(arguments)"
-        }
-    }
-
     private actor MetadataFetchProbe {
         private(set) var lastURL: URL?
 
@@ -817,7 +795,7 @@ struct PetrelLoadCLITests {
         }
     }
 
-    private func petrelLoadExecutableURL() throws -> URL {
+    private func runPetrelLoad(_ arguments: [String]) throws -> ProcessResult {
         #if DEBUG
             let configuration = "debug"
         #else
@@ -828,140 +806,21 @@ struct PetrelLoadCLITests {
         guard FileManager.default.isExecutableFile(atPath: executableURL.path) else {
             throw CocoaError(.fileNoSuchFile)
         }
-        return executableURL
-    }
 
-    private func runPetrelLoad(
-        _ arguments: [String],
-        timeoutSeconds: TimeInterval = 30
-    ) throws -> ProcessResult {
-        let executableURL = try petrelLoadExecutableURL()
-        let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("petrel-load-cli-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let run = try CapturedRun(executableURL: executableURL, arguments: arguments)
 
-        let stdoutURL = tempDir.appendingPathComponent("stdout.log")
-        let stderrURL = tempDir.appendingPathComponent("stderr.log")
-        let exited = DispatchSemaphore(value: 0)
-        let process = try launchPetrelLoad(
-            executableURL: executableURL,
-            arguments: arguments,
-            stdoutURL: stdoutURL,
-            stderrURL: stderrURL,
-            exited: exited
-        )
-
-        guard waitForProcessExit(process, exited: exited, timeoutSeconds: timeoutSeconds) else {
-            terminateProcessBounded(process, exited: exited)
-            throw ProcessTimeoutError(
-                arguments: arguments,
-                timeoutSeconds: timeoutSeconds,
-                standardOutput: readDiagnosticOutput(at: stdoutURL),
-                standardError: readDiagnosticOutput(at: stderrURL)
+        return ProcessResult(
+            terminationReason: run.terminationReason,
+            terminationStatus: run.terminationStatus,
+            standardOutput: String(
+                decoding: run.standardOutput,
+                as: UTF8.self
+            ),
+            standardError: String(
+                decoding: run.standardError,
+                as: UTF8.self
             )
-        }
-
-        return try ProcessResult(
-            terminationReason: process.terminationReason,
-            terminationStatus: process.terminationStatus,
-            standardOutput: decodeUTF8Output(at: stdoutURL, streamName: "stdout", arguments: arguments),
-            standardError: decodeUTF8Output(at: stderrURL, streamName: "stderr", arguments: arguments)
         )
-    }
-
-    private func launchPetrelLoad(
-        executableURL: URL,
-        arguments: [String],
-        stdoutURL: URL,
-        stderrURL: URL,
-        exited: DispatchSemaphore
-    ) throws -> Process {
-        try Data().write(to: stdoutURL)
-        try Data().write(to: stderrURL)
-
-        let stdoutHandle = try FileHandle(forWritingTo: stdoutURL)
-        defer { try? stdoutHandle.close() }
-        let stderrHandle = try FileHandle(forWritingTo: stderrURL)
-        defer { try? stderrHandle.close() }
-
-        let process = Process()
-        process.executableURL = executableURL
-        process.arguments = arguments
-        process.standardInput = FileHandle.nullDevice
-        process.standardOutput = stdoutHandle
-        process.standardError = stderrHandle
-        process.terminationHandler = { _ in
-            exited.signal()
-        }
-        try process.run()
-        return process
-    }
-
-    private func waitForProcessExit(
-        _ process: Process,
-        exited: DispatchSemaphore,
-        timeoutSeconds: TimeInterval
-    ) -> Bool {
-        guard exited.wait(timeout: .now() + timeoutSeconds) == .success else {
-            return false
-        }
-        process.waitUntilExit()
-        return true
-    }
-
-    private func terminateProcessBounded(_ process: Process, exited: DispatchSemaphore) {
-        if process.isRunning {
-            process.terminate()
-        }
-        if exited.wait(timeout: .now() + .seconds(2)) == .success {
-            process.waitUntilExit()
-            return
-        }
-        let pid = process.processIdentifier
-        if pid > 0, process.isRunning {
-            _ = kill(pid, SIGKILL)
-        }
-        if exited.wait(timeout: .now() + .seconds(2)) == .success {
-            process.waitUntilExit()
-        }
-    }
-
-    private func decodeUTF8Output(
-        at url: URL,
-        streamName: String,
-        arguments: [String]
-    ) throws -> String {
-        let data = try Data(contentsOf: url)
-        guard let decoded = String(data: data, encoding: .utf8) else {
-            throw ProcessOutputDecodingError(
-                streamName: streamName,
-                arguments: arguments,
-                byteCount: data.count
-            )
-        }
-        return decoded
-    }
-
-    private func readDiagnosticOutput(at url: URL) -> String {
-        let data: Data
-        do {
-            data = try Data(contentsOf: url)
-        } catch {
-            return "<unreadable: \(error)>"
-        }
-        if let decoded = String(data: data, encoding: .utf8) {
-            return decoded
-        }
-        let previewLimit = 64
-        let hex = data.prefix(previewLimit)
-            .map { byte in
-                let value = String(byte, radix: 16)
-                return value.count == 1 ? "0\(value)" : value
-            }
-            .joined(separator: " ")
-        let suffix = data.count > previewLimit ? " ..." : ""
-        return "<non-UTF-8 output: \(data.count) bytes; hex: \(hex)\(suffix)>"
     }
 
     private var packageRoot: URL {
