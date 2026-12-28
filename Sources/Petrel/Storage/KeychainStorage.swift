@@ -563,8 +563,12 @@ public actor KeychainStorage {
         AccountMutationHub.shared.bumpGeneration(for: scopeDID)
         let key = makeKey("account", did: did)
         do {
-            try await credentialBackend.deleteAsync(key: key, namespace: namespace, accessGroup: accessGroup)
-            try await removeFromAccountsList(did)
+            do {
+                let gateLease = await Self.sessionCommitCoordinator.gate(for: scopeKey(for: did)).acquireLease()
+                defer { gateLease.keepAlive() }
+                try await credentialBackend.deleteAsync(key: key, namespace: namespace, accessGroup: accessGroup)
+                try await removeFromAccountsList(did)
+            }
             do {
                 try await deleteGatewaySession(for: did)
             } catch {

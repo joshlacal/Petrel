@@ -116,6 +116,37 @@ final class KeychainStorageSerializationTests: XCTestCase {
         XCTAssertNil(finalSession)
     }
 
+    func testDeleteAccountDuringPausedSaveWaitsForGate() async throws {
+        let gateBackend = BlockingCommitSecureStorage()
+        KeychainManager._setStorageOverride(gateBackend)
+        defer { gateBackend.releasePause() }
+        let storage = KeychainStorage(namespace: testNamespace)
+        let did = testDID
+        let pdsURL = try XCTUnwrap(URL(string: "https://pds.example.com"))
+        let account = Account(did: did, handle: "delete-me.example.com", pdsURL: pdsURL)
+        let session = makeSession(token: "to-be-deleted", createdAt: Date(), did: did)
+
+        gateBackend.armPause(onStoreKey: "account.temp.\(did)")
+
+        let saveTask = Task { try await storage.saveAccountAndSession(account, session: session, for: did) }
+        await gateBackend.waitUntilPaused()
+
+        let opsBeforeDelete = gateBackend.operationCount(forDID: did)
+        let deleteTask = Task { try await storage.deleteAccount(for: did) }
+
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(gateBackend.operationCount(forDID: did), opsBeforeDelete)
+
+        gateBackend.releasePause()
+        try await saveTask.value
+        try await deleteTask.value
+
+        let finalAccount = try await storage.getAccount(for: did)
+        XCTAssertNil(finalAccount)
+        let dids = try await storage.listAccountDIDs()
+        XCTAssertFalse(dids.contains(did))
+    }
+
     func testGetSessionRecoveryDuringPausedSaveDoesNotOverwriteSavedSession() async throws {
         let gateBackend = BlockingCommitSecureStorage()
         KeychainManager._setStorageOverride(gateBackend)
