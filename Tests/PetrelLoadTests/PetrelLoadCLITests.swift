@@ -799,6 +799,16 @@ struct PetrelLoadCLITests {
         }
     }
 
+    private struct ProcessOutputDecodingError: Error, CustomStringConvertible {
+        let streamName: String
+        let arguments: [String]
+        let byteCount: Int
+
+        var description: String {
+            "PetrelLoad produced invalid UTF-8 on \(streamName) (\(byteCount) bytes) for \(arguments)"
+        }
+    }
+
     private actor MetadataFetchProbe {
         private(set) var lastURL: URL?
 
@@ -847,16 +857,16 @@ struct PetrelLoadCLITests {
             throw ProcessTimeoutError(
                 arguments: arguments,
                 timeoutSeconds: timeoutSeconds,
-                standardOutput: readUTF8FileBestEffort(at: stdoutURL),
-                standardError: readUTF8FileBestEffort(at: stderrURL)
+                standardOutput: readDiagnosticOutput(at: stdoutURL),
+                standardError: readDiagnosticOutput(at: stderrURL)
             )
         }
 
         return try ProcessResult(
             terminationReason: process.terminationReason,
             terminationStatus: process.terminationStatus,
-            standardOutput: String(decoding: Data(contentsOf: stdoutURL), as: UTF8.self),
-            standardError: String(decoding: Data(contentsOf: stderrURL), as: UTF8.self)
+            standardOutput: decodeUTF8Output(at: stdoutURL, streamName: "stdout", arguments: arguments),
+            standardError: decodeUTF8Output(at: stderrURL, streamName: "stderr", arguments: arguments)
         )
     }
 
@@ -917,11 +927,41 @@ struct PetrelLoadCLITests {
         }
     }
 
-    private func readUTF8FileBestEffort(at url: URL) -> String {
-        guard let data = try? Data(contentsOf: url) else {
-            return ""
+    private func decodeUTF8Output(
+        at url: URL,
+        streamName: String,
+        arguments: [String]
+    ) throws -> String {
+        let data = try Data(contentsOf: url)
+        guard let decoded = String(data: data, encoding: .utf8) else {
+            throw ProcessOutputDecodingError(
+                streamName: streamName,
+                arguments: arguments,
+                byteCount: data.count
+            )
         }
-        return String(decoding: data, as: UTF8.self)
+        return decoded
+    }
+
+    private func readDiagnosticOutput(at url: URL) -> String {
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch {
+            return "<unreadable: \(error)>"
+        }
+        if let decoded = String(data: data, encoding: .utf8) {
+            return decoded
+        }
+        let previewLimit = 64
+        let hex = data.prefix(previewLimit)
+            .map { byte in
+                let value = String(byte, radix: 16)
+                return value.count == 1 ? "0\(value)" : value
+            }
+            .joined(separator: " ")
+        let suffix = data.count > previewLimit ? " ..." : ""
+        return "<non-UTF-8 output: \(data.count) bytes; hex: \(hex)\(suffix)>"
     }
 
     private var packageRoot: URL {
