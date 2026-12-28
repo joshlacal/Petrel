@@ -90,6 +90,75 @@ struct ReplayStoreTests {
     let count = await store.seenCountForTesting
     #expect(count == 50)
   }
+
+  @Test("Replay keys are scoped to (jkt, jti) so distinct keys do not collide")
+  func scopedByJKTAndJTI() async {
+    let store = ReplayStore(ttl: 120, capacity: 100, perJktCapacity: 10, ephemeralCapacity: 25)
+    let start = Date(timeIntervalSince1970: 4_000_000)
+
+    #expect(await store.checkAndInsert(jkt: "jkt-a", jti: "shared-jti", isEstablished: true, now: start) == .fresh)
+    #expect(await store.checkAndInsert(jkt: "jkt-b", jti: "shared-jti", isEstablished: true, now: start) == .fresh)
+    #expect(await store.checkAndInsert(jkt: "jkt-a", jti: "shared-jti", isEstablished: true, now: start) == .replayed)
+  }
+
+  @Test("Ephemeral-key admission cap isolates established devices from global saturation")
+  func ephemeralCapIsolatesEstablishedDevices() async {
+    let store = ReplayStore(ttl: 120, capacity: 100, perJktCapacity: 20, ephemeralCapacity: 10)
+    let start = Date(timeIntervalSince1970: 5_000_000)
+
+    // Saturate the ephemeral admission cap (10 entries).
+    for i in 0 ..< 10 {
+      #expect(
+        await store.checkAndInsert(jkt: "ephem-\(i)", jti: "jti-\(i)", isEstablished: false, now: start) == .fresh
+      )
+    }
+    #expect(await store.ephemeralCountForTesting == 10)
+    // 11th ephemeral key is rejected at the ephemeral cap.
+    #expect(
+      await store.checkAndInsert(jkt: "ephem-overflow", jti: "jti-overflow", isEstablished: false, now: start)
+        == .saturated
+    )
+
+    // An established device still succeeds using the reserved capacity!
+    for i in 0 ..< 5 {
+      #expect(
+        await store.checkAndInsert(jkt: "legit-jkt", jti: "legit-\(i)", isEstablished: true, now: start) == .fresh
+      )
+    }
+    #expect(await store.countForJKTForTesting("legit-jkt") == 5)
+
+    // After TTL expires, ephemeral budget recovers cleanly.
+    #expect(
+      await store.checkAndInsert(
+        jkt: "ephem-after", jti: "jti-after", isEstablished: false, now: start.addingTimeInterval(121)
+      ) == .fresh
+    )
+    #expect(await store.ephemeralCountForTesting == 1)
+  }
+
+  @Test("Per-jkt cap prevents one device from exhausting another device's replay budget")
+  func perJktCapEnforced() async {
+    let store = ReplayStore(ttl: 120, capacity: 100, perJktCapacity: 3, ephemeralCapacity: 25)
+    let start = Date(timeIntervalSince1970: 6_000_000)
+
+    for i in 0 ..< 3 {
+      #expect(await store.checkAndInsert(jkt: "noisy-jkt", jti: "jti-\(i)", isEstablished: true, now: start) == .fresh)
+    }
+    #expect(await store.checkAndInsert(jkt: "noisy-jkt", jti: "jti-3", isEstablished: true, now: start) == .saturated)
+    // Another device is completely unaffected:
+    #expect(await store.checkAndInsert(jkt: "other-jkt", jti: "jti-0", isEstablished: true, now: start) == .fresh)
+  }
+
+  @Test("Default require_nonce=true tightens CABServer replay retention window to 120s")
+  func tightenedReplayWindowWithNonce() throws {
+    let (nonceOnConfig, _) = try makeTestConfig { $0.requireNonce = true }
+    let nonceOnServer = try CABServer(config: nonceOnConfig)
+    #expect(nonceOnServer.replayStore.ttl == 120)
+
+    let (nonceOffConfig, _) = try makeTestConfig { $0.requireNonce = false }
+    let nonceOffServer = try CABServer(config: nonceOffConfig)
+    #expect(nonceOffServer.replayStore.ttl == 600)
+  }
 }
 
 @Suite("Nonce service")

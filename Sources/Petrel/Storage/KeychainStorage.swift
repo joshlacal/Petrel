@@ -1968,7 +1968,7 @@ public actor KeychainStorage {
             }
 
             // Clean up any temporary files that might have been left behind
-            try await cleanupTemporaryFiles(for: accountDIDs)
+            try await cleanupTemporaryFiles(for: accountDIDs, includingSessions: checks.standard)
 
             LogManager.logInfo("Authentication state validation complete: \(result.summary)")
 
@@ -1980,15 +1980,24 @@ public actor KeychainStorage {
         return result
     }
 
-    /// Attempts to recover a missing session from temporary or backup locations
+    /// Recovers a missing session through the guarded read path, because a sign-in can
+    /// complete while validation is suspended.
     /// - Parameter did: The DID for which to recover the session
-    /// - Returns: True if recovery was successful, false otherwise
+    /// - Returns: True if a usable primary session is stored afterwards
     private func recoverSessionFromBackup(for did: String) async throws -> Bool {
-        try await recoverSessionFromBackupUnderGate(for: did)
+        guard try await getSession(for: did, bypassCache: true) != nil else { return false }
+        // A failed promotion still returns the fallback, so check what was persisted.
+        let primary = await readSessionCopy(makeKey("session", did: did), for: did, bypassCache: true)
+        if let error = primary.error { throw error }
+        return decodeSession(primary.data)?.accessToken.isEmpty == false
     }
 
     /// Cleans up temporary and backup files that might have been left behind from interrupted operations
-    private func cleanupTemporaryFiles(for accountDIDs: [String]? = nil) async throws {
+    /// - Parameter includingSessions: False leaves session copies untouched, for modes that
+    ///   do not read the standard session.
+    private func cleanupTemporaryFiles(
+        for accountDIDs: [String]? = nil, includingSessions: Bool = true
+    ) async throws {
         let dids: [String]
         if let accountDIDs {
             dids = accountDIDs
@@ -1997,7 +2006,7 @@ public actor KeychainStorage {
         }
 
         for did in dids {
-            await cleanupTemporaryFiles(forDID: did)
+            await cleanupTemporaryFiles(forDID: did, includingSessions: includingSessions)
         }
 
         LogManager.logDebug("Cleaned up temporary keychain files")
