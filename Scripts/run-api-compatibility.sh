@@ -25,8 +25,8 @@ ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 # Git object store the baseline tag commit is fetched from. Defaults to this
 # checkout; override when the baseline lives in a separate mirror.
 CANONICAL=${PETREL_CANONICAL_REPO:-$ROOT}
-BASELINE_TAG=3.2.0
-EXPECTED_TAG_COMMIT=0917105ec47cc4cea96dd53bc6425eb767fd9434
+BASELINE_TAG=3.5.0
+EXPECTED_TAG_COMMIT=e3c7df15838a70c047e57b8998be92f7414e4a7b
 
 [[ -n ${RELEASE_SWIFT:-} && $RELEASE_SWIFT == /* && -x $RELEASE_SWIFT ]] || {
   echo "RELEASE_SWIFT must name the activated absolute Swift executable" >&2
