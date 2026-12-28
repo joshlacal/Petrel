@@ -383,7 +383,12 @@ claude_review_job = claude_review_workflow.fetch("jobs").fetch("claude-review")
 fail!("claude-code-review.yml job topology must be exact") unless
   claude_review_job.keys == ["if", "timeout-minutes", "runs-on", "permissions", "steps"]
 fail!("claude-code-review.yml job condition must be exact") unless
-  claude_review_job["if"] == "github.actor != 'dependabot[bot]'"
+  claude_review_job["if"] == [
+    "github.event.pull_request.head.repo.full_name == github.repository &&",
+    "!github.event.pull_request.draft &&",
+    "github.event.pull_request.user.type != 'Bot' &&",
+    "!endsWith(github.actor, '[bot]')",
+  ].join(" ")
 fail!("claude-code-review.yml runner must be exact") unless
   claude_review_job["runs-on"] == "ubuntu-24.04"
 fail!("claude-code-review.yml must use the exact reviewed job permissions") unless
