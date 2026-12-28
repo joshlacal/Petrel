@@ -59,17 +59,52 @@ struct StringFormatVectorTests {
         }
     }
 
-    @Test("language_parse_invalid.txt: well-formed tags pass the Lexicon format")
-    func wellFormedButNotValidLanguageTagsPass() throws {
-        // These repeat a variant or an extension singleton. RFC 5646 calls
-        // them "well-formed" but not "valid"; the Lexicon specification only
-        // requires well-formedness, and @atproto/syntax's isValidLanguage
-        // accepts them for the same reason.
+    @Test("language_parse_invalid.txt: duplicate variants and extension singletons are rejected")
+    func duplicateVariantOrExtensionLanguageTagsAreRejected() throws {
+        // PetrelLexicon delegates to PetrelSyntaxCore's LanguageTagSyntax.isValid,
+        // matching Petrel's LanguageTag.isValid and rejecting repeated variants or
+        // extension singletons.
         let lines = try Vectors.lines("syntax/language_parse_invalid.txt")
         #expect(lines.count == 4)
         for line in lines {
-            #expect(LexStringFormat.language.isValid(line), "language_parse_invalid.txt: rejected well-formed \"\(line)\"")
+            #expect(!LexStringFormat.language.isValid(line), "language_parse_invalid.txt: accepted \"\(line)\"")
         }
+    }
+
+    @Test("PetrelSyntaxCore parity: all five previously-divergent Lexicon formats match PetrelSyntaxCore")
+    func petrelSyntaxCoreDivergenceRegressions() {
+        // 1. Datetime: leap second 60 is rejected (second capped at 59).
+        #expect(!LexStringFormat.datetime.isValid("2024-06-30T23:59:60Z"))
+        #expect(!LexStringFormat.datetime.isValid("2023-12-31T23:59:60.000Z"))
+        #expect(LexStringFormat.datetime.isValid("2024-06-30T23:59:59Z"))
+
+        // 2. CID string: Qm prefix is rejected only at length 46 (CIDv0).
+        #expect(!LexStringFormat.cid.isValid("QmbWqxBEKC3P8tqsKc98xmWNzrzDtRLMiMPL8wBuTGsMnR")) // 46 bytes
+        #expect(LexStringFormat.cid.isValid("Qm123456")) // 8 bytes
+        #expect(LexStringFormat.cid.isValid("Qm" + String(repeating: "a", count: 43))) // 45 bytes
+        #expect(LexStringFormat.cid.isValid("Qm" + String(repeating: "a", count: 45))) // 47 bytes
+
+        // 3. URI: bare empty-authority schemes and U+FEFF BOM / non-ASCII control scalars are rejected.
+        #expect(!LexStringFormat.uri.isValid("https://"))
+        #expect(!LexStringFormat.uri.isValid("http://"))
+        #expect(!LexStringFormat.uri.isValid("https://example.com/\u{FEFF}"))
+        #expect(!LexStringFormat.uri.isValid("https://example.com/\u{0085}"))
+        #expect(LexStringFormat.uri.isValid("https://example.com/path"))
+
+        // 4. Language tag: grandfathered tags match case-insensitively; duplicate subtags are rejected.
+        #expect(LexStringFormat.language.isValid("EN-GB-OED"))
+        #expect(LexStringFormat.language.isValid("i-DEFAULT"))
+        #expect(LexStringFormat.language.isValid("ZH-HAKKA"))
+        #expect(LexStringFormat.language.isValid("SGN-be-nl"))
+        #expect(!LexStringFormat.language.isValid("de-DE-1901-1901"))
+        #expect(!LexStringFormat.language.isValid("en-rozaj-ROZAJ"))
+        #expect(!LexStringFormat.language.isValid("en-a-foo-a-bar"))
+        #expect(!LexStringFormat.language.isValid("en-u-co-phonebk-U-ca-buddhist"))
+
+        // 5. AT-URI: #/json/pointer fragments are rejected under restricted AT-URI grammar.
+        #expect(!LexStringFormat.atURI.isValid("at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3k2yihcrp6f2c#/text"))
+        #expect(!LexStringFormat.atURI.isValid("at://alice.bsky.social#/a/b"))
+        #expect(LexStringFormat.atURI.isValid("at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3k2yihcrp6f2c"))
     }
 
     @Test("an unknown format places no constraint on the string")

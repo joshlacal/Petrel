@@ -1,4 +1,5 @@
 import Foundation
+import PetrelSyntaxCore
 
 /// The NSID of the record type Lexicons are published as.
 public let lexiconSchemaCollection = "com.atproto.lexicon.schema"
@@ -198,17 +199,17 @@ public enum LexRecordKeyType: Sendable, Hashable {
         default:
             guard key.hasPrefix("literal:") else { return nil }
             let value = String(key.dropFirst("literal:".count))
-            guard LexSyntax.isRecordKey(value) else { return nil }
+            guard ATProtoSyntax.isValidRecordKey(value) else { return nil }
             self = .literal(value)
         }
     }
 
     /// Whether `recordKey` is acceptable for this key type.
     public func accepts(_ recordKey: String) -> Bool {
-        guard LexSyntax.isRecordKey(recordKey) else { return false }
+        guard ATProtoSyntax.isValidRecordKey(recordKey) else { return false }
         switch self {
-        case .tid: return LexSyntax.isTID(recordKey)
-        case .nsid: return LexSyntax.isNSID(recordKey)
+        case .tid: return ATProtoSyntax.isValidTID(recordKey)
+        case .nsid: return ATProtoSyntax.isValidNSID(recordKey)
         case .any: return true
         case let .literal(value): return recordKey == value
         }
@@ -404,7 +405,7 @@ public extension LexPermissionSet {
     /// `app.example.feed.thread.getReplies`, and does not cover
     /// `app.example.actor.profile` or `app.example.profile`.
     static func covers(_ resourceNSID: String, publishedAs setNSID: String) -> Bool {
-        guard LexSyntax.isNSID(setNSID), LexSyntax.isNSID(resourceNSID),
+        guard ATProtoSyntax.isValidNSID(setNSID), ATProtoSyntax.isValidNSID(resourceNSID),
               let lastDot = setNSID.lastIndex(of: ".")
         else {
             return false
@@ -463,7 +464,7 @@ public struct LexPermission: Sendable, Hashable {
         case "repo":
             guard Set(parameters.keys).isSubset(of: ["collection", "action"]) else { return nil }
             guard let collections = uniqueStrings(parameters["collection"]), !collections.isEmpty,
-                  collections.allSatisfy(LexSyntax.isNSID)
+                  collections.allSatisfy(ATProtoSyntax.isValidNSID)
             else {
                 return nil
             }
@@ -480,7 +481,7 @@ public struct LexPermission: Sendable, Hashable {
         case "rpc":
             guard Set(parameters.keys).isSubset(of: ["lxm", "aud", "inheritAud"]) else { return nil }
             guard let methods = uniqueStrings(parameters["lxm"]), !methods.isEmpty,
-                  methods.allSatisfy(LexSyntax.isNSID)
+                  methods.allSatisfy(ATProtoSyntax.isValidNSID)
             else {
                 return nil
             }
