@@ -8,6 +8,6 @@
   },
   "dependencies": {
     "@atproto/jwk-jose": "0.3.0",
-    "@atproto/oauth-client-node": "0.6.1"
+    "@atproto/oauth-client-node": "0.7.0"
   }
 }
