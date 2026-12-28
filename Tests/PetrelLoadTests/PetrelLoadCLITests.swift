@@ -1,3 +1,4 @@
+import Dispatch
 import Foundation
 import Petrel
 @testable import PetrelLoad
@@ -787,6 +788,17 @@ struct PetrelLoadCLITests {
         let standardError: String
     }
 
+    private struct ProcessTimeoutError: Error, CustomStringConvertible {
+        let arguments: [String]
+        let timeoutSeconds: TimeInterval
+        let standardOutput: String
+        let standardError: String
+
+        var description: String {
+            "PetrelLoad timed out after \(timeoutSeconds)s for \(arguments); stdout: \(standardOutput); stderr: \(standardError)"
+        }
+    }
+
     private actor MetadataFetchProbe {
         private(set) var lastURL: URL?
 
@@ -795,7 +807,7 @@ struct PetrelLoadCLITests {
         }
     }
 
-    private func runPetrelLoad(_ arguments: [String]) throws -> ProcessResult {
+    private func petrelLoadExecutableURL() throws -> URL {
         #if DEBUG
             let configuration = "debug"
         #else
@@ -806,29 +818,110 @@ struct PetrelLoadCLITests {
         guard FileManager.default.isExecutableFile(atPath: executableURL.path) else {
             throw CocoaError(.fileNoSuchFile)
         }
+        return executableURL
+    }
 
-        let standardOutput = Pipe()
-        let standardError = Pipe()
-        let process = Process()
-        process.executableURL = executableURL
-        process.arguments = arguments
-        process.standardOutput = standardOutput
-        process.standardError = standardError
-        try process.run()
-        process.waitUntilExit()
+    private func runPetrelLoad(
+        _ arguments: [String],
+        timeoutSeconds: TimeInterval = 30
+    ) throws -> ProcessResult {
+        let executableURL = try petrelLoadExecutableURL()
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("petrel-load-cli-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let stdoutURL = tempDir.appendingPathComponent("stdout.log")
+        let stderrURL = tempDir.appendingPathComponent("stderr.log")
+        let exited = DispatchSemaphore(value: 0)
+        let process = try launchPetrelLoad(
+            executableURL: executableURL,
+            arguments: arguments,
+            stdoutURL: stdoutURL,
+            stderrURL: stderrURL,
+            exited: exited
+        )
+
+        guard waitForProcessExit(process, exited: exited, timeoutSeconds: timeoutSeconds) else {
+            terminateProcessBounded(process, exited: exited)
+            throw ProcessTimeoutError(
+                arguments: arguments,
+                timeoutSeconds: timeoutSeconds,
+                standardOutput: readUTF8FileBestEffort(at: stdoutURL),
+                standardError: readUTF8FileBestEffort(at: stderrURL)
+            )
+        }
 
         return ProcessResult(
             terminationReason: process.terminationReason,
             terminationStatus: process.terminationStatus,
-            standardOutput: String(
-                decoding: standardOutput.fileHandleForReading.readDataToEndOfFile(),
-                as: UTF8.self
-            ),
-            standardError: String(
-                decoding: standardError.fileHandleForReading.readDataToEndOfFile(),
-                as: UTF8.self
-            )
+            standardOutput: String(decoding: try Data(contentsOf: stdoutURL), as: UTF8.self),
+            standardError: String(decoding: try Data(contentsOf: stderrURL), as: UTF8.self)
         )
+    }
+
+    private func launchPetrelLoad(
+        executableURL: URL,
+        arguments: [String],
+        stdoutURL: URL,
+        stderrURL: URL,
+        exited: DispatchSemaphore
+    ) throws -> Process {
+        try Data().write(to: stdoutURL)
+        try Data().write(to: stderrURL)
+
+        let stdoutHandle = try FileHandle(forWritingTo: stdoutURL)
+        defer { try? stdoutHandle.close() }
+        let stderrHandle = try FileHandle(forWritingTo: stderrURL)
+        defer { try? stderrHandle.close() }
+
+        let process = Process()
+        process.executableURL = executableURL
+        process.arguments = arguments
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = stdoutHandle
+        process.standardError = stderrHandle
+        process.terminationHandler = { _ in
+            exited.signal()
+        }
+        try process.run()
+        return process
+    }
+
+    private func waitForProcessExit(
+        _ process: Process,
+        exited: DispatchSemaphore,
+        timeoutSeconds: TimeInterval
+    ) -> Bool {
+        guard exited.wait(timeout: .now() + timeoutSeconds) == .success else {
+            return false
+        }
+        process.waitUntilExit()
+        return true
+    }
+
+    private func terminateProcessBounded(_ process: Process, exited: DispatchSemaphore) {
+        if process.isRunning {
+            process.terminate()
+        }
+        if exited.wait(timeout: .now() + .seconds(2)) == .success {
+            process.waitUntilExit()
+            return
+        }
+        let pid = process.processIdentifier
+        if pid > 0, process.isRunning {
+            _ = kill(pid, SIGKILL)
+        }
+        if exited.wait(timeout: .now() + .seconds(2)) == .success {
+            process.waitUntilExit()
+        }
+    }
+
+    private func readUTF8FileBestEffort(at url: URL) -> String {
+        guard let data = try? Data(contentsOf: url) else {
+            return ""
+        }
+        return String(decoding: data, as: UTF8.self)
     }
 
     private var packageRoot: URL {
