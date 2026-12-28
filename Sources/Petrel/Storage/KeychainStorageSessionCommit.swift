@@ -1,7 +1,7 @@
 import Foundation
 
 extension KeychainStorage {
-    struct AccountAndSessionCommitRequest: Sendable {
+    struct AccountAndSessionCommitRequest {
         let accountData: Data
         let sessionData: Data
         let accountKey: String
@@ -16,7 +16,7 @@ extension KeychainStorage {
         let backend: CredentialStorageBackend
     }
 
-    struct SessionCommitRequest: Sendable {
+    struct SessionCommitRequest {
         let session: Session
         let data: Data
         let key: String
@@ -28,7 +28,7 @@ extension KeychainStorage {
         let backend: CredentialStorageBackend
     }
 
-    struct StaleCheckContext: Sendable {
+    struct StaleCheckContext {
         let key: String
         let did: String
         let namespace: String
@@ -36,13 +36,13 @@ extension KeychainStorage {
         let backend: CredentialStorageBackend
     }
 
-    enum AccountAndSessionCommitOutcome: Sendable {
+    enum AccountAndSessionCommitOutcome {
         case skippedStale
         case committed
         case failed(error: any Error, accountRestored: Bool)
     }
 
-    enum SessionCommitOutcome: Sendable {
+    enum SessionCommitOutcome {
         case skippedStale
         case committed
     }
