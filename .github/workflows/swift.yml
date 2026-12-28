@@ -31,3 +31,4 @@ jobs:
     uses: ./.github/workflows/_swift-gate.yml
     with:
       dependency-gate-mode: pull_request
+      macos-lane-set: ${{ github.event_name == 'pull_request' && 'pr' || 'full' }}
