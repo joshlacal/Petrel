@@ -131,19 +131,21 @@ extension KeychainStorage {
         deleting sourceKey: String
     ) async {
         guard let data = try? encoder.encode(recovered) else { return }
-        let stored = try? await credentialBackend.storeAsync(
-            key: destinationKey,
-            value: data,
-            namespace: namespace,
-            accessGroup: accessGroup
-        )
-        if stored != nil {
-            try? await credentialBackend.deleteAsync(
-                key: sourceKey,
+        do {
+            try await credentialBackend.storeAsync(
+                key: destinationKey,
+                value: data,
                 namespace: namespace,
                 accessGroup: accessGroup
             )
+        } catch {
+            return
         }
+        try? await credentialBackend.deleteAsync(
+            key: sourceKey,
+            namespace: namespace,
+            accessGroup: accessGroup
+        )
     }
 
     func deleteSessionLocked(for did: String) async throws {
