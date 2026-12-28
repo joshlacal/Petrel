@@ -16,6 +16,10 @@ let package = Package(
             targets: ["Petrel"]
         ),
         .library(
+            name: "PetrelNetGuard",
+            targets: ["PetrelNetGuard"]
+        ),
+        .library(
             name: "PetrelCore",
             targets: ["PetrelCore"]
         ),
@@ -223,11 +227,19 @@ let package = Package(
             ]
         ),
         .target(
+            name: "PetrelNetGuard",
+            dependencies: [],
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ]
+        ),
+        .target(
             name: "Petrel",
             dependencies: [
                 "PetrelCore",
                 "PetrelCrypto",
                 "PetrelMacrosPlugin",
+                "PetrelNetGuard",
                 "PetrelOAuthScopes",
                 "PetrelSyntaxCore",
                 "SwiftCBOR",
@@ -298,6 +310,7 @@ let package = Package(
         .target(
             name: "PetrelOAuthServer",
             dependencies: [
+                "PetrelNetGuard",
                 "PetrelOAuthScopes",
                 "PetrelCrypto",
                 .product(name: "Crypto", package: "swift-crypto"),
@@ -483,6 +496,13 @@ let package = Package(
                 .product(name: "SIMDSerialization", package: "swift-serialization-simd"),
             ],
             resources: [.copy("Vectors")]
+        ),
+        .testTarget(
+            name: "PetrelNetGuardTests",
+            dependencies: ["PetrelNetGuard"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ]
         ),
         .testTarget(
             name: "PetrelCryptoTests",
