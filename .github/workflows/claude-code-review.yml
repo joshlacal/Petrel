@@ -18,7 +18,12 @@ concurrency:
 
 jobs:
   claude-review:
-    if: github.actor != 'dependabot[bot]'
+    # Skip fork, draft, and bot PRs (forks do not inherit secrets; bot actors fail in claude-code-action)
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.user.type != 'Bot' &&
+      !endsWith(github.actor, '[bot]')
     # Optional: Filter by PR author
     # if: |
     #   github.event.pull_request.user.login == 'external-contributor' ||

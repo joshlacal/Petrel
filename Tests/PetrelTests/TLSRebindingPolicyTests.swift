@@ -6,6 +6,16 @@ import Testing
     import FoundationNetworking
 #endif
 
+#if canImport(Darwin)
+    extension HardenedURLSessionDelegate {
+        /// Keep the Objective-C callback selector in a synchronous context.
+        /// These tests check which delegate method URLSession will dispatch.
+        var handlesSessionAuthenticationChallenges: Bool {
+            responds(to: #selector(URLSessionDelegate.urlSession(_:didReceive:completionHandler:)))
+        }
+    }
+#endif
+
 @Suite("Redirect Origin and Task-Level TLS Rebinding Policy", .serialized)
 struct TLSRebindingPolicyTests {
     private func isSecurityViolation(_ error: Error) -> Bool {
@@ -137,7 +147,7 @@ struct TLSRebindingPolicyTests {
                     return [reboundIP]
                 }
             )
-            #expect(!delegate.responds(to: #selector(URLSessionDelegate.urlSession(_:didReceive:completionHandler:))))
+            #expect(!delegate.handlesSessionAuthenticationChallenges)
 
             let session = URLSession(configuration: .ephemeral, delegate: delegate, delegateQueue: nil)
             defer { session.invalidateAndCancel() }

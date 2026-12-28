@@ -13,7 +13,7 @@ import Foundation
 /// invalidated, so an owner that only drops its session leaks the session
 /// and the delegate. Noncopyable unique ownership ensures invalidation runs
 /// exactly once without an extra heap allocation.
-struct OwnedSessionInvalidator: ~Copyable, Sendable {
+struct OwnedSessionInvalidator: ~Copyable {
     private let session: URLSession
 
     init(_ session: URLSession) {

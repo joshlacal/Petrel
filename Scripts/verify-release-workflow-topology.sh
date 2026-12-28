@@ -8,6 +8,7 @@ SWIFT_WORKFLOW=$ROOT/.github/workflows/swift.yml
 SWIFT_GATE_WORKFLOW=$ROOT/.github/workflows/_swift-gate.yml
 DOCC_WORKFLOW=$ROOT/.github/workflows/docc.yml
 ACTIVATE_RELEASE_TOOLCHAIN=$ROOT/Scripts/activate-release-toolchain.sh
+VERIFY_GENERATOR_DETERMINISM=$ROOT/Scripts/verify-generator-determinism.sh
 WORKFLOW_DIRECTORY=$ROOT/.github/workflows
 ACTIONS_DIRECTORY=$ROOT/.github/actions
 
@@ -21,6 +22,7 @@ required_release_executables=(
   Scripts/regenerate-generated.sh
   Scripts/run-api-compatibility.sh
   Scripts/validate-documentation.sh
+  Scripts/verify-generator-determinism.sh
   Scripts/verify-generator-environment.sh
   Scripts/verify-owned-warnings.sh
   Scripts/verify-release-workflow-topology.sh
@@ -72,7 +74,7 @@ done
 }
 
 /usr/bin/ruby - "$WORKFLOW" "$SWIFT_WORKFLOW" "$SWIFT_GATE_WORKFLOW" "$DOCC_WORKFLOW" \
-  "$WORKFLOW_DIRECTORY" "$ACTIONS_DIRECTORY" "$ACTIVATE_RELEASE_TOOLCHAIN" <<'RUBY'
+  "$WORKFLOW_DIRECTORY" "$ACTIONS_DIRECTORY" "$ACTIVATE_RELEASE_TOOLCHAIN" "$VERIFY_GENERATOR_DETERMINISM" <<'RUBY'
 require "psych"
 require "digest"
 require "json"
@@ -99,11 +101,13 @@ docc_workflow_path = ARGV.fetch(3)
 workflow_directory = ARGV.fetch(4)
 actions_directory = ARGV.fetch(5)
 activation_path = ARGV.fetch(6)
+verify_generator_determinism_path = ARGV.fetch(7)
 source = File.binread(workflow_path)
 swift_source = File.binread(swift_workflow_path)
 swift_gate_source = File.binread(swift_gate_path)
 docc_source = File.binread(docc_workflow_path)
 activation_source = File.binread(activation_path)
+verify_generator_determinism_source = File.binread(verify_generator_determinism_path)
 
 def fail!(message)
   abort "release workflow topology: #{message}"
@@ -153,7 +157,7 @@ docc_workflow = parse_checked_yaml(docc_source, "DocC workflow")
 workflow_control_fingerprints = {
   "release" => "5be733be27da40f892fc26a55054fd291ff622b83cd602a993c186496f3d3048",
   "Swift compatibility" => "8998deed9c82ac17e4089e53ea56667a970c8eb70b0bf1dc783c70ab938298a0",
-  "Reusable Swift gate" => "724134220128bf95c31d5e175d61ce5c00ba4b230b562b689627ebd57bc07c55",
+  "Reusable Swift gate" => "ec002397616d67d80d56f78e16788cfcf7da1b4c4daaabbb1637b98aefc858cf",
 }
 [
   ["release", workflow],
@@ -383,7 +387,12 @@ claude_review_job = claude_review_workflow.fetch("jobs").fetch("claude-review")
 fail!("claude-code-review.yml job topology must be exact") unless
   claude_review_job.keys == ["if", "timeout-minutes", "runs-on", "permissions", "steps"]
 fail!("claude-code-review.yml job condition must be exact") unless
-  claude_review_job["if"] == "github.actor != 'dependabot[bot]'"
+  claude_review_job["if"] == [
+    "github.event.pull_request.head.repo.full_name == github.repository &&",
+    "!github.event.pull_request.draft &&",
+    "github.event.pull_request.user.type != 'Bot' &&",
+    "!endsWith(github.actor, '[bot]')",
+  ].join(" ")
 fail!("claude-code-review.yml runner must be exact") unless
   claude_review_job["runs-on"] == "ubuntu-24.04"
 fail!("claude-code-review.yml must use the exact reviewed job permissions") unless
@@ -513,6 +522,8 @@ end
 
 fail!("Kotlin workflow runner must be ubuntu-24.04") unless
   loaded_workflows.fetch("kotlin.yml").dig("jobs", "build", "runs-on") == "ubuntu-24.04"
+fail!("lint swiftformat runner must be ubuntu-24.04") unless
+  loaded_workflows.fetch("lint.yml").dig("jobs", "swiftformat", "runs-on") == "ubuntu-24.04"
 fail!("lint hygiene runner must be ubuntu-24.04") unless
   loaded_workflows.fetch("lint.yml").dig("jobs", "hygiene", "runs-on") == "ubuntu-24.04"
 
@@ -528,21 +539,38 @@ fail!("release workflow must trigger only on SemVer tags and workflow_dispatch")
 
 jobs = workflow["jobs"]
 fail!("jobs must be a mapping") unless jobs.is_a?(Hash)
-expected_jobs = ["swift-gate", "release-checks", "tagged-clean-consumer"]
+expected_jobs = ["swift-gate", "release-checks", "generator-gate", "tagged-clean-consumer"]
 fail!("job IDs or order differ from #{expected_jobs.inspect}") unless jobs.keys == expected_jobs
 
 release_swift_gate = jobs.fetch("swift-gate")
 release_checks = jobs.fetch("release-checks")
+generator_gate = jobs.fetch("generator-gate")
 tagged = jobs.fetch("tagged-clean-consumer")
 fail!("release swift-gate must not declare needs") if release_swift_gate.key?("needs")
 fail!("release-checks must not declare needs") if release_checks.key?("needs")
-fail!("release swift-gate must call _swift-gate.yml in tag mode") unless
+fail!("generator-gate must not declare needs") if generator_gate.key?("needs")
+fail!("release swift-gate must call _swift-gate.yml in full tag mode") unless
   release_swift_gate == {
     "uses" => "./.github/workflows/_swift-gate.yml",
-    "with" => {"dependency-gate-mode" => "tag"},
+    "with" => {
+      "dependency-gate-mode" => "tag",
+      "macos-lane-set" => "full",
+    },
   }
-fail!("tagged-clean-consumer needs must be [swift-gate, release-checks]") unless
-  tagged["needs"] == ["swift-gate", "release-checks"]
+fail!("tagged-clean-consumer needs must be [swift-gate, release-checks, generator-gate]") unless
+  tagged["needs"] == ["swift-gate", "release-checks", "generator-gate"]
+
+fail!("release-checks timeout-minutes must be at least 60") unless
+  release_checks["timeout-minutes"].is_a?(Integer) && release_checks["timeout-minutes"] >= 60
+
+generator_workflow = loaded_workflows.fetch("generator.yml")
+generator_regen_diff = generator_workflow.fetch("jobs").fetch("regen-diff")
+generator_regen_timeout = generator_regen_diff["timeout-minutes"]
+generator_gate_timeout = generator_gate["timeout-minutes"]
+fail!("generator-gate timeout-minutes must be at least 75") unless
+  generator_gate_timeout.is_a?(Integer) && generator_gate_timeout >= 75
+fail!("generator-gate timeout-minutes must be at least generator.yml regen-diff timeout-minutes (#{generator_regen_timeout})") unless
+  generator_gate_timeout >= generator_regen_timeout
 expected_if = "${{ startsWith(github.ref, 'refs/tags/') }}"
 fail!("tagged-clean-consumer has the wrong condition") unless tagged["if"] == expected_if
 
@@ -569,6 +597,7 @@ expected_checkout = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"
 
 [
   ["release-checks", release_checks],
+  ["generator-gate", generator_gate],
   ["tagged-clean-consumer", tagged],
 ].each do |job_name, job|
   steps = job["steps"]
@@ -598,10 +627,50 @@ end.join("\n")
   "Tests/ReleaseScripts/release-documentation-gate-test.sh",
   "Tests/ReleaseScripts/release-tag-ancestry-gate-test.sh",
   "Scripts/validate-documentation.sh",
-  "Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Tests/LexiconFixture/Generated",
-  "rust/petrel-api/src/generated rust/petrel-lexicon/src/generated rust/petrel-ozone/src/generated rust/petrel-lexicon-fixture/src/generated",
 ].each do |required|
   fail!("release-checks does not execute #{required.inspect}") unless release_checks_run_source.include?(required)
+end
+
+fail!("generator-gate must run on xcode-27") unless generator_gate["runs-on"] == "xcode-27"
+generator_gate_steps = generator_gate.fetch("steps")
+fail!("generator-gate must use ./.github/actions/setup-generator-tools") unless
+  generator_gate_steps.any? { |step| step.is_a?(Hash) && step["uses"] == "./.github/actions/setup-generator-tools" }
+generator_gate_run_source = generator_gate_steps.map do |step|
+  step.is_a?(Hash) ? step.fetch("run", "") : ""
+end.join("\n")
+fail!("generator-gate must execute Scripts/verify-generator-determinism.sh") unless
+  generator_gate_run_source.include?("Scripts/verify-generator-determinism.sh")
+
+generator_regen_run_source = generator_regen_diff.fetch("steps").map do |step|
+  step.is_a?(Hash) ? step.fetch("run", "") : ""
+end.join("\n")
+fail!("generator.yml regen-diff must execute Scripts/verify-generator-determinism.sh") unless
+  generator_regen_run_source.include?("Scripts/verify-generator-determinism.sh")
+
+# Each projection must reject both changed tracked files and new untracked files.
+[
+  "Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Sources/PetrelGroups/Generated Sources/PetrelGroupsInternal/Generated Tests/LexiconFixture/Generated",
+  "rust/petrel-api/src/generated rust/petrel-lexicon/src/generated rust/petrel-ozone/src/generated rust/petrel-groups/src/generated rust/petrel-lexicon-fixture/src/generated",
+].each do |paths|
+  ["git diff --exit-code --", "git status --porcelain --untracked-files=all --"].each do |command|
+    fail!("verify-generator-determinism.sh must guard generated paths with #{command}: #{paths}") unless
+      verify_generator_determinism_source.include?("#{command} #{paths}")
+  end
+end
+
+[
+  "--manifest generator/manifests/petrel-core.json --model-only",
+  "--manifest generator/manifests/petrel-ozone.json --model-only",
+  "--manifest generator/manifests/petrel-groups.json --model-only",
+  "--manifest generator/manifests/petrel-groups-internal.json --model-only",
+  "--manifest Tests/LexiconFixture/lexgen.json --model-only",
+  "--manifest generator/manifests/petrel-core.json --language kotlin --check",
+  "--manifest generator/manifests/petrel-ozone.json --language kotlin --check",
+  "--manifest generator/manifests/petrel-groups.json --language kotlin --check",
+  "--manifest generator/manifests/petrel-groups-internal.json --language kotlin --check",
+].each do |required|
+  fail!("verify-generator-determinism.sh must include #{required.inspect}") unless
+    verify_generator_determinism_source.include?(required)
 end
 
 api_compatibility_steps = release_checks_steps.select do |step|
@@ -621,7 +690,10 @@ fail!("Swift workflow must call _swift-gate.yml in pull_request mode") unless
   swift_jobs == {
     "swift-gate" => {
       "uses" => "./.github/workflows/_swift-gate.yml",
-      "with" => {"dependency-gate-mode" => "pull_request"},
+      "with" => {
+        "dependency-gate-mode" => "pull_request",
+        "macos-lane-set" => "${{ github.event_name == 'pull_request' && 'pr' || 'full' }}",
+      },
     },
   }
 
@@ -693,7 +765,7 @@ end
 
 docc_events = docc_workflow["on"]
 fail!("DocC events must be a mapping") unless docc_events.is_a?(Hash)
-expected_docc_events = ["push", "workflow_dispatch"]
+expected_docc_events = ["pull_request", "workflow_dispatch"]
 fail!("DocC events or order differ from #{expected_docc_events.inspect}") unless docc_events.keys == expected_docc_events
 docc_jobs = docc_workflow["jobs"]
 fail!("DocC jobs must be a mapping") unless docc_jobs.is_a?(Hash)
@@ -734,12 +806,17 @@ fail!("DocC validation must use the strict validator") unless validate_run_sourc
     docc_source.include?(forbidden)
 end
 
+lane_set_input = swift_gate.dig("on", "workflow_call", "inputs", "macos-lane-set")
+fail!("Reusable Swift gate must require string input macos-lane-set") unless
+  lane_set_input.is_a?(Hash) &&
+    lane_set_input["required"] == true &&
+    lane_set_input["type"] == "string"
+
 matrix = macos.dig("strategy", "matrix")
-fail!("macos matrix must contain only include") unless matrix.is_a?(Hash) && matrix.keys == ["include"]
-rows = matrix.fetch("include")
-fail!("macos matrix include must be an array") unless rows.is_a?(Array)
-lanes = rows.map { |row| row.is_a?(Hash) ? row["lane"] : nil }
-fail!("macos lanes must be [minimum, shipping, newest-stable]") unless lanes == ["minimum", "shipping", "newest-stable"]
+expected_lane_expression = "${{ fromJSON(inputs.macos-lane-set == 'pr' && '[\"shipping\"]' || '[\"minimum\", \"shipping\", \"newest-stable\"]') }}"
+fail!("macos matrix must contain only lane") unless matrix.is_a?(Hash) && matrix.keys == ["lane"]
+fail!("macos lanes must select shipping on pr and [minimum, shipping, newest-stable] otherwise") unless
+  matrix.fetch("lane") == expected_lane_expression
 
 expected_macos_test_branch = <<~'BASH'.chomp
   if [[ $RELEASE_TOOLCHAIN_LANE == minimum ]]; then
@@ -762,16 +839,16 @@ BASH
 # matching cannot enumerate; the reviewed build step is validated in full below.
 expected_other_step_fingerprints = [
   [nil, "3facce523aa8a0e29a937485282e18e07e2907c45914b4ce7745b674c765f3b7"],
-  ["Cache SwiftPM checkouts", "5c95c3f65a4f63f0c98702af32cee8c2c093365873ca302eb37261a739c64056"],
-  ["Select and verify stable Xcode", "8803b99e5bf8a298edfc72ee540b0df979535657b20f60be8bc609368c0a11be"],
+  ["Select and verify stable Xcode", "483770b99b6e56ab088cd8181419c33b893fff34f9605204e3604dcc994d3c84"],
   ["Validate bounded dependency requirements", "4210504d7332ba7fee374c06fe59115445c94c4f1b08c4d52a44a43364294337"],
+  ["Cache SwiftPM checkouts", "40e8d6ea73b228ad1fec1f63a4b495553e2a05d6f1da2d1ed92fb245cdf760ac"],
 ]
 strategy = macos["strategy"]
 fail!("Reusable Swift gate macOS job metadata must be exact") unless
   macos.keys.sort == ["name", "runs-on", "steps", "strategy", "timeout-minutes"] &&
     macos["name"] == "macOS (${{ matrix.lane }})" &&
     macos["timeout-minutes"] == 120 &&
-    macos["runs-on"] == "${{ matrix.runner }}" &&
+    macos["runs-on"] == "xcode-27" &&
     strategy.is_a?(Hash) &&
     strategy.keys.sort == ["fail-fast", "matrix"] &&
     strategy["fail-fast"] == false
@@ -790,6 +867,68 @@ expected_build_step_metadata = {
 fail!("Reusable Swift gate macOS reviewed build step metadata must be exact") unless
   build_step_metadata == expected_build_step_metadata
 build_run = build_step.fetch("run")
+activation_step = gate_macos_steps.fetch(activation_index)
+activation_run = activation_step.fetch("run")
+[
+  ["Reusable Swift gate matrix", swift_gate_source, "export RELEASE_XCODE_BUILD='27A266a'", 1],
+  ["release tagged consumer", source, "export RELEASE_XCODE_BUILD='27A266a'", 1],
+  ["DocC", docc_source, "export RELEASE_XCODE_BUILD='27A266a'", 1],
+].each do |label, workflow_source, required, count|
+  fail!("#{label} must source-quote Xcode build identity '27A266a'") unless
+    workflow_source.scan(required).length == count
+end
+fail!("Reusable Swift gate matrix must source-quote Xcode build identity '27A9275'") unless
+  swift_gate_source.scan("export RELEASE_XCODE_BUILD='27A9275'").length == 1
+
+expected_gate_minimum_exports = [
+  "export RELEASE_TOOLCHAIN_LANE=minimum",
+  "export RELEASE_TOOLCHAIN_SELECTION=pinned-minimum",
+  "export RELEASE_EVIDENCE_CLASS=stable-release",
+  "export RELEASE_DEVELOPER_DIR=/Applications/Xcode_27.0.app/Contents/Developer",
+  "export RELEASE_XCODE_VERSION=27.0",
+  "export RELEASE_XCODE_BUILD='27A266a'",
+  "export RELEASE_IOS_RUNTIME=27.0",
+  "export RELEASE_WATCHOS_RUNTIME=27.0",
+  "export RELEASE_TVOS_RUNTIME=27.0",
+  "export RELEASE_VISIONOS_RUNTIME=27.0",
+]
+expected_gate_shipping_exports = [
+  "export RELEASE_TOOLCHAIN_LANE=shipping",
+  "export RELEASE_TOOLCHAIN_SELECTION=pinned-shipping",
+  "export RELEASE_EVIDENCE_CLASS=stable-release",
+  "export RELEASE_DEVELOPER_DIR=/Applications/Xcode_27.1.app/Contents/Developer",
+  "export RELEASE_XCODE_VERSION=27.1",
+  "export RELEASE_XCODE_BUILD='27A9275'",
+  "export RELEASE_IOS_RUNTIME=27.1",
+  "export RELEASE_WATCHOS_RUNTIME=27.1",
+  "export RELEASE_TVOS_RUNTIME=27.1",
+  "export RELEASE_VISIONOS_RUNTIME=27.1",
+]
+expected_gate_newest_stable_exports = [
+  "export RELEASE_TOOLCHAIN_LANE=newest-stable",
+  "export RELEASE_TOOLCHAIN_SELECTION=official-runner-inventory",
+  "export RELEASE_EVIDENCE_CLASS=stable-release",
+  "export RELEASE_DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer",
+  "export RELEASE_XCODE_VERSION=27.2",
+  "export RELEASE_XCODE_BUILD='27B52'",
+  "export RELEASE_IOS_RUNTIME=27.2",
+  "export RELEASE_WATCHOS_RUNTIME=27.2",
+  "export RELEASE_TVOS_RUNTIME=27.2",
+  "export RELEASE_VISIONOS_RUNTIME=27.2",
+]
+expected_gate_minimum_exports.each do |required|
+  fail!("Reusable Swift gate minimum Apple toolchain tuple must be exact Xcode 27.0") unless
+    activation_run.scan(required).length == 1 || (required == "export RELEASE_EVIDENCE_CLASS=stable-release" && activation_run.scan(required).length == 3)
+end
+expected_gate_shipping_exports.each do |required|
+  fail!("Reusable Swift gate shipping Apple toolchain tuple must be exact Xcode 27.1") unless
+    activation_run.scan(required).length == 1 || (required == "export RELEASE_EVIDENCE_CLASS=stable-release" && activation_run.scan(required).length == 3)
+end
+expected_gate_newest_stable_exports.each do |required|
+  fail!("Reusable Swift gate newest-stable Apple toolchain tuple must be exact") unless
+    activation_run.scan(required).length == 1 || (required == "export RELEASE_EVIDENCE_CLASS=stable-release" && activation_run.scan(required).length == 3)
+end
+
 other_step_fingerprints = macos_steps.reject { |step| step.equal?(build_step) }.map do |step|
   canonical_step = JSON.generate(canonicalize.call(step))
   [step["name"], Digest::SHA256.hexdigest(canonical_step)]
@@ -868,66 +1007,6 @@ expected_build_run = [
 fail!("Reusable Swift gate platform proof commands must not occur outside reviewed lane conditional") unless
   build_run == expected_build_run
 
-expected_minimum_apple_tuple = {
-  "lane" => "minimum",
-  "runner" => "xcode-27",
-  "selection" => "pinned-minimum",
-  "evidence-class" => "stable-release",
-  "developer-dir" => "/Applications/Xcode_27.0.app/Contents/Developer",
-  "xcode-version" => "27.0",
-  "xcode-build" => "27A266a",
-  "deployment-target" => "18.0",
-  "ios-runtime" => "27.0",
-  "watchos-runtime" => "27.0",
-  "tvos-runtime" => "27.0",
-  "visionos-runtime" => "27.0",
-}
-expected_shipping_apple_tuple = {
-  "lane" => "shipping",
-  "runner" => "xcode-27",
-  "selection" => "pinned-shipping",
-  "evidence-class" => "stable-release",
-  "developer-dir" => "/Applications/Xcode_27.1.app/Contents/Developer",
-  "xcode-version" => "27.1",
-  "xcode-build" => "27A9275",
-  "deployment-target" => "18.0",
-  "ios-runtime" => "27.1",
-  "watchos-runtime" => "27.1",
-  "tvos-runtime" => "27.1",
-  "visionos-runtime" => "27.1",
-}
-expected_newest_stable_apple_tuple = {
-  "lane" => "newest-stable",
-  "runner" => "xcode-27",
-  "selection" => "official-runner-inventory",
-  "evidence-class" => "stable-release",
-  "developer-dir" => "/Applications/Xcode_27.2.app/Contents/Developer",
-  "xcode-version" => "27.2",
-  "xcode-build" => "27B52",
-  "deployment-target" => "18.0",
-  "ios-runtime" => "27.2",
-  "watchos-runtime" => "27.2",
-  "tvos-runtime" => "27.2",
-  "visionos-runtime" => "27.2",
-}
-fail!("Reusable Swift gate minimum Apple toolchain tuple must be exact Xcode 27.0") unless
-  rows.fetch(0) == expected_minimum_apple_tuple
-fail!("Reusable Swift gate shipping Apple toolchain tuple must be exact Xcode 27.1") unless
-  rows.fetch(1) == expected_shipping_apple_tuple
-fail!("Reusable Swift gate newest-stable Apple toolchain tuple must be exact") unless
-  rows.fetch(2) == expected_newest_stable_apple_tuple
-
-[
-  ["Reusable Swift gate matrix", swift_gate_source, "xcode-build: '27A266a'", 1],
-  ["release tagged consumer", source, "export RELEASE_XCODE_BUILD='27A266a'", 1],
-  ["DocC", docc_source, "export RELEASE_XCODE_BUILD='27A266a'", 1],
-].each do |label, workflow_source, required, count|
-  fail!("#{label} must source-quote Xcode build identity '27A266a'") unless
-    workflow_source.scan(required).length == count
-end
-fail!("Reusable Swift gate matrix must source-quote Xcode build identity '27A9275'") unless
-  swift_gate_source.scan("xcode-build: '27A9275'").length == 1
-
 expected_minimum_exports = [
   "export RELEASE_DEVELOPER_DIR=/Applications/Xcode_27.0.app/Contents/Developer",
   "export RELEASE_XCODE_VERSION=27.0",
@@ -997,7 +1076,7 @@ jobs.each do |job_name, job|
   end
 end
 fail!("consumer path appears in a pre-tag job") unless
-  run_occurrences["swift-gate"] == 0 && run_occurrences["release-checks"] == 0
+  run_occurrences["swift-gate"] == 0 && run_occurrences["release-checks"] == 0 && run_occurrences["generator-gate"] == 0
 fail!("consumer path is absent from tagged-clean-consumer run steps") unless run_occurrences["tagged-clean-consumer"] > 0
 fail!("consumer path occurs outside tagged-clean-consumer run steps") unless source.scan(consumer).length == run_occurrences["tagged-clean-consumer"]
 
@@ -1022,10 +1101,10 @@ end
 # messages, while these canonical fingerprints cover every remaining parsed
 # workflow, job, and step control surface without depending on shell spellings.
 complete_workflow_fingerprints = {
-  "release" => "ba9a44483df65d05a0bcde82623d0ff778cc3203c484ba3a36528c6dc999130e",
-  "Swift compatibility" => "bf5c867fd4908c5b0fde16f044147c76b1816957ea53d61664caa62a15a60be9",
-  "Reusable Swift gate" => "642f8ec3319fe7254ed28ea772f7608733f18ca481ec168f33749085a2439b19",
-  "DocC" => "cb757f579c65edfde3df9c4c50d4821bb4b6c952a8953cd6963dc10ff9606129",
+  "release" => "c77ba799890a09985e49bc90b9cbd7bd13c3551e5ee3c82266982ba91a91e032",
+  "Swift compatibility" => "edcededa13c22781d77483aae2c4b7ab8176c01291a5eb73bde91aeda24d9fc5",
+  "Reusable Swift gate" => "6b2f5ea99ae647c2aa3155a24c24a3854d60657fdf9a0490d30bc34a7b7c4e14",
+  "DocC" => "61c8a2e355619d0d886d40580f34b37bfaea78154e85763e32bb3cbf295f7196",
 }
 [
   ["release", workflow],

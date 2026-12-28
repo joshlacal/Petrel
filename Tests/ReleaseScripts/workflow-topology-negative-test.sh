@@ -27,6 +27,7 @@ make_fixture() {
     Scripts/tests/validate-dependency-requirements-contract.sh \
     Scripts/tests/validate-dependency-requirements-gate-test.sh \
     Scripts/validate-documentation.sh \
+    Scripts/verify-generator-determinism.sh \
     Scripts/verify-generator-environment.sh \
     Scripts/verify-owned-warnings.sh \
     Scripts/verify-release-workflow-topology.sh \
@@ -360,11 +361,11 @@ make_fixture "$fixture"
 /usr/bin/ruby - "$fixture/.github/workflows/_swift-gate.yml" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
-reviewed = "          - lane: newest-stable\n            runner: xcode-27\n"
-abort "newest-stable runner fixture did not match" unless source.scan(reviewed).length == 1
-File.binwrite(path, source.sub(reviewed, "          - lane: newest-stable\n            runner: self-hosted\n"))
+reviewed = "    runs-on: xcode-27\n"
+abort "macos runner fixture did not match" unless source.scan(reviewed).length == 1
+File.binwrite(path, source.sub(reviewed, "    runs-on: self-hosted\n"))
 RUBY
-expect_failure "$fixture" 'Reusable Swift gate newest-stable Apple toolchain tuple must be exact'
+expect_failure "$fixture" 'Reusable Swift gate macOS job metadata must be exact'
 
 fixture=$TMP/overridden-platform-sdk-path
 make_fixture "$fixture"
@@ -398,6 +399,21 @@ triple|--triple arm64-apple-ios18.0
 sdk-argument|--sdk "$SDK_PATH"
 simulator-destination|-destination 'generic/platform=iOS Simulator'
 CASES
+
+for projection in Sources/PetrelGroups/Generated Sources/PetrelGroupsInternal/Generated rust/petrel-groups/src/generated; do
+  for command in "git diff --exit-code --" "git status --porcelain --untracked-files=all --"; do
+    fixture="$TMP/generated-paths-${projection//\//-}-${command%% --*}"
+    make_fixture "$fixture"
+    /usr/bin/ruby - "$fixture/Scripts/verify-generator-determinism.sh" "$projection" "$command" <<'RUBY'
+path, projection, command = ARGV
+source = File.binread(path)
+line = source.lines.select { |text| text.include?(command) && text.include?(" #{projection} ") }
+abort "generated path fixture did not match" unless line.length == 1
+File.binwrite(path, source.sub(line.first, line.first.sub(" #{projection} ", " ")))
+RUBY
+    expect_failure "$fixture" "verify-generator-determinism.sh must guard generated paths with $command"
+  done
+done
 
 for api_mutation in false shell continue-on-error env delete duplicate; do
   fixture=$TMP/release-api-compatibility-$api_mutation
@@ -523,9 +539,9 @@ make_fixture "$fixture"
 /usr/bin/ruby - "$fixture/.github/workflows/_swift-gate.yml" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
-reviewed = "            xcode-build: '27A266a'\n"
+reviewed = "              export RELEASE_XCODE_VERSION=27.0\n"
 abort "minimum Apple toolchain fixture did not match" unless source.include?(reviewed)
-File.binwrite(path, source.sub(reviewed, "            xcode-build: '27A266b'\n"))
+File.binwrite(path, source.sub(reviewed, "              export RELEASE_XCODE_VERSION=27.9\n"))
 RUBY
 expect_failure "$fixture" 'Reusable Swift gate minimum Apple toolchain tuple must be exact Xcode 27.0'
 
@@ -534,9 +550,9 @@ make_fixture "$fixture"
 /usr/bin/ruby - "$fixture/.github/workflows/_swift-gate.yml" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
-quoted = "            xcode-build: '27A266a'\n"
+quoted = "              export RELEASE_XCODE_BUILD='27A266a'\n"
 abort "quoted Xcode build fixture did not match" unless source.include?(quoted)
-File.binwrite(path, source.sub(quoted, "            xcode-build: 27A266a\n"))
+File.binwrite(path, source.sub(quoted, "              export RELEASE_XCODE_BUILD=27A266a\n"))
 RUBY
 expect_failure "$fixture" "Reusable Swift gate matrix must source-quote Xcode build identity '27A266a'"
 
@@ -568,25 +584,14 @@ File.binwrite(path, source.sub(reviewed, '$RELEASE_XCODE_BUILD != 27A266b'))
 RUBY
 expect_failure "$fixture" 'activation minimum Apple toolchain tuple must be exact Xcode 27.0'
 
-fixture=$TMP/shipping-runner
-make_fixture "$fixture"
-/usr/bin/ruby - "$fixture/.github/workflows/_swift-gate.yml" <<'RUBY'
-path = ARGV.fetch(0)
-source = File.binread(path)
-reviewed = "          - lane: shipping\n            runner: xcode-27\n"
-abort "shipping runner fixture did not match" unless source.scan(reviewed).length == 1
-File.binwrite(path, source.sub(reviewed, "          - lane: shipping\n            runner: self-hosted\n"))
-RUBY
-expect_failure "$fixture" 'Reusable Swift gate shipping Apple toolchain tuple must be exact Xcode 27.1'
-
 fixture=$TMP/shipping-apple-toolchain-build-drift
 make_fixture "$fixture"
 /usr/bin/ruby - "$fixture/.github/workflows/_swift-gate.yml" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
-reviewed = "            xcode-build: '27A9275'\n"
+reviewed = "              export RELEASE_XCODE_VERSION=27.1\n"
 abort "shipping Apple toolchain fixture did not match" unless source.include?(reviewed)
-File.binwrite(path, source.sub(reviewed, "            xcode-build: '27A9276'\n"))
+File.binwrite(path, source.sub(reviewed, "              export RELEASE_XCODE_VERSION=27.9\n"))
 RUBY
 expect_failure "$fixture" 'Reusable Swift gate shipping Apple toolchain tuple must be exact Xcode 27.1'
 
@@ -595,9 +600,9 @@ make_fixture "$fixture"
 /usr/bin/ruby - "$fixture/.github/workflows/_swift-gate.yml" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
-quoted = "            xcode-build: '27A9275'\n"
+quoted = "              export RELEASE_XCODE_BUILD='27A9275'\n"
 abort "quoted shipping Xcode build fixture did not match" unless source.include?(quoted)
-File.binwrite(path, source.sub(quoted, "            xcode-build: 27A9275\n"))
+File.binwrite(path, source.sub(quoted, "              export RELEASE_XCODE_BUILD=27A9275\n"))
 RUBY
 expect_failure "$fixture" "Reusable Swift gate matrix must source-quote Xcode build identity '27A9275'"
 
@@ -914,5 +919,136 @@ abort "secret-scan permissions fixture did not match" unless source.include?(rev
 File.binwrite(path, source.sub(reviewed, "      pull-requests: write\n"))
 RUBY
 expect_failure "$fixture" 'secret-scan.yml gitleaks job must hold only contents: read and pull-requests: read'
+
+fixture=$TMP/missing-generator-determinism-script
+make_fixture "$fixture"
+rm "$fixture/Scripts/verify-generator-determinism.sh"
+expect_failure "$fixture" 'required release executable is missing: Scripts/verify-generator-determinism.sh'
+
+fixture=$TMP/nonexecutable-generator-determinism-script
+make_fixture "$fixture"
+chmod -x "$fixture/Scripts/verify-generator-determinism.sh"
+expect_failure "$fixture" 'required release executable is not executable: Scripts/verify-generator-determinism.sh'
+
+fixture=$TMP/generator-gate-timeout-below-floor
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/release.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "  generator-gate:\n    name: Generator determinism\n    timeout-minutes: 90\n"
+abort "generator-gate timeout fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "  generator-gate:\n    name: Generator determinism\n    timeout-minutes: 60\n"))
+RUBY
+expect_failure "$fixture" 'generator-gate timeout-minutes must be at least 75'
+
+fixture=$TMP/generator-gate-timeout-below-generator-workflow
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/generator.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "    timeout-minutes: 75\n"
+abort "generator.yml timeout fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "    timeout-minutes: 100\n"))
+RUBY
+expect_failure "$fixture" 'generator-gate timeout-minutes must be at least generator.yml regen-diff timeout-minutes (100)'
+
+fixture=$TMP/release-checks-timeout-below-floor
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/release.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "  release-checks:\n    name: Release topology, DocC, and API compatibility\n    timeout-minutes: 60\n"
+abort "release-checks timeout fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "  release-checks:\n    name: Release topology, DocC, and API compatibility\n    timeout-minutes: 45\n"))
+RUBY
+expect_failure "$fixture" 'release-checks timeout-minutes must be at least 60'
+
+fixture=$TMP/tagged-consumer-missing-generator-gate-needs
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/release.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "    needs: [swift-gate, release-checks, generator-gate]\n"
+abort "tagged-clean-consumer needs fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "    needs: [swift-gate, release-checks]\n"))
+RUBY
+expect_failure "$fixture" 'tagged-clean-consumer needs must be [swift-gate, release-checks, generator-gate]'
+
+fixture=$TMP/release-missing-generator-determinism-script
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/release.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "        run: Scripts/verify-generator-determinism.sh\n"
+abort "release generator script fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "        run: echo skipped\n"))
+RUBY
+expect_failure "$fixture" 'generator-gate must execute Scripts/verify-generator-determinism.sh'
+
+fixture=$TMP/generator-workflow-missing-determinism-script
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/generator.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "        run: Scripts/verify-generator-determinism.sh\n"
+abort "generator.yml script fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "        run: echo skipped\n"))
+RUBY
+expect_failure "$fixture" 'generator.yml regen-diff must execute Scripts/verify-generator-determinism.sh'
+
+fixture=$TMP/determinism-script-missing-groups-internal-model
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/Scripts/verify-generator-determinism.sh" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+line = source.lines.find { |l| l.include?("petrel-groups-internal.json --model-only") }
+abort "groups-internal model export fixture did not match" unless line
+File.binwrite(path, source.sub(line, ""))
+RUBY
+expect_failure "$fixture" 'verify-generator-determinism.sh must include "--manifest generator/manifests/petrel-groups-internal.json --model-only"'
+
+fixture=$TMP/determinism-script-missing-kotlin-check
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/Scripts/verify-generator-determinism.sh" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+line = source.lines.find { |l| l.include?("petrel-groups-internal.json --language kotlin --check") }
+abort "kotlin check fixture did not match" unless line
+File.binwrite(path, source.sub(line, ""))
+RUBY
+expect_failure "$fixture" 'verify-generator-determinism.sh must include "--manifest generator/manifests/petrel-groups-internal.json --language kotlin --check"'
+
+fixture=$TMP/release-pr-lane-set
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/release.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "      macos-lane-set: full\n"
+abort "release lane-set fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "      macos-lane-set: pr\n"))
+RUBY
+expect_failure "$fixture" 'release swift-gate must call _swift-gate.yml in full tag mode'
+
+fixture=$TMP/docc-duplicate-push-trigger
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/docc.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "  pull_request:\n"
+abort "docc pull_request trigger fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "  push:\n    branches: [main]\n"))
+RUBY
+expect_failure "$fixture" 'DocC events or order differ from ["pull_request", "workflow_dispatch"]'
+
+fixture=$TMP/lint-swiftformat-macos-runner
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/lint.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "  swiftformat:\n    name: SwiftFormat (generated tree)\n    timeout-minutes: 30\n    runs-on: ubuntu-24.04\n"
+abort "lint swiftformat runner fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, reviewed.sub("ubuntu-24.04", "xcode-27")))
+RUBY
+expect_failure "$fixture" 'lint swiftformat runner must be ubuntu-24.04'
 
 echo "workflow topology negative contracts: PASS"
