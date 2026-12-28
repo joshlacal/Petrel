@@ -1703,28 +1703,33 @@ public actor KeychainStorage {
                     LogManager.logInfo(
                         "Promoting pending session to primary for DID: \(LogManager.logDID(did))"
                     )
-                    if let data = try? encoder.encode(pending) {
-                        do {
-                            try await credentialBackend.storeAsync(key: key, value: data, namespace: namespace, accessGroup: accessGroup)
-                            try? await credentialBackend.deleteAsync(key: pendingKey, namespace: namespace, accessGroup: accessGroup)
+                    guard let data = try? encoder.encode(pending), let observed = pendingRead.data else {
+                        return pending
+                    }
+                    switch try publishFallbackSession(
+                        data, from: pendingKey, holding: observed, over: primaryRead.data, for: did
+                    ) {
+                    case let .superseded(current):
+                        return decodeSession(current)
+                    case .stored:
+                        if discardSessionCopy(pendingKey, holding: observed) {
                             Self.pendingSessionState.withLock { state in
                                 if let gen = knownGen, state.knownGenerations[pKey] == gen {
                                     state.knownGenerations.removeValue(forKey: pKey)
                                 }
                             }
                             checkedPendingDIDs.insert(did)
-                        } catch {
-                            let token = AccountMutationHub.shared.nextEpoch()
-                            Self.pendingSessionState.withLock { state in
-                                if state.knownGenerations[pKey] == nil {
-                                    state.knownGenerations[pKey] = token
-                                }
+                        }
+                    case .writeFailed:
+                        let token = AccountMutationHub.shared.nextEpoch()
+                        Self.pendingSessionState.withLock { state in
+                            if state.knownGenerations[pKey] == nil {
+                                state.knownGenerations[pKey] = token
                             }
                         }
                     }
                     return pending
-                } else {
-                    try? await credentialBackend.deleteAsync(key: pendingKey, namespace: namespace, accessGroup: accessGroup)
+                } else if let observed = pendingRead.data, discardSessionCopy(pendingKey, holding: observed) {
                     Self.pendingSessionState.withLock { state in
                         if let gen = knownGen, state.knownGenerations[pKey] == gen {
                             state.knownGenerations.removeValue(forKey: pKey)
@@ -1758,11 +1763,18 @@ public actor KeychainStorage {
         let temp = decodeSession(tempRead.data)
         let backup = decodeSession(backupRead.data)
 
-        let candidates = [(temp, tempKey, "temporary"), (backup, backupKey, "backup")]
-            .compactMap { session, sourceKey, label in session.map { ($0, sourceKey, label) } }
-            .sorted { $0.0.createdAt > $1.0.createdAt }
+        let candidates = [
+            temp.flatMap { session in
+                tempRead.data.map { FallbackCopy(session: session, bytes: $0, key: tempKey, label: "temporary") }
+            },
+            backup.flatMap { session in
+                backupRead.data.map { FallbackCopy(session: session, bytes: $0, key: backupKey, label: "backup") }
+            },
+        ]
+        .compactMap { $0 }
+        .sorted { $0.session.createdAt > $1.session.createdAt }
 
-        guard let (recovered, sourceKey, label) = candidates.first else {
+        guard let candidate = candidates.first else {
             if let firstError = readErrors.first {
                 // No copy was readable and at least one read genuinely failed, so
                 // "no session" is not a supported conclusion: report the failure.
@@ -1774,15 +1786,90 @@ public actor KeychainStorage {
             return nil
         }
 
+        let recovered = candidate.session
+        let sourceKey = candidate.key
         LogManager.logInfo(
-            "Session recovered from \(label) location for DID: \(LogManager.logDID(did))"
+            "Session recovered from \(candidate.label) location for DID: \(LogManager.logDID(did))"
         )
-        if let data = try? encoder.encode(recovered),
-           (try? await credentialBackend.storeAsync(key: key, value: data, namespace: namespace, accessGroup: accessGroup)) != nil
-        {
-            try? await credentialBackend.deleteAsync(key: sourceKey, namespace: namespace, accessGroup: accessGroup)
+        guard let data = try? encoder.encode(recovered) else { return recovered }
+        switch try publishFallbackSession(
+            data, from: sourceKey, holding: candidate.bytes, over: primaryRead.data, for: did
+        ) {
+        case let .superseded(current):
+            return decodeSession(current)
+        case .stored:
+            _ = discardSessionCopy(sourceKey, holding: candidate.bytes)
+        case .writeFailed:
+            break
         }
         return recovered
+    }
+
+    /// A readable temporary or backup copy, with the bytes that were read.
+    private struct FallbackCopy {
+        let session: Session
+        let bytes: Data
+        let key: String
+        let label: String
+    }
+
+    private enum FallbackPublication {
+        case stored
+        case superseded(Data?)
+        case writeFailed
+    }
+
+    /// Writes a fallback copy (pending, temporary or backup) to the primary session.
+    ///
+    /// The reads that chose the copy suspend, so a sign-in or sign-out can finish in
+    /// between. The write happens only if the primary still holds what the caller read
+    /// and the fallback copy still exists unchanged. There is no suspension between the
+    /// check and the write, which orders it against other work on this actor. Storage
+    /// writes already handed to a background queue, and other processes, can still
+    /// interleave because the keychain has no compare-and-swap.
+    private func publishFallbackSession(
+        _ data: Data, from sourceKey: String, holding observed: Data,
+        over original: Data?, for did: String
+    ) throws -> FallbackPublication {
+        let key = makeKey("session", did: did)
+        let current = try authoritativeSessionData(key)
+        guard current == original else { return .superseded(current) }
+        // Replaced means a writer saved again. Gone leaves whatever the primary holds,
+        // which after a sign-out is nothing.
+        let source = try authoritativeSessionData(sourceKey)
+        guard source == observed else { return .superseded(source ?? current) }
+        do {
+            try credentialBackend.store(key: key, value: data, namespace: namespace, accessGroup: accessGroup)
+            return .stored
+        } catch {
+            return .writeFailed
+        }
+    }
+
+    /// Deletes a fallback copy only while it still holds `observed`. A post-refresh
+    /// save can replace the pending copy while a read is suspended, and that copy may
+    /// hold the only usable refresh token.
+    /// - Returns: False when the copy was replaced or could not be re-read.
+    private func discardSessionCopy(_ copyKey: String, holding observed: Data) -> Bool {
+        do {
+            if let stored = try authoritativeSessionData(copyKey), stored != observed { return false }
+        } catch {
+            return false
+        }
+        try? credentialBackend.delete(key: copyKey, namespace: namespace, accessGroup: accessGroup)
+        return true
+    }
+
+    /// Reads a session copy from storage rather than the cache; nil means proven absent.
+    private func authoritativeSessionData(_ copyKey: String) throws -> Data? {
+        do {
+            return try credentialBackend.retrieve(
+                key: copyKey, namespace: namespace, accessGroup: accessGroup, bypassCache: true
+            )
+        } catch {
+            if KeychainManager.isItemNotFound(error) { return nil }
+            throw error
+        }
     }
 
     /// Reads one stored session copy.
@@ -2397,7 +2484,7 @@ public actor KeychainStorage {
             }
 
             // Clean up any temporary files that might have been left behind
-            try await cleanupTemporaryFiles(for: accountDIDs)
+            try await cleanupTemporaryFiles(for: accountDIDs, includingSessions: checks.standard)
 
             LogManager.logInfo("Authentication state validation complete: \(result.summary)")
 
@@ -2409,55 +2496,24 @@ public actor KeychainStorage {
         return result
     }
 
-    /// Attempts to recover a missing session from temporary or backup locations
+    /// Recovers a missing session through the guarded read path, because a sign-in can
+    /// complete while validation is suspended.
     /// - Parameter did: The DID for which to recover the session
-    /// - Returns: True if recovery was successful, false otherwise
+    /// - Returns: True if a usable primary session is stored afterwards
     private func recoverSessionFromBackup(for did: String) async throws -> Bool {
-        let sessionKey = makeKey("session", did: did)
-        let tempSessionKey = makeKey("session.temp", did: did)
-        let backupSessionKey = makeKey("session.backup", did: did)
-
-        // Try temporary location first
-        if let tempData = try? await credentialBackend.retrieveAsync(key: tempSessionKey, namespace: namespace, accessGroup: accessGroup) {
-            do {
-                let session = try decoder.decode(Session.self, from: tempData)
-                guard !session.accessToken.isEmpty else { return false }
-
-                try await credentialBackend.storeAsync(key: sessionKey, value: tempData, namespace: namespace, accessGroup: accessGroup)
-                try? await credentialBackend.deleteAsync(key: tempSessionKey, namespace: namespace, accessGroup: accessGroup)
-
-                LogManager.logDebug(
-                    "Session recovered from temporary location for DID: \(LogManager.logDID(did))"
-                )
-                return true
-            } catch {
-                LogManager.logDebug("Failed to decode session from temporary location: \(error)")
-            }
-        }
-
-        // Try backup location
-        if let backupData = try? await credentialBackend.retrieveAsync(key: backupSessionKey, namespace: namespace, accessGroup: accessGroup) {
-            do {
-                let session = try decoder.decode(Session.self, from: backupData)
-                guard !session.accessToken.isEmpty else { return false }
-
-                try await credentialBackend.storeAsync(key: sessionKey, value: backupData, namespace: namespace, accessGroup: accessGroup)
-                try? await credentialBackend.deleteAsync(key: backupSessionKey, namespace: namespace, accessGroup: accessGroup)
-
-                LogManager.logDebug(
-                    "Session recovered from backup location for DID: \(LogManager.logDID(did))"
-                )
-                return true
-            } catch {
-                LogManager.logDebug("Failed to decode session from backup location: \(error)")
-            }
-        }
-
-        return false
+        guard try await getSession(for: did, bypassCache: true) != nil else { return false }
+        // A failed promotion still returns the fallback, so check what was persisted.
+        let primary = await readSessionCopy(makeKey("session", did: did), for: did, bypassCache: true)
+        if let error = primary.error { throw error }
+        return decodeSession(primary.data)?.accessToken.isEmpty == false
     }
 
     /// Cleans up temporary and backup files that might have been left behind from interrupted operations
-    private func cleanupTemporaryFiles(for accountDIDs: [String]? = nil) async throws {
+    /// - Parameter includingSessions: False leaves session copies untouched, for modes that
+    ///   do not read the standard session.
+    private func cleanupTemporaryFiles(
+        for accountDIDs: [String]? = nil, includingSessions: Bool = true
+    ) async throws {
         let dids: [String]
         if let accountDIDs {
             dids = accountDIDs
@@ -2467,6 +2523,7 @@ public actor KeychainStorage {
 
         let tempKeyPrefixes = ["session.temp", "account.temp", "session.backup", "account.backup"]
         for did in dids {
+            var primaryConfirmed: Bool?
             for prefix in tempKeyPrefixes {
                 let key = makeKey(prefix, did: did)
                 if credentialBackend.isNegativelyCached(
@@ -2475,6 +2532,17 @@ public actor KeychainStorage {
                     accessGroup: accessGroup
                 ) {
                     continue
+                }
+                if prefix.hasPrefix("session.") {
+                    guard includingSessions else { continue }
+                    let confirmed: Bool = if let primaryConfirmed {
+                        primaryConfirmed
+                    } else {
+                        await hasUsablePrimarySession(for: did)
+                    }
+                    primaryConfirmed = confirmed
+                    // Without a usable primary this may be the only copy of the session.
+                    guard confirmed else { continue }
                 }
                 try? await credentialBackend.deleteAsync(
                     key: key,
@@ -2485,6 +2553,14 @@ public actor KeychainStorage {
         }
 
         LogManager.logDebug("Cleaned up temporary keychain files")
+    }
+
+    /// True only when the primary session reads back from storage and decodes for `did`.
+    /// A failed read counts as false, so the fallback copies survive for a later startup.
+    private func hasUsablePrimarySession(for did: String) async -> Bool {
+        let primary = await readSessionCopy(makeKey("session", did: did), for: did, bypassCache: true)
+        guard primary.error == nil, let session = decodeSession(primary.data) else { return false }
+        return session.did == did && !session.accessToken.isEmpty
     }
 
     /// Result of authentication state validation
