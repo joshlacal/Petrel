@@ -852,11 +852,11 @@ struct PetrelLoadCLITests {
             )
         }
 
-        return ProcessResult(
+        return try ProcessResult(
             terminationReason: process.terminationReason,
             terminationStatus: process.terminationStatus,
-            standardOutput: String(decoding: try Data(contentsOf: stdoutURL), as: UTF8.self),
-            standardError: String(decoding: try Data(contentsOf: stderrURL), as: UTF8.self)
+            standardOutput: String(decoding: Data(contentsOf: stdoutURL), as: UTF8.self),
+            standardError: String(decoding: Data(contentsOf: stderrURL), as: UTF8.self)
         )
     }
 
