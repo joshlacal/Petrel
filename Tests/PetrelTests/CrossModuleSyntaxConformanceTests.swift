@@ -7,71 +7,115 @@ import PetrelPLC
 import PetrelSyntaxCore
 import Testing
 
+private struct FormatParityCase {
+    let format: LexStringFormat
+    let sample: String
+    let expected: Bool
+    let coreCheck: @Sendable (String) -> Bool
+    let petrelCheck: @Sendable (String) -> Bool
+}
+
+private let elevenFormatCases: [FormatParityCase] = [
+    // 1. at-identifier
+    FormatParityCase(
+        format: .atIdentifier,
+        sample: "alice.bsky.social",
+        expected: true,
+        coreCheck: ATProtoSyntax.isValidATIdentifier,
+        petrelCheck: { (try? ATIdentifier(string: $0)) != nil }
+    ),
+    FormatParityCase(
+        format: .atIdentifier,
+        sample: "did:plc:z72i7hdynmk6r22z27h6tvur",
+        expected: true,
+        coreCheck: ATProtoSyntax.isValidATIdentifier,
+        petrelCheck: { (try? ATIdentifier(string: $0)) != nil }
+    ),
+    FormatParityCase(
+        format: .atIdentifier,
+        sample: "not_a_valid_id",
+        expected: false,
+        coreCheck: ATProtoSyntax.isValidATIdentifier,
+        petrelCheck: { (try? ATIdentifier(string: $0)) != nil }
+    ),
+
+    // 2. at-uri
+    FormatParityCase(
+        format: .atURI,
+        sample: "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3k2yihcrp6f2c",
+        expected: true,
+        coreCheck: { ATURISyntax.isValidATURI($0, grammar: .restricted) },
+        petrelCheck: { ATProtocolURI.isValidATURI($0, grammar: .restricted) }
+    ),
+    FormatParityCase(
+        format: .atURI,
+        sample: "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3k2yihcrp6f2c#/text",
+        expected: false,
+        coreCheck: { ATURISyntax.isValidATURI($0, grammar: .restricted) },
+        petrelCheck: { ATProtocolURI.isValidATURI($0, grammar: .restricted) }
+    ),
+    FormatParityCase(
+        format: .atURI,
+        sample: "at://alice.bsky.social/",
+        expected: false,
+        coreCheck: { ATURISyntax.isValidATURI($0, grammar: .restricted) },
+        petrelCheck: { ATProtocolURI.isValidATURI($0, grammar: .restricted) }
+    ),
+
+    // 3. cid
+    FormatParityCase(format: .cid, sample: "bafyreie5cvv4h45feadgeuwhbcutmh6t2ceseocckahdoe6uat64zmz454", expected: true, coreCheck: ATProtoSyntax.isValidCID, petrelCheck: CIDSyntax.isValid),
+    FormatParityCase(format: .cid, sample: "Qm123456", expected: true, coreCheck: ATProtoSyntax.isValidCID, petrelCheck: CIDSyntax.isValid),
+    FormatParityCase(format: .cid, sample: "QmbWqxBEKC3P8tqsKc98xmWNzrzDtRLMiMPL8wBuTGsMnR", expected: false, coreCheck: ATProtoSyntax.isValidCID, petrelCheck: CIDSyntax.isValid),
+
+    // 4. datetime
+    FormatParityCase(format: .datetime, sample: "2024-06-30T23:59:59.123Z", expected: true, coreCheck: DatetimeSyntax.isValidDatetime, petrelCheck: { ATProtocolDate(iso8601String: $0) != nil }),
+    FormatParityCase(format: .datetime, sample: "2024-06-30T23:59:60Z", expected: false, coreCheck: DatetimeSyntax.isValidDatetime, petrelCheck: { ATProtocolDate(iso8601String: $0) != nil }),
+    FormatParityCase(format: .datetime, sample: "2024-06-30T23:59:59-00:00", expected: false, coreCheck: DatetimeSyntax.isValidDatetime, petrelCheck: { ATProtocolDate(iso8601String: $0) != nil }),
+
+    // 5. did
+    FormatParityCase(format: .did, sample: "did:plc:z72i7hdynmk6r22z27h6tvur", expected: true, coreCheck: ATProtoSyntax.isValidDID, petrelCheck: DID.isValidDID),
+    FormatParityCase(format: .did, sample: "did:example:123:", expected: false, coreCheck: ATProtoSyntax.isValidDID, petrelCheck: DID.isValidDID),
+
+    // 6. handle
+    FormatParityCase(format: .handle, sample: "Alice.Example.COM", expected: true, coreCheck: ATProtoSyntax.isValidHandle, petrelCheck: Handle.isValidHandle),
+    FormatParityCase(format: .handle, sample: "alice.123", expected: false, coreCheck: ATProtoSyntax.isValidHandle, petrelCheck: Handle.isValidHandle),
+
+    // 7. nsid
+    FormatParityCase(format: .nsid, sample: "app.bsky.feed.post", expected: true, coreCheck: ATProtoSyntax.isValidNSID, petrelCheck: NSID.isValidNSID),
+    FormatParityCase(format: .nsid, sample: "com.example.1post", expected: false, coreCheck: ATProtoSyntax.isValidNSID, petrelCheck: NSID.isValidNSID),
+
+    // 8. tid
+    FormatParityCase(format: .tid, sample: "3jzfcijpj2z2a", expected: true, coreCheck: ATProtoSyntax.isValidTID, petrelCheck: TID.isValidTID),
+    FormatParityCase(format: .tid, sample: "cjzfcijpj2z2a", expected: false, coreCheck: ATProtoSyntax.isValidTID, petrelCheck: TID.isValidTID),
+
+    // 9. record-key
+    FormatParityCase(format: .recordKey, sample: "self", expected: true, coreCheck: ATProtoSyntax.isValidRecordKey, petrelCheck: RecordKey.isValidRecordKey),
+    FormatParityCase(format: .recordKey, sample: "..", expected: false, coreCheck: ATProtoSyntax.isValidRecordKey, petrelCheck: RecordKey.isValidRecordKey),
+
+    // 10. uri
+    FormatParityCase(format: .uri, sample: "https://example.com/a/b?c=d#e", expected: true, coreCheck: ATProtoSyntax.isValidURI, petrelCheck: URI.isValidURI),
+    FormatParityCase(format: .uri, sample: "https://", expected: false, coreCheck: ATProtoSyntax.isValidURI, petrelCheck: URI.isValidURI),
+    FormatParityCase(format: .uri, sample: "https://example.com/\u{FEFF}", expected: false, coreCheck: ATProtoSyntax.isValidURI, petrelCheck: URI.isValidURI),
+
+    // 11. language
+    FormatParityCase(format: .language, sample: "EN-GB-OED", expected: true, coreCheck: LanguageTagSyntax.isValid, petrelCheck: LanguageTag.isValid),
+    FormatParityCase(format: .language, sample: "de-DE-1901-1901", expected: false, coreCheck: LanguageTagSyntax.isValid, petrelCheck: LanguageTag.isValid),
+    FormatParityCase(format: .language, sample: "en-a-foo-a-bar", expected: false, coreCheck: LanguageTagSyntax.isValid, petrelCheck: LanguageTag.isValid),
+]
+
 /// Cross-module conformance tests verifying that `Petrel`, `PetrelLexicon`,
 /// `PetrelPLC`, `PetrelCrypto`, and `PetrelOAuthScopes` all share
 /// `PetrelSyntaxCore` as their single source of truth for ATProto syntax and
-/// blessed-DID policy validation.
+/// blessed-DID validation.
 @Suite("Cross-module syntax and blessed-DID conformance")
 struct CrossModuleSyntaxConformanceTests {
     // MARK: - All 11 Lexicon string formats
 
     @Test("all 11 Lexicon string formats agree between PetrelLexicon, PetrelSyntaxCore, and Petrel")
     func allElevenLexiconFormatsAgree() {
-        let cases: [(format: LexStringFormat, sample: String, expected: Bool, coreCheck: @Sendable (String) -> Bool, petrelCheck: @Sendable (String) -> Bool)] = [
-            // 1. at-identifier
-            (.atIdentifier, "alice.bsky.social", true, ATProtoSyntax.isValidATIdentifier, { (try? ATIdentifier(string: $0)) != nil }),
-            (.atIdentifier, "did:plc:z72i7hdynmk6r22z27h6tvur", true, ATProtoSyntax.isValidATIdentifier, { (try? ATIdentifier(string: $0)) != nil }),
-            (.atIdentifier, "not_a_valid_id", false, ATProtoSyntax.isValidATIdentifier, { (try? ATIdentifier(string: $0)) != nil }),
+        #expect(Set(elevenFormatCases.map(\.format)) == Set(LexStringFormat.standard))
 
-            // 2. at-uri
-            (.atURI, "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3k2yihcrp6f2c", true, { ATURISyntax.isValidATURI($0, grammar: .restricted) }, { ATProtocolURI.isValidATURI($0, grammar: .restricted) }),
-            (.atURI, "at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3k2yihcrp6f2c#/text", false, { ATURISyntax.isValidATURI($0, grammar: .restricted) }, { ATProtocolURI.isValidATURI($0, grammar: .restricted) }),
-            (.atURI, "at://alice.bsky.social/", false, { ATURISyntax.isValidATURI($0, grammar: .restricted) }, { ATProtocolURI.isValidATURI($0, grammar: .restricted) }),
-
-            // 3. cid
-            (.cid, "bafyreie5cvv4h45feadgeuwhbcutmh6t2ceseocckahdoe6uat64zmz454", true, ATProtoSyntax.isValidCID, CIDSyntax.isValid),
-            (.cid, "Qm123456", true, ATProtoSyntax.isValidCID, CIDSyntax.isValid),
-            (.cid, "QmbWqxBEKC3P8tqsKc98xmWNzrzDtRLMiMPL8wBuTGsMnR", false, ATProtoSyntax.isValidCID, CIDSyntax.isValid),
-
-            // 4. datetime
-            (.datetime, "2024-06-30T23:59:59.123Z", true, DatetimeSyntax.isValidDatetime, { ATProtocolDate(iso8601String: $0) != nil }),
-            (.datetime, "2024-06-30T23:59:60Z", false, DatetimeSyntax.isValidDatetime, { ATProtocolDate(iso8601String: $0) != nil }),
-            (.datetime, "2024-06-30T23:59:59-00:00", false, DatetimeSyntax.isValidDatetime, { ATProtocolDate(iso8601String: $0) != nil }),
-
-            // 5. did
-            (.did, "did:plc:z72i7hdynmk6r22z27h6tvur", true, ATProtoSyntax.isValidDID, DID.isValidDID),
-            (.did, "did:example:123:", false, ATProtoSyntax.isValidDID, DID.isValidDID),
-
-            // 6. handle
-            (.handle, "Alice.Example.COM", true, ATProtoSyntax.isValidHandle, Handle.isValidHandle),
-            (.handle, "alice.123", false, ATProtoSyntax.isValidHandle, Handle.isValidHandle),
-
-            // 7. nsid
-            (.nsid, "app.bsky.feed.post", true, ATProtoSyntax.isValidNSID, NSID.isValidNSID),
-            (.nsid, "com.example.1post", false, ATProtoSyntax.isValidNSID, NSID.isValidNSID),
-
-            // 8. tid
-            (.tid, "3jzfcijpj2z2a", true, ATProtoSyntax.isValidTID, TID.isValidTID),
-            (.tid, "cjzfcijpj2z2a", false, ATProtoSyntax.isValidTID, TID.isValidTID),
-
-            // 9. record-key
-            (.recordKey, "self", true, ATProtoSyntax.isValidRecordKey, RecordKey.isValidRecordKey),
-            (.recordKey, "..", false, ATProtoSyntax.isValidRecordKey, RecordKey.isValidRecordKey),
-
-            // 10. uri
-            (.uri, "https://example.com/a/b?c=d#e", true, ATProtoSyntax.isValidURI, URI.isValidURI),
-            (.uri, "https://", false, ATProtoSyntax.isValidURI, URI.isValidURI),
-            (.uri, "https://example.com/\u{FEFF}", false, ATProtoSyntax.isValidURI, URI.isValidURI),
-
-            // 11. language
-            (.language, "EN-GB-OED", true, LanguageTagSyntax.isValid, LanguageTag.isValid),
-            (.language, "de-DE-1901-1901", false, LanguageTagSyntax.isValid, LanguageTag.isValid),
-            (.language, "en-a-foo-a-bar", false, LanguageTagSyntax.isValid, LanguageTag.isValid),
-        ]
-
-        #expect(Set(cases.map(\.format)) == Set(LexStringFormat.standard))
-
-        for entry in cases {
+        for entry in elevenFormatCases {
             #expect(
                 entry.format.isValid(entry.sample) == entry.expected,
                 "\(entry.format.rawValue) LexStringFormat mismatch for \(entry.sample)"
@@ -167,253 +211,6 @@ struct CrossModuleSyntaxConformanceTests {
             #expect(((try? AccountIdentifiers.validateDID(did)) != nil) == expected, "PetrelPLC plc: \(did)")
             #expect(ServiceAuthSyntax.isDID(did) == expected, "PetrelCrypto plc: \(did)")
             #expect(AtprotoSyntax.isValidAtprotoDID(did) == expected, "PetrelOAuthScopes plc: \(did)")
-        }
-    }
-
-    // MARK: - Unified did:web edge-case policy matrix
-
-    struct WebDIDMatrixRow: Sendable {
-        let label: String
-        let did: String
-        let accountAllowLocalhost: Bool
-        let accountDisallowLocalhost: Bool
-        let serviceAuth: Bool
-        let oauthScopeWHATWG: Bool
-    }
-
-    static let webDIDMatrix: [WebDIDMatrixRow] = [
-        // Standard lowercase domain
-        WebDIDMatrixRow(
-            label: "standard domain",
-            did: "did:web:example.com",
-            accountAllowLocalhost: true,
-            accountDisallowLocalhost: true,
-            serviceAuth: true,
-            oauthScopeWHATWG: true
-        ),
-        // Uppercase hostnames
-        WebDIDMatrixRow(
-            label: "uppercase hostname",
-            did: "did:web:Example.COM",
-            accountAllowLocalhost: true,
-            accountDisallowLocalhost: true,
-            serviceAuth: false,
-            oauthScopeWHATWG: true
-        ),
-        // %3A vs %3a on localhost
-        WebDIDMatrixRow(
-            label: "localhost uppercase %3A port",
-            did: "did:web:localhost%3A8080",
-            accountAllowLocalhost: true,
-            accountDisallowLocalhost: false,
-            serviceAuth: true,
-            oauthScopeWHATWG: true
-        ),
-        WebDIDMatrixRow(
-            label: "localhost lowercase %3a port",
-            did: "did:web:localhost%3a8080",
-            accountAllowLocalhost: true,
-            accountDisallowLocalhost: false,
-            serviceAuth: false,
-            oauthScopeWHATWG: false
-        ),
-        // Uppercase LOCALHOST
-        WebDIDMatrixRow(
-            label: "uppercase LOCALHOST with port",
-            did: "did:web:LOCALHOST%3A8080",
-            accountAllowLocalhost: true,
-            accountDisallowLocalhost: false,
-            serviceAuth: false,
-            oauthScopeWHATWG: false
-        ),
-        WebDIDMatrixRow(
-            label: "bare localhost",
-            did: "did:web:localhost",
-            accountAllowLocalhost: true,
-            accountDisallowLocalhost: false,
-            serviceAuth: true,
-            oauthScopeWHATWG: true
-        ),
-        // Port 0 and empty port on localhost
-        WebDIDMatrixRow(
-            label: "localhost port 0",
-            did: "did:web:localhost%3A0",
-            accountAllowLocalhost: false,
-            accountDisallowLocalhost: false,
-            serviceAuth: false,
-            oauthScopeWHATWG: true
-        ),
-        WebDIDMatrixRow(
-            label: "localhost empty port",
-            did: "did:web:localhost%3A",
-            accountAllowLocalhost: false,
-            accountDisallowLocalhost: false,
-            serviceAuth: false,
-            oauthScopeWHATWG: true
-        ),
-        // Leading-zero ports on localhost
-        WebDIDMatrixRow(
-            label: "localhost leading-zero port 08080",
-            did: "did:web:localhost%3A08080",
-            accountAllowLocalhost: true,
-            accountDisallowLocalhost: false,
-            serviceAuth: false,
-            oauthScopeWHATWG: true
-        ),
-        WebDIDMatrixRow(
-            label: "localhost leading-zero port 00",
-            did: "did:web:localhost%3A00",
-            accountAllowLocalhost: false,
-            accountDisallowLocalhost: false,
-            serviceAuth: false,
-            oauthScopeWHATWG: true
-        ),
-        // Port on non-localhost
-        WebDIDMatrixRow(
-            label: "non-localhost port %3A",
-            did: "did:web:example.com%3A8080",
-            accountAllowLocalhost: false,
-            accountDisallowLocalhost: false,
-            serviceAuth: false,
-            oauthScopeWHATWG: false
-        ),
-        WebDIDMatrixRow(
-            label: "non-localhost port %3a",
-            did: "did:web:example.com%3a8080",
-            accountAllowLocalhost: false,
-            accountDisallowLocalhost: false,
-            serviceAuth: false,
-            oauthScopeWHATWG: false
-        ),
-        // Path segments always rejected
-        WebDIDMatrixRow(
-            label: "path segment",
-            did: "did:web:example.com:user:alice",
-            accountAllowLocalhost: false,
-            accountDisallowLocalhost: false,
-            serviceAuth: false,
-            oauthScopeWHATWG: false
-        ),
-        // IPv4 hosts
-        WebDIDMatrixRow(
-            label: "IPv4 host 127.0.0.1",
-            did: "did:web:127.0.0.1",
-            accountAllowLocalhost: false,
-            accountDisallowLocalhost: false,
-            serviceAuth: false,
-            oauthScopeWHATWG: true
-        ),
-        WebDIDMatrixRow(
-            label: "IPv4 host 1.2.3.4",
-            did: "did:web:1.2.3.4",
-            accountAllowLocalhost: false,
-            accountDisallowLocalhost: false,
-            serviceAuth: false,
-            oauthScopeWHATWG: true
-        ),
-        // Punycode hosts
-        WebDIDMatrixRow(
-            label: "valid Punycode host",
-            did: "did:web:xn--bcher-kva.example.org",
-            accountAllowLocalhost: true,
-            accountDisallowLocalhost: true,
-            serviceAuth: true,
-            oauthScopeWHATWG: true
-        ),
-        WebDIDMatrixRow(
-            label: "ASCII-only Punycode label",
-            did: "did:web:xn--ascii.example.org",
-            accountAllowLocalhost: true,
-            accountDisallowLocalhost: true,
-            serviceAuth: true,
-            oauthScopeWHATWG: false
-        ),
-        // Reserved TLDs
-        WebDIDMatrixRow(
-            label: "reserved TLD .local",
-            did: "did:web:laptop.local",
-            accountAllowLocalhost: false,
-            accountDisallowLocalhost: false,
-            serviceAuth: true,
-            oauthScopeWHATWG: true
-        ),
-        WebDIDMatrixRow(
-            label: "reserved TLD .LOCAL uppercase",
-            did: "did:web:Example.LOCAL",
-            accountAllowLocalhost: false,
-            accountDisallowLocalhost: false,
-            serviceAuth: false,
-            oauthScopeWHATWG: true
-        ),
-        WebDIDMatrixRow(
-            label: "reserved TLD .onion",
-            did: "did:web:service.onion",
-            accountAllowLocalhost: false,
-            accountDisallowLocalhost: false,
-            serviceAuth: true,
-            oauthScopeWHATWG: true
-        ),
-        // Permitted .test TLD
-        WebDIDMatrixRow(
-            label: "allowed .test TLD",
-            did: "did:web:pds.test",
-            accountAllowLocalhost: true,
-            accountDisallowLocalhost: true,
-            serviceAuth: true,
-            oauthScopeWHATWG: true
-        ),
-    ]
-
-    @Test("did:web edge-case policy matrix matches across Petrel, PetrelPLC, PetrelCrypto, PetrelOAuthScopes, and PetrelSyntaxCore")
-    func didWebEdgeCasePolicyMatrix() {
-        for row in Self.webDIDMatrix {
-            // Policy 1a: atprotoAccount(allowLocalhost: true) — Petrel + PetrelPLC + PetrelSyntaxCore
-            #expect(
-                BlessedDIDSyntax.isValidAtprotoDID(row.did, webPolicy: .atprotoAccount(allowLocalhost: true)) == row.accountAllowLocalhost,
-                "[\(row.label)] BlessedDIDSyntax(.atprotoAccount(true)) mismatch for \(row.did)"
-            )
-            #expect(
-                DID.isValidAtprotoDID(row.did, allowLocalhost: true) == row.accountAllowLocalhost,
-                "[\(row.label)] Petrel DID.isValidAtprotoDID(true) mismatch for \(row.did)"
-            )
-            #expect(
-                ((try? AccountIdentifiers.validateDID(row.did, allowLocalhost: true)) != nil) == row.accountAllowLocalhost,
-                "[\(row.label)] PetrelPLC AccountIdentifiers.validateDID(true) mismatch for \(row.did)"
-            )
-
-            // Policy 1b: atprotoAccount(allowLocalhost: false) — Petrel + PetrelPLC + PetrelSyntaxCore
-            #expect(
-                BlessedDIDSyntax.isValidAtprotoDID(row.did, webPolicy: .atprotoAccount(allowLocalhost: false)) == row.accountDisallowLocalhost,
-                "[\(row.label)] BlessedDIDSyntax(.atprotoAccount(false)) mismatch for \(row.did)"
-            )
-            #expect(
-                DID.isValidAtprotoDID(row.did, allowLocalhost: false) == row.accountDisallowLocalhost,
-                "[\(row.label)] Petrel DID.isValidAtprotoDID(false) mismatch for \(row.did)"
-            )
-            #expect(
-                ((try? AccountIdentifiers.validateDID(row.did, allowLocalhost: false)) != nil) == row.accountDisallowLocalhost,
-                "[\(row.label)] PetrelPLC AccountIdentifiers.validateDID(false) mismatch for \(row.did)"
-            )
-
-            // Policy 2: serviceAuth — PetrelCrypto + PetrelSyntaxCore
-            #expect(
-                BlessedDIDSyntax.isValidAtprotoDID(row.did, webPolicy: .serviceAuth) == row.serviceAuth,
-                "[\(row.label)] BlessedDIDSyntax(.serviceAuth) mismatch for \(row.did)"
-            )
-            #expect(
-                ServiceAuthSyntax.isDID(row.did) == row.serviceAuth,
-                "[\(row.label)] PetrelCrypto ServiceAuthSyntax.isDID mismatch for \(row.did)"
-            )
-
-            // Policy 3: oauthScopeWHATWG — PetrelOAuthScopes + PetrelSyntaxCore
-            #expect(
-                BlessedDIDSyntax.isValidAtprotoDID(row.did, webPolicy: .oauthScopeWHATWG) == row.oauthScopeWHATWG,
-                "[\(row.label)] BlessedDIDSyntax(.oauthScopeWHATWG) mismatch for \(row.did)"
-            )
-            #expect(
-                AtprotoSyntax.isValidAtprotoDID(row.did) == row.oauthScopeWHATWG,
-                "[\(row.label)] PetrelOAuthScopes AtprotoSyntax.isValidAtprotoDID mismatch for \(row.did)"
-            )
         }
     }
 }

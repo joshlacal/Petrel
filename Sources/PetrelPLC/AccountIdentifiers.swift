@@ -45,18 +45,25 @@ public enum AccountIdentifiers {
         switch BlessedDIDSyntax.validateWebDID(did, policy: .atprotoAccount(allowLocalhost: allowLocalhost)) {
         case .success:
             return did
-        case .failure(.invalidSyntax):
-            throw PetrelPLCError.invalidIdentifier("account DID")
-        case .failure(.pathNotAllowed):
-            throw PetrelPLCError.invalidIdentifier("did:web must be a bare hostname")
-        case .failure(.invalidPort), .failure(.portNotAllowed):
-            throw PetrelPLCError.invalidIdentifier("did:web port")
-        case .failure(.localhostNotAllowed):
-            throw PetrelPLCError.invalidIdentifier("did:web:localhost is for development only")
-        case .failure(.invalidHost):
-            throw PetrelPLCError.invalidIdentifier("did:web host")
-        case .failure(.disallowedTLD):
-            throw PetrelPLCError.invalidIdentifier("did:web host uses a reserved top-level domain")
+        case let .failure(failure):
+            throw mapWebDIDFailure(failure)
+        }
+    }
+
+    private static func mapWebDIDFailure(_ failure: BlessedDIDSyntax.WebDIDFailure) -> PetrelPLCError {
+        switch failure {
+        case .invalidSyntax:
+            return .invalidIdentifier("account DID")
+        case .pathNotAllowed:
+            return .invalidIdentifier("did:web must be a bare hostname")
+        case .invalidPort, .portNotAllowed:
+            return .invalidIdentifier("did:web port")
+        case .localhostNotAllowed:
+            return .invalidIdentifier("did:web:localhost is for development only")
+        case .invalidHost:
+            return .invalidIdentifier("did:web host")
+        case .disallowedTLD:
+            return .invalidIdentifier("did:web host uses a reserved top-level domain")
         }
     }
 

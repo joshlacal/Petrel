@@ -90,9 +90,7 @@ public enum ATProtoSyntax {
 
     @inlinable
     public static func isValidATIdentifierBytes(_ bytes: Span<UInt8>) -> Bool {
-        if bytes.count >= 4,
-           bytes[0] == 0x64, bytes[1] == 0x69, bytes[2] == 0x64, bytes[3] == 0x3A
-        {
+        if bytes.count >= 4, bytes[0] == 0x64, bytes[1] == 0x69, bytes[2] == 0x64, bytes[3] == 0x3A {
             return isValidDIDBytes(bytes)
         }
         return isValidHandleBytes(bytes)
