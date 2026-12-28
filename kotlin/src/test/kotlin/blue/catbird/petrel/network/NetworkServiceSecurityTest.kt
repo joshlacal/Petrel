@@ -1,8 +1,12 @@
+@file:OptIn(blue.catbird.petrel.network.InternalPetrelApi::class)
+
 package blue.catbird.petrel.network
 
+import com.sun.net.httpserver.HttpServer
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.okhttp.OkHttpEngine
 import io.ktor.client.plugins.HttpRedirect
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.http.HttpHeaders
@@ -10,7 +14,11 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import java.io.ByteArrayOutputStream
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.GZIPOutputStream
+import okhttp3.Dns
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -347,5 +355,117 @@ class NetworkServiceSecurityTest {
         assertEquals(500, resp.responseCode)
         assertNotNull(resp.errorBody)
         assertEquals(8192, resp.errorBody!!.toByteArray().size, "Error diagnostics body must be bounded to 8 KiB default")
+    }
+
+    @Test
+    fun `default NetworkService client uses OkHttp engine instead of CIO`() {
+        val network = NetworkService(baseUrl = "https://bsky.social")
+        try {
+            assertTrue(
+                network.client.engine is OkHttpEngine,
+                "Default NetworkService client must use OkHttpEngine, got ${network.client.engine::class.simpleName}",
+            )
+        } finally {
+            network.client.close()
+        }
+    }
+
+    @Test
+    fun `NetworkService blocks DNS-resolved private, loopback, CGNAT, and link-local targets on initial XRPC call`() = runTest {
+        val blockedIps = listOf(
+            "127.0.0.1" to InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)),
+            "10.0.0.1" to InetAddress.getByAddress(byteArrayOf(10, 0, 0, 1)),
+            "100.64.0.1" to InetAddress.getByAddress(byteArrayOf(100, 64, 0, 1)),
+            "169.254.169.254" to InetAddress.getByAddress(byteArrayOf(169.toByte(), 254.toByte(), 169.toByte(), 254.toByte())),
+        )
+        for ((label, ip) in blockedIps) {
+            val lookups = AtomicInteger(0)
+            val hardenedClient = PublicNetworkHttpClient.create(
+                allowDevelopmentLoopback = false,
+                allowPrivateNetworks = false,
+                followRedirects = true,
+                json = testJson,
+                dnsResolver = object : Dns {
+                    override fun lookup(hostname: String): List<InetAddress> {
+                        lookups.incrementAndGet()
+                        return listOf(ip)
+                    }
+                },
+            )
+            try {
+                val network = NetworkService(
+                    baseUrl = "https://rebind.example",
+                    client = hardenedClient,
+                    allowPrivateNetworks = false,
+                )
+                val resp = network.performRequest<TestOutput>(
+                    method = "GET",
+                    endpoint = "app.bsky.actor.getProfile",
+                )
+                assertEquals(0, resp.responseCode, "DNS answer $label must be blocked")
+                assertNull(resp.data)
+                assertTrue(lookups.get() >= 1, "PublicNetworkDns must be consulted for $label")
+            } finally {
+                hardenedClient.close()
+            }
+        }
+    }
+
+    @Test
+    fun `NetworkService blocks DNS-resolved private and loopback targets on 3xx redirects`() = runTest {
+        val blockedIps = listOf(
+            "127.0.0.1" to InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1)),
+            "10.0.0.1" to InetAddress.getByAddress(byteArrayOf(10, 0, 0, 1)),
+            "100.64.0.1" to InetAddress.getByAddress(byteArrayOf(100, 64, 0, 1)),
+            "169.254.169.254" to InetAddress.getByAddress(byteArrayOf(169.toByte(), 254.toByte(), 169.toByte(), 254.toByte())),
+        )
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        try {
+            server.createContext("/xrpc/app.bsky.actor.getProfile") { exchange ->
+                exchange.responseHeaders.add("Location", "https://rebind-target.example/xrpc/secret")
+                exchange.sendResponseHeaders(302, -1)
+                exchange.close()
+            }
+            server.start()
+
+            for ((label, ip) in blockedIps) {
+                val rebindLookups = AtomicInteger(0)
+                val hardenedClient = PublicNetworkHttpClient.create(
+                    allowDevelopmentLoopback = true,
+                    allowPrivateNetworks = false,
+                    followRedirects = true,
+                    json = testJson,
+                    dnsResolver = object : Dns {
+                        override fun lookup(hostname: String): List<InetAddress> {
+                            if (hostname == "rebind-target.example") {
+                                rebindLookups.incrementAndGet()
+                                return listOf(ip)
+                            }
+                            return Dns.SYSTEM.lookup(hostname)
+                        }
+                    },
+                )
+                try {
+                    val network = NetworkService(
+                        baseUrl = "http://127.0.0.1:${server.address.port}",
+                        client = hardenedClient,
+                        allowPrivateNetworks = false,
+                    ).apply {
+                        authorizationHeader = "Bearer secret-token"
+                    }
+                    val resp = network.performRequest<TestOutput>(
+                        method = "GET",
+                        endpoint = "app.bsky.actor.getProfile",
+                    )
+                    assertEquals(0, resp.responseCode, "Redirect DNS answer $label must be blocked")
+                    assertNull(resp.data)
+                    assertTrue(rebindLookups.get() >= 1, "PublicNetworkDns must validate redirect target for $label")
+                } finally {
+                    hardenedClient.close()
+                }
+            }
+        } finally {
+            server.stop(0)
+        }
     }
 }

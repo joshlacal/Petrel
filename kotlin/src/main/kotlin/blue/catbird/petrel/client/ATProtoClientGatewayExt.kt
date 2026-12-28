@@ -47,6 +47,7 @@ fun ATProtoClient.configureGateway(
     currentAccount: CurrentAccount,
     httpClient: HttpClient? = null,
     permissionCallbackUrl: String? = null,
+    allowDevelopmentLoopback: Boolean = false,
 ): ConfidentialGatewayStrategy {
     // Close any previously-installed strategy so its ktor engine is released.
     strategies.remove(this)?.close()
@@ -59,6 +60,7 @@ fun ATProtoClient.configureGateway(
         networkService = networkService,
         httpClient = httpClient,
         permissionCallbackUrl = permissionCallbackUrl,
+        allowDevelopmentLoopback = allowDevelopmentLoopback,
     )
     strategies[this] = strategy
     setAuthMode(AuthMode.Gateway)

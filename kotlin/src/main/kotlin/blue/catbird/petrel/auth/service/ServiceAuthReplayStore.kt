@@ -1,3 +1,5 @@
+@file:OptIn(blue.catbird.petrel.network.InternalPetrelApi::class)
+
 package blue.catbird.petrel.auth.service
 
 import blue.catbird.petrel.network.SsrfHostPolicy

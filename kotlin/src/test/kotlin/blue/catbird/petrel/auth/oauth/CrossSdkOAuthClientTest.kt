@@ -1,3 +1,5 @@
+@file:OptIn(blue.catbird.petrel.network.InternalPetrelApi::class)
+
 package blue.catbird.petrel.auth.oauth
 
 import blue.catbird.petrel.auth.OAuthConfig
