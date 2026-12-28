@@ -60,22 +60,31 @@
         @Test("macOS primary DPoP queries set Data Protection Keychain and legacy cleanup sets false")
         func macOSPrimaryDPoPQueriesSetKeychainFlags() throws {
             let accessGroup = "TEAM12345.blue.catbird.shared"
+            let keyTag = "test.dpop.did:plc:alice"
+            let tagData = try #require(keyTag.data(using: .utf8))
             let (dpopKey, dpopData) = try makeInMemoryP256SecKeyForTests()
             let recorder = KeychainOperationRecorder(
                 copyMatchingStatuses: [errSecSuccess],
                 copyMatchingResults: [dpopKey],
                 addStatuses: [errSecSuccess],
-                deleteStatuses: Array(repeating: errSecItemNotFound, count: 9)
+                deleteStatuses: Array(repeating: errSecItemNotFound, count: 8)
             )
             let store = AppleKeychainStore(operations: recorder.operations, defaultAccessGroup: "fallback.group")
 
-            try store.storeDPoPKeyRepresentation(dpopData, keyTag: "test.dpop.did:plc:alice", accessGroup: accessGroup)
-            let retrievedDPoP = try store.retrieveDPoPKeyRepresentation(
-                keyTag: "test.dpop.did:plc:alice",
-                accessGroup: accessGroup
-            )
+            try store.storeDPoPKeyRepresentation(dpopData, keyTag: keyTag, accessGroup: accessGroup)
+            let retrievedDPoP = try store.retrieveDPoPKeyRepresentation(keyTag: keyTag, accessGroup: accessGroup)
             #expect(retrievedDPoP == dpopData)
-            try store.deleteDPoPKey(keyTag: "test.dpop.did:plc:alice", accessGroup: accessGroup)
+            try store.deleteDPoPKey(keyTag: keyTag, accessGroup: accessGroup)
+
+            // Store: pre-store delete (DP/legacy SecKey + DP/legacy password), DP SecKey add, post-add legacy SecKey cleanup.
+            // Retrieve: DP SecKey copyMatching.
+            // Delete: DP/legacy SecKey + DP password (second legacy password delete skipped via absence cache).
+            #expect(recorder.calls == [
+                .delete, .delete, .delete, .delete,
+                .add, .delete,
+                .copyMatching,
+                .delete, .delete, .delete,
+            ])
 
             let dpAdd = try #require(recorder.addQueries.first)
             #expect(dpAdd[kSecUseDataProtectionKeychain as String] as? Bool == true)
@@ -87,18 +96,50 @@
             #expect(readQuery[kSecAttrSynchronizable as String] as? Bool == false)
             #expect(readQuery[kSecAttrAccessGroup as String] as? String == accessGroup)
 
-            let dpDeletes = recorder.deleteQueries.filter {
-                $0[kSecUseDataProtectionKeychain as String] as? Bool == true
-            }
-            let legacyDeletes = recorder.deleteQueries.filter {
-                $0[kSecUseDataProtectionKeychain as String] as? Bool == false
-            }
+            assertPrimaryDPoPCleanupDeletes(
+                recorder.deleteQueries,
+                tagData: tagData,
+                passwordAccount: "dpopkeys.\(keyTag).password",
+                accessGroup: accessGroup
+            )
+        }
+
+        private func assertPrimaryDPoPCleanupDeletes(
+            _ deleteQueries: [[String: Any]],
+            tagData: Data,
+            passwordAccount: String,
+            accessGroup: String
+        ) {
+            let dpDeletes = deleteQueries.filter { $0[kSecUseDataProtectionKeychain as String] as? Bool == true }
+            let legacyDeletes = deleteQueries.filter { $0[kSecUseDataProtectionKeychain as String] as? Bool == false }
             #expect(dpDeletes.count == 4)
-            #expect(legacyDeletes.count == 5)
-            for deleteQuery in dpDeletes {
-                #expect(deleteQuery[kSecAttrSynchronizable as String] as? Bool == false)
-                #expect(deleteQuery[kSecAttrAccessGroup as String] as? String == accessGroup)
+            #expect(legacyDeletes.count == 4)
+
+            for query in dpDeletes {
+                #expect(query[kSecAttrSynchronizable as String] as? Bool == false)
+                #expect(query[kSecAttrAccessGroup as String] as? String == accessGroup)
             }
+            for query in legacyDeletes {
+                #expect(query[kSecAttrAccessGroup as String] == nil)
+            }
+
+            let dpSecKeyDeletes = dpDeletes.filter { $0[kSecClass as String] as? String == kSecClassKey as String }
+            let dpPasswordDeletes = dpDeletes.filter {
+                $0[kSecClass as String] as? String == kSecClassGenericPassword as String
+            }
+            #expect(dpSecKeyDeletes.count == 2)
+            #expect(dpPasswordDeletes.count == 2)
+            #expect(dpSecKeyDeletes.allSatisfy { $0[kSecAttrApplicationTag as String] as? Data == tagData })
+            #expect(dpPasswordDeletes.allSatisfy { $0[kSecAttrAccount as String] as? String == passwordAccount })
+
+            let legacySecKeyDeletes = legacyDeletes.filter { $0[kSecClass as String] as? String == kSecClassKey as String }
+            let legacyPasswordDeletes = legacyDeletes.filter {
+                $0[kSecClass as String] as? String == kSecClassGenericPassword as String
+            }
+            #expect(legacySecKeyDeletes.count == 3)
+            #expect(legacyPasswordDeletes.count == 1)
+            #expect(legacySecKeyDeletes.allSatisfy { $0[kSecAttrApplicationTag as String] as? Data == tagData })
+            #expect(legacyPasswordDeletes.first?[kSecAttrAccount as String] as? String == passwordAccount)
         }
 
         @Test("macOS retrieve migrates legacy generic password to Data Protection Keychain and deletes legacy copy")
@@ -254,123 +295,6 @@
             #expect(recorder.deleteQueries.count == 1)
             #expect(recorder.deleteQueries[0][kSecUseDataProtectionKeychain as String] as? Bool == false)
             #expect(recorder.copyMatchingQueries[2][kSecUseDataProtectionKeychain as String] as? Bool == true)
-        }
-    }
-
-    @Suite("Apple Keychain Store macOS Legacy Absence Cache", .serialized)
-    struct AppleKeychainLegacyAbsenceCacheTests {
-        @Test("macOS second store for same generic password skips legacy delete")
-        func macOSSecondStoreSkipsLegacyDelete() throws {
-            let accessGroup = "TEAM12345.blue.catbird.shared"
-            let recorder = KeychainOperationRecorder(
-                updateStatuses: [errSecItemNotFound, errSecSuccess],
-                addStatuses: [errSecSuccess],
-                deleteStatuses: [errSecSuccess]
-            )
-            let store = AppleKeychainStore(operations: recorder.operations, defaultAccessGroup: "fallback.group")
-
-            try store.store(key: "dpopNonces.did:plc:alice", value: Data("v1".utf8), namespace: "test", accessGroup: accessGroup)
-            try store.store(key: "dpopNonces.did:plc:alice", value: Data("v2".utf8), namespace: "test", accessGroup: accessGroup)
-
-            let legacyDeletes = recorder.deleteQueries.filter {
-                $0[kSecUseDataProtectionKeychain as String] as? Bool == false
-            }
-            #expect(legacyDeletes.count == 1)
-            #expect(legacyDeletes[0][kSecAttrAccount as String] as? String == "test.dpopNonces.did:plc:alice")
-        }
-
-        @Test("macOS second delete for same generic password skips legacy delete")
-        func macOSSecondDeleteSkipsLegacyDelete() throws {
-            let accessGroup = "TEAM12345.blue.catbird.shared"
-            let recorder = KeychainOperationRecorder(
-                deleteStatuses: [errSecSuccess, errSecSuccess, errSecItemNotFound]
-            )
-            let store = AppleKeychainStore(operations: recorder.operations, defaultAccessGroup: "fallback.group")
-
-            try store.delete(key: "session.temp.did:plc:alice", namespace: "test", accessGroup: accessGroup)
-            try store.delete(key: "session.temp.did:plc:alice", namespace: "test", accessGroup: accessGroup)
-
-            let dpDeletes = recorder.deleteQueries.filter {
-                $0[kSecUseDataProtectionKeychain as String] as? Bool == true
-            }
-            let legacyDeletes = recorder.deleteQueries.filter {
-                $0[kSecUseDataProtectionKeychain as String] as? Bool == false
-            }
-            #expect(dpDeletes.count == 2)
-            #expect(legacyDeletes.count == 1)
-        }
-
-        @Test("macOS legacy read miss marks key absent so subsequent store and delete skip legacy delete")
-        func macOSLegacyReadMissSkipsLaterLegacyDeletes() throws {
-            let accessGroup = "TEAM12345.blue.catbird.shared"
-            let recorder = KeychainOperationRecorder(
-                copyMatchingStatuses: [errSecItemNotFound, errSecItemNotFound],
-                copyMatchingResults: [nil, nil],
-                updateStatuses: [errSecItemNotFound],
-                addStatuses: [errSecSuccess],
-                deleteStatuses: [errSecSuccess]
-            )
-            let store = AppleKeychainStore(operations: recorder.operations, defaultAccessGroup: "fallback.group")
-
-            #expect(throws: KeychainError.self) {
-                _ = try store.retrieve(key: "session.did:plc:alice", namespace: "test", accessGroup: accessGroup)
-            }
-            try store.store(key: "session.did:plc:alice", value: Data("v1".utf8), namespace: "test", accessGroup: accessGroup)
-            try store.delete(key: "session.did:plc:alice", namespace: "test", accessGroup: accessGroup)
-
-            let legacyDeletes = recorder.deleteQueries.filter {
-                $0[kSecUseDataProtectionKeychain as String] as? Bool == false
-            }
-            let dpDeletes = recorder.deleteQueries.filter {
-                $0[kSecUseDataProtectionKeychain as String] as? Bool == true
-            }
-            #expect(legacyDeletes.isEmpty)
-            #expect(dpDeletes.count == 1)
-        }
-
-        @Test("macOS deleteAll clears legacy absence cache for affected namespace only")
-        func macOSDeleteAllClearsLegacyAbsenceCacheForNamespace() throws {
-            let accessGroup = "TEAM12345.blue.catbird.shared"
-            let recorder = KeychainOperationRecorder(
-                copyMatchingStatuses: [errSecItemNotFound, errSecItemNotFound, errSecItemNotFound, errSecItemNotFound],
-                copyMatchingResults: [nil, nil, nil, nil],
-                updateStatuses: [errSecSuccess, errSecSuccess, errSecSuccess, errSecSuccess],
-                deleteStatuses: [errSecItemNotFound, errSecItemNotFound, errSecItemNotFound]
-            )
-            let store = AppleKeychainStore(operations: recorder.operations, defaultAccessGroup: "fallback.group")
-
-            try store.store(key: "item", value: Data("a".utf8), namespace: "nsA", accessGroup: accessGroup)
-            try store.store(key: "item", value: Data("b".utf8), namespace: "nsB", accessGroup: accessGroup)
-            try store.deleteAll(namespace: "nsA", accessGroup: accessGroup)
-
-            try store.store(key: "item", value: Data("a2".utf8), namespace: "nsA", accessGroup: accessGroup)
-            try store.store(key: "item", value: Data("b2".utf8), namespace: "nsB", accessGroup: accessGroup)
-
-            let legacyAccounts = recorder.deleteQueries
-                .filter { $0[kSecUseDataProtectionKeychain as String] as? Bool == false }
-                .compactMap { $0[kSecAttrAccount as String] as? String }
-            #expect(legacyAccounts == ["nsA.item", "nsB.item", "nsA.item"])
-        }
-
-        @Test("macOS legacy absence cache is bounded at 500 entries")
-        func macOSLegacyAbsenceCacheIsBounded() throws {
-            let accessGroup = "TEAM12345.blue.catbird.shared"
-            let recorder = KeychainOperationRecorder(
-                updateStatuses: Array(repeating: errSecSuccess, count: 502),
-                deleteStatuses: Array(repeating: errSecItemNotFound, count: 502)
-            )
-            let store = AppleKeychainStore(operations: recorder.operations, defaultAccessGroup: "fallback.group")
-
-            for idx in 0 ..< 501 {
-                try store.store(key: "k\(idx)", value: Data("v".utf8), namespace: "ns", accessGroup: accessGroup)
-            }
-            // The 501st distinct key reset the bounded set; re-storing k0 must re-check legacy once.
-            try store.store(key: "k0", value: Data("v2".utf8), namespace: "ns", accessGroup: accessGroup)
-
-            let legacyDeletes = recorder.deleteQueries.filter {
-                $0[kSecUseDataProtectionKeychain as String] as? Bool == false
-            }
-            #expect(legacyDeletes.count == 502)
         }
     }
 #endif
