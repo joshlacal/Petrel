@@ -119,5 +119,69 @@
             }
             #expect(legacyDeletes.count == 502)
         }
+
+        @Test("macOS failed legacy cleanup on store is retried until it succeeds")
+        func macOSFailedLegacyCleanupOnStoreIsRetried() throws {
+            let accessGroup = "TEAM12345.blue.catbird.shared"
+            let recorder = KeychainOperationRecorder(
+                updateStatuses: [errSecItemNotFound, errSecSuccess, errSecSuccess],
+                addStatuses: [errSecSuccess],
+                deleteStatuses: [errSecInteractionNotAllowed, errSecSuccess]
+            )
+            let store = AppleKeychainStore(operations: recorder.operations, defaultAccessGroup: "fallback.group")
+
+            // First store fails legacy cleanup; key must NOT be marked absent.
+            try store.store(key: "session.did:plc:alice", value: Data("v1".utf8), namespace: "test", accessGroup: accessGroup)
+            // Second store retries legacy cleanup and succeeds; key is now marked absent.
+            try store.store(key: "session.did:plc:alice", value: Data("v2".utf8), namespace: "test", accessGroup: accessGroup)
+            // Third store skips legacy cleanup now that absence is confirmed.
+            try store.store(key: "session.did:plc:alice", value: Data("v3".utf8), namespace: "test", accessGroup: accessGroup)
+
+            let legacyDeletes = recorder.deleteQueries.filter {
+                $0[kSecUseDataProtectionKeychain as String] as? Bool == false
+            }
+            #expect(legacyDeletes.count == 2)
+            #expect(legacyDeletes.allSatisfy {
+                $0[kSecClass as String] as? String == kSecClassGenericPassword as String
+                    && $0[kSecAttrAccount as String] as? String == "test.session.did:plc:alice"
+                    && $0[kSecAttrAccessGroup as String] == nil
+            })
+        }
+
+        @Test("macOS failed legacy cleanup on delete is retried until it succeeds")
+        func macOSFailedLegacyCleanupOnDeleteIsRetried() throws {
+            let accessGroup = "TEAM12345.blue.catbird.shared"
+            let recorder = KeychainOperationRecorder(
+                deleteStatuses: [
+                    errSecSuccess, errSecInteractionNotAllowed,
+                    errSecItemNotFound, errSecItemNotFound,
+                    errSecItemNotFound,
+                ]
+            )
+            let store = AppleKeychainStore(operations: recorder.operations, defaultAccessGroup: "fallback.group")
+
+            // First delete fails legacy cleanup and throws; key must NOT be marked absent.
+            #expect(throws: KeychainError.self) {
+                try store.delete(key: "session.temp.did:plc:alice", namespace: "test", accessGroup: accessGroup)
+            }
+            // Second delete retries legacy cleanup and gets errSecItemNotFound; key is now marked absent.
+            try store.delete(key: "session.temp.did:plc:alice", namespace: "test", accessGroup: accessGroup)
+            // Third delete skips legacy cleanup now that absence is confirmed.
+            try store.delete(key: "session.temp.did:plc:alice", namespace: "test", accessGroup: accessGroup)
+
+            let dpDeletes = recorder.deleteQueries.filter {
+                $0[kSecUseDataProtectionKeychain as String] as? Bool == true
+            }
+            let legacyDeletes = recorder.deleteQueries.filter {
+                $0[kSecUseDataProtectionKeychain as String] as? Bool == false
+            }
+            #expect(dpDeletes.count == 3)
+            #expect(legacyDeletes.count == 2)
+            #expect(legacyDeletes.allSatisfy {
+                $0[kSecClass as String] as? String == kSecClassGenericPassword as String
+                    && $0[kSecAttrAccount as String] as? String == "test.session.temp.did:plc:alice"
+                    && $0[kSecAttrAccessGroup as String] == nil
+            })
+        }
     }
 #endif
