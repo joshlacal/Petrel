@@ -4,7 +4,7 @@ name: Supply-Chain Guardrails
 #   1. actionlint against .github/actionlint.yaml
 #   2. 40-character commit SHA pin verification on all workflow actions
 #   3. cargo-audit against Rust Cargo.lock files
-#   4. osv-scanner against SwiftPM, npm, Python, and Gradle lockfiles + SARIF upload
+#   4. osv-scanner against SwiftPM, npm, Python, Gradle, and Rust lockfiles + SARIF upload
 
 on:
   pull_request:
@@ -113,12 +113,13 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -d '' lockfiles < <(
-            find . \( -name 'Package.resolved' -o -name 'package-lock.json' -o -name 'gradle.lockfile' \) \
+            find . \( -name 'Package.resolved' -o -name 'package-lock.json' -o -name 'gradle.lockfile' -o -name 'Cargo.lock' \) \
               -not -path './.git/*' \
               -not -path '*/.build/*' \
               -not -path '*/DerivedData/*' \
               -not -path '*/SourcePackages/*' \
               -not -path '*/node_modules/*' \
+              -not -path '*/target/*' \
               -print0 | sort -z
           )
           if [[ ${#lockfiles[@]} -eq 0 ]]; then
@@ -177,13 +178,17 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-      - name: Enforce high/critical vulnerability gate
+      - name: Enforce high/critical and unrated vulnerability gate
         shell: python3 {0}
         run: |
           import json
+          import math
           import os
           import pathlib
           import sys
+
+          BLOCKING_SEVERITIES = {"HIGH", "CRITICAL"}
+          NON_BLOCKING_SEVERITIES = {"LOW", "MODERATE", "MEDIUM"}
 
           json_path = pathlib.Path(os.environ["RUNNER_TEMP"]) / "osv-results.json"
           if not json_path.is_file():
@@ -192,42 +197,48 @@ jobs:
 
           report = json.loads(json_path.read_text())
           results = report.get("results", [])
-          scanned_sources = [r.get("source", {}).get("path", "unknown") for r in results]
-          audited_packages = sum(len(r.get("packages", [])) for r in results)
+          scanned_sources = [(r.get("source") or {}).get("path", "unknown") for r in results]
+          audited_packages = sum(len(r.get("packages") or []) for r in results)
 
           print(f"Audited {audited_packages} package(s) across {len(scanned_sources)} lockfile(s).")
           if audited_packages == 0:
               print("::error::osv-scanner audited 0 packages; expected at least one audited package.")
               sys.exit(1)
 
-          high_or_critical = []
+          blocking = []
+          unrated = []
           all_findings = []
 
           for result in results:
-              source = result.get("source", {}).get("path", "unknown")
-              for pkg_entry in result.get("packages", []):
-                  pkg = pkg_entry.get("package", {})
+              source = (result.get("source") or {}).get("path", "unknown")
+              for pkg_entry in result.get("packages") or []:
+                  pkg = pkg_entry.get("package") or {}
                   pkg_name = pkg.get("name", "unknown")
                   pkg_ver = pkg.get("version", "unknown")
                   group_max = {}
-                  for group in pkg_entry.get("groups", []):
+                  for group in pkg_entry.get("groups") or []:
                       max_sev = group.get("max_severity", "")
-                      for gid in group.get("ids", []):
+                      for gid in group.get("ids") or []:
                           group_max[gid] = max_sev
-                  for vuln in pkg_entry.get("vulnerabilities", []):
+                  for vuln in pkg_entry.get("vulnerabilities") or []:
                       vid = vuln.get("id", "unknown")
-                      db_sev = str(vuln.get("database_specific", {}).get("severity", "")).upper()
-                      score_str = str(group_max.get(vid, "")).strip()
+                      db_sev = str((vuln.get("database_specific") or {}).get("severity") or "").strip().upper()
+                      score_str = str(group_max.get(vid) or "").strip()
                       score = None
                       try:
-                          score = float(score_str) if score_str else None
+                          parsed = float(score_str) if score_str else None
+                          if parsed is not None and math.isfinite(parsed):
+                              score = parsed
                       except ValueError:
                           score = None
-                      is_high = db_sev in {"HIGH", "CRITICAL"} or (score is not None and score >= 7.0)
                       finding = f"{source}: {pkg_name}@{pkg_ver} -> {vid} (severity={db_sev or 'N/A'}, cvss={score_str or 'N/A'})"
                       all_findings.append(finding)
-                      if is_high:
-                          high_or_critical.append(finding)
+                      if db_sev in BLOCKING_SEVERITIES or (score is not None and score >= 7.0):
+                          blocking.append(finding)
+                      elif db_sev in NON_BLOCKING_SEVERITIES or (score is not None and score < 7.0):
+                          pass
+                      else:
+                          unrated.append(finding)
 
           if not all_findings:
               print("No known vulnerabilities detected by osv-scanner.")
@@ -237,12 +248,19 @@ jobs:
           for item in all_findings:
               print(f"  - {item}")
 
-          if high_or_critical:
-              for item in high_or_critical:
+          if blocking or unrated:
+              for item in blocking:
                   print(f"::error::High/Critical advisory: {item}")
+              for item in unrated:
+                  print(f"::error::Unrated advisory (missing severity and CVSS score): {item}")
+              print(
+                  "\nRemediation: upgrade the affected dependency, or if the advisory is low risk or "
+                  "non-shipped, add a documented, time-bounded [[IgnoredVulns]] entry with `id`, "
+                  "`effectiveUntil` (YYYY-MM-DD), and `reason` to `osv-scanner.toml` at the repository root."
+              )
               sys.exit(1)
 
-          print("No High or Critical advisories found.")
+          print("No High, Critical, or unrated advisories found.")
 
   upload-sarif:
     name: Upload SARIF
