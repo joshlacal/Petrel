@@ -7,6 +7,10 @@ name: Reusable Swift gate
         description: 'When to run the bounded dependency gate: pull_request or tag'
         required: true
         type: string
+      macos-lane-set:
+        description: 'Which macOS toolchain lanes to run: pr (shipping only) or full (minimum, shipping, newest-stable)'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -18,72 +22,59 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - lane: minimum
-            runner: xcode-27
-            selection: pinned-minimum
-            evidence-class: stable-release
-            developer-dir: /Applications/Xcode_27.0.app/Contents/Developer
-            xcode-version: '27.0'
-            xcode-build: '27A266a'
-            deployment-target: '18.0'
-            ios-runtime: '27.0'
-            watchos-runtime: '27.0'
-            tvos-runtime: '27.0'
-            visionos-runtime: '27.0'
-          - lane: shipping
-            runner: xcode-27
-            selection: pinned-shipping
-            evidence-class: stable-release
-            developer-dir: /Applications/Xcode_27.1.app/Contents/Developer
-            xcode-version: '27.1'
-            xcode-build: '27A9275'
-            deployment-target: '18.0'
-            ios-runtime: '27.1'
-            watchos-runtime: '27.1'
-            tvos-runtime: '27.1'
-            visionos-runtime: '27.1'
-          - lane: newest-stable
-            runner: xcode-27
-            selection: official-runner-inventory
-            evidence-class: stable-release
-            developer-dir: /Applications/Xcode_27.2.app/Contents/Developer
-            xcode-version: '27.2'
-            xcode-build: '27B52'
-            deployment-target: '18.0'
-            ios-runtime: '27.2'
-            watchos-runtime: '27.2'
-            tvos-runtime: '27.2'
-            visionos-runtime: '27.2'
-    runs-on: ${{ matrix.runner }}
+        lane: ${{ fromJSON(inputs.macos-lane-set == 'pr' && '["shipping"]' || '["minimum", "shipping", "newest-stable"]') }}
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Cache SwiftPM checkouts
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .build/checkouts
-            ~/Library/Caches/org.swift.swiftpm
-          key: ${{ runner.os }}-swiftpm-${{ matrix.xcode-build }}-${{ hashFiles('Package.resolved', 'Package.swift') }}
-          restore-keys: |
-            ${{ runner.os }}-swiftpm-${{ matrix.xcode-build }}-
       - name: Select and verify stable Xcode
         shell: bash
         run: |
           set -euo pipefail
-          export RELEASE_TOOLCHAIN_LANE='${{ matrix.lane }}'
-          export RELEASE_TOOLCHAIN_SELECTION='${{ matrix.selection }}'
-          export RELEASE_EVIDENCE_CLASS='${{ matrix.evidence-class }}'
-          export RELEASE_DEVELOPER_DIR='${{ matrix.developer-dir }}'
-          export RELEASE_XCODE_VERSION='${{ matrix.xcode-version }}'
-          export RELEASE_XCODE_BUILD='${{ matrix.xcode-build }}'
-          export RELEASE_IOS_RUNTIME='${{ matrix.ios-runtime }}'
-          export RELEASE_WATCHOS_RUNTIME='${{ matrix.watchos-runtime }}'
-          export RELEASE_TVOS_RUNTIME='${{ matrix.tvos-runtime }}'
-          export RELEASE_VISIONOS_RUNTIME='${{ matrix.visionos-runtime }}'
+          case '${{ matrix.lane }}' in
+            minimum)
+              export RELEASE_TOOLCHAIN_LANE=minimum
+              export RELEASE_TOOLCHAIN_SELECTION=pinned-minimum
+              export RELEASE_EVIDENCE_CLASS=stable-release
+              export RELEASE_DEVELOPER_DIR=/Applications/Xcode_27.0.app/Contents/Developer
+              export RELEASE_XCODE_VERSION=27.0
+              export RELEASE_XCODE_BUILD='27A266a'
+              export RELEASE_IOS_RUNTIME=27.0
+              export RELEASE_WATCHOS_RUNTIME=27.0
+              export RELEASE_TVOS_RUNTIME=27.0
+              export RELEASE_VISIONOS_RUNTIME=27.0
+              ;;
+            shipping)
+              export RELEASE_TOOLCHAIN_LANE=shipping
+              export RELEASE_TOOLCHAIN_SELECTION=pinned-shipping
+              export RELEASE_EVIDENCE_CLASS=stable-release
+              export RELEASE_DEVELOPER_DIR=/Applications/Xcode_27.1.app/Contents/Developer
+              export RELEASE_XCODE_VERSION=27.1
+              export RELEASE_XCODE_BUILD='27A9275'
+              export RELEASE_IOS_RUNTIME=27.1
+              export RELEASE_WATCHOS_RUNTIME=27.1
+              export RELEASE_TVOS_RUNTIME=27.1
+              export RELEASE_VISIONOS_RUNTIME=27.1
+              ;;
+            newest-stable)
+              export RELEASE_TOOLCHAIN_LANE=newest-stable
+              export RELEASE_TOOLCHAIN_SELECTION=official-runner-inventory
+              export RELEASE_EVIDENCE_CLASS=stable-release
+              export RELEASE_DEVELOPER_DIR=/Applications/Xcode_27.2.app/Contents/Developer
+              export RELEASE_XCODE_VERSION=27.2
+              export RELEASE_XCODE_BUILD='27B52'
+              export RELEASE_IOS_RUNTIME=27.2
+              export RELEASE_WATCHOS_RUNTIME=27.2
+              export RELEASE_TVOS_RUNTIME=27.2
+              export RELEASE_VISIONOS_RUNTIME=27.2
+              ;;
+            *)
+              echo "unknown macOS toolchain lane: ${{ matrix.lane }}" >&2
+              exit 1
+              ;;
+          esac
           source Scripts/activate-release-toolchain.sh
           test "$("$RELEASE_XCRUN" --sdk iphonesimulator --show-sdk-version)" = "$RELEASE_IOS_RUNTIME"
           for name in RELEASE_TOOLCHAIN_LANE RELEASE_TOOLCHAIN_SELECTION RELEASE_EVIDENCE_CLASS \
@@ -101,6 +92,15 @@ jobs:
           /bin/test -x /usr/bin/python3
           Scripts/tests/validate-dependency-requirements-gate-test.sh
           Scripts/tests/validate-dependency-requirements-contract.sh
+      - name: Cache SwiftPM checkouts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .build/checkouts
+            ~/Library/Caches/org.swift.swiftpm
+          key: ${{ runner.os }}-swiftpm-${{ env.RELEASE_XCODE_BUILD }}-${{ hashFiles('Package.resolved', 'Package.swift') }}
+          restore-keys: |
+            ${{ runner.os }}-swiftpm-${{ env.RELEASE_XCODE_BUILD }}-
       - name: Build, test, and reject package-owned warnings
         shell: bash
         run: |
