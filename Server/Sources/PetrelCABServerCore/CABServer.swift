@@ -7,6 +7,16 @@ private enum ProxyHeader {
   static let xForwardedFor = HTTPField.Name("X-Forwarded-For")!
 }
 
+private actor OnceFlag {
+  private var triggered = false
+
+  func triggerIfNeeded() -> Bool {
+    guard !triggered else { return false }
+    triggered = true
+    return true
+  }
+}
+
 /// Request context that captures the peer socket IP address from the underlying
 /// NIO channel so coarse per-IP rate limiting never relies on untrusted headers
 /// unless `trusted_proxy_hops` is explicitly configured.
@@ -34,6 +44,7 @@ public struct CABServer: Sendable {
   let ipRateLimiter: RateLimiter?
   let globalRateLimiter: RateLimiter?
   let rateLimiter: RateLimiter?
+  private let xForwardedForWarningFlag = OnceFlag()
 
   public init(config: ServerConfig) throws {
     self.config = config
@@ -147,6 +158,7 @@ public struct CABServer: Sendable {
     let ipRateLimiter = self.ipRateLimiter
     let globalRateLimiter = self.globalRateLimiter
     let rateLimiter = self.rateLimiter
+    let xForwardedForWarningFlag = self.xForwardedForWarningFlag
 
     // Origin policy is scoped to the assertion endpoint only. /health,
     // JWKS, and client-metadata must stay reachable without an Origin
@@ -168,6 +180,15 @@ public struct CABServer: Sendable {
 
     assertionRoutes.post { request, context -> Response in
       do {
+        if config.trustedProxyHops == 0,
+           request.headers[ProxyHeader.xForwardedFor] != nil,
+           await xForwardedForWarningFlag.triggerIfNeeded()
+        {
+          context.logger.warning(
+            "X-Forwarded-For header received while trusted_proxy_hops is 0; ignoring header and rate-limiting by peer socket address. Set trusted_proxy_hops if running behind a reverse proxy."
+          )
+        }
+
         // Layer 1: Coarse per-client-IP rate limit before DPoP crypto or store writes.
         if let ipRateLimiter {
           let clientIP = CABServer.extractClientIP(

@@ -238,6 +238,119 @@ struct RateLimitedEndpointTests {
     }
   }
 
+  @Test("Logs a warning once when X-Forwarded-For arrives while trusted_proxy_hops is 0")
+  func xForwardedForWarningLoggedOnceWhenUntrusted() async throws {
+    final class RecordingLogHandler: LogHandler, @unchecked Sendable {
+      private let lock = NSLock()
+      private var recorded: [(Logger.Level, String)] = []
+
+      var metadata: Logger.Metadata = [:]
+      var logLevel: Logger.Level = .debug
+
+      subscript(metadataKey key: String) -> Logger.Metadata.Value? {
+        get { metadata[key] }
+        set { metadata[key] = newValue }
+      }
+
+      func log(event: LogEvent) {
+        lock.lock()
+        recorded.append((event.level, event.message.description))
+        lock.unlock()
+      }
+
+      func log(
+        level: Logger.Level,
+        message: Logger.Message,
+        metadata _: Logger.Metadata?,
+        source _: String,
+        file _: String,
+        function _: String,
+        line _: UInt
+      ) {
+        lock.lock()
+        recorded.append((level, message.description))
+        lock.unlock()
+      }
+
+      func warnings(containing substring: String) -> [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return recorded
+          .filter { $0.0 == .warning && $0.1.contains(substring) }
+          .map(\.1)
+      }
+    }
+
+    let untrustedHandler = RecordingLogHandler()
+    let (untrustedConfig, _) = try makeTestConfig {
+      $0.trustedProxyHops = 0
+      $0.rateLimit = RateLimitConfig(
+        requestsPerMinute: 100,
+        ipRequestsPerMinute: 100,
+        globalRequestsPerMinute: 100
+      )
+    }
+    let untrustedServer = try CABServer(config: untrustedConfig)
+    let untrustedApp = Application(
+      router: untrustedServer.buildRouter(),
+      logger: Logger(label: "xff-untrusted-test") { _ in untrustedHandler }
+    )
+    try await untrustedApp.test(.router) { client in
+      for index in 0 ..< 3 {
+        let proof = try makeDPoPProof(
+          key: P256.Signing.PrivateKey(),
+          htu: "https://cab.test/oauth/client-assertion"
+        )
+        var headers: HTTPFields = [
+          .contentType: "application/x-www-form-urlencoded",
+          .dpop: proof,
+        ]
+        headers[HTTPField.Name("X-Forwarded-For")!] = "198.51.100.\(index + 1)"
+        let response = try await client.execute(
+          uri: "/oauth/client-assertion", method: .post,
+          headers: headers,
+          body: ByteBuffer(string: "aud=https://auth.example")
+        )
+        #expect(response.status == .ok)
+      }
+    }
+    #expect(untrustedHandler.warnings(containing: "trusted_proxy_hops").count == 1)
+
+    // When trusted_proxy_hops > 0, no warning should be emitted.
+    let trustedHandler = RecordingLogHandler()
+    let (trustedConfig, _) = try makeTestConfig {
+      $0.trustedProxyHops = 1
+      $0.rateLimit = RateLimitConfig(
+        requestsPerMinute: 100,
+        ipRequestsPerMinute: 100,
+        globalRequestsPerMinute: 100
+      )
+    }
+    let trustedServer = try CABServer(config: trustedConfig)
+    let trustedApp = Application(
+      router: trustedServer.buildRouter(),
+      logger: Logger(label: "xff-trusted-test") { _ in trustedHandler }
+    )
+    try await trustedApp.test(.router) { client in
+      let proof = try makeDPoPProof(
+        key: P256.Signing.PrivateKey(),
+        htu: "https://cab.test/oauth/client-assertion"
+      )
+      var headers: HTTPFields = [
+        .contentType: "application/x-www-form-urlencoded",
+        .dpop: proof,
+      ]
+      headers[HTTPField.Name("X-Forwarded-For")!] = "198.51.100.1"
+      let response = try await client.execute(
+        uri: "/oauth/client-assertion", method: .post,
+        headers: headers,
+        body: ByteBuffer(string: "aud=https://auth.example")
+      )
+      #expect(response.status == .ok)
+    }
+    #expect(trustedHandler.warnings(containing: "trusted_proxy_hops").isEmpty)
+  }
+
   @Test("Global minting budget throttles distributed multi-IP bursts before store writes")
   func globalBudgetEnforcedAcrossIPs() async throws {
     let (config, _) = try makeTestConfig {

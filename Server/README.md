@@ -78,6 +78,14 @@ Set these fields in `config.json`. The last column lists the supported environme
 
 To use `CAB_KEY_PEM_BASE64`: base64-encode your PEM file and pass the string; the server will decode and load it in memory rather than from disk. In env-only deployments (such as Docker), set either `CAB_AUD_ALLOWLIST` or `CAB_ALLOW_ANY_HTTPS_AUD=true` alongside `CAB_CLIENT_ID`, `CAB_PUBLIC_URL`, and `CAB_KEY_PEM_BASE64`.
 
+## Upgrading
+
+If you are upgrading an existing configuration, review these default changes before deploying:
+
+- **`aud_allowlist` is now required at startup.** Existing configs that omit `aud_allowlist` will fail to start. Set `aud_allowlist` (or `CAB_AUD_ALLOWLIST`) to the authorization server issuer URLs you want to mint assertions for. To keep the old behavior of minting for any `https://` audience URL, set `"allow_any_https_aud": true` (or `CAB_ALLOW_ANY_HTTPS_AUD=true`).
+- **`require_nonce` now defaults to `true`.** Clients will receive a `use_dpop_nonce` challenge and retry with a server-issued nonce. To keep the old behavior without nonce challenges, set `"require_nonce": false` (or `CAB_REQUIRE_NONCE=false`). When running multiple CAB server instances with `require_nonce: true`, configure the same `nonce_secret_base64` (or `CAB_NONCE_SECRET_BASE64`) on every instance so a nonce issued by one instance can be verified by another.
+- **Reverse proxies and `trusted_proxy_hops`.** Layered rate limiting is now enabled by default (including `rate_limit.ip_requests_per_minute: 300`; set `"rate_limit": null` to keep the old behavior with rate limiting disabled). With `trusted_proxy_hops` at its default of `0`, `X-Forwarded-For` is ignored and rate limiting keys on the peer socket address, so every client behind a reverse proxy shares one address and one 300-requests-per-minute budget. Set `trusted_proxy_hops` (or `CAB_TRUSTED_PROXY_HOPS`) to the number of trusted proxies in front of the server (for example `1` for a single reverse proxy). The server also logs a warning once if it receives an `X-Forwarded-For` header while `trusted_proxy_hops` is `0`.
+
 ## Signing keys and authorization servers
 
 `active_kid` selects the key the CAB uses for new assertions. The CAB publishes the public keys from its key store at `/.well-known/jwks.json`. When rotating keys, account for assertions already issued and for the authorization server’s key cache. A provider that pins the signing key to a session may require the user to sign in again on the next refresh.

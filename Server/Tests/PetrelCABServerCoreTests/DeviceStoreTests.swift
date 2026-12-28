@@ -124,25 +124,69 @@ struct DeviceStoreTests {
     }
   }
 
-  @Test("When established devices fill total capacity, one-shot keys are dropped instead of evicting established devices")
-  func fullEstablishedTableDropsOneShotKeys() async {
-    let store = InMemoryDeviceStore(deniedJKTs: [], capacity: 3)
+  @Test("When established devices fill their share, one-shot keys stay in the reserved probation share without evicting established devices")
+  func fullEstablishedTableKeepsProbationShareWithoutEvictingEstablished() async {
+    let store = InMemoryDeviceStore(deniedJKTs: [], capacity: 4)
     let base = Date(timeIntervalSince1970: 4_000_000)
+    let establishedCap = await store.establishedCapacityForTesting
+    #expect(establishedCap == 3)
 
-    for i in 0 ..< 3 {
-      await store.record(jkt: "est-\(i)", now: base)
-      await store.record(jkt: "est-\(i)", now: base.addingTimeInterval(1))
+    for i in 0 ..< establishedCap {
+      await store.record(jkt: "est-\(i)", now: base.addingTimeInterval(Double(i)))
+      await store.record(jkt: "est-\(i)", now: base.addingTimeInterval(Double(i) + 0.5))
     }
-    #expect(await store.establishedCountForTesting == 3)
+    #expect(await store.establishedCountForTesting == establishedCap)
     #expect(await store.probationCountForTesting == 0)
 
-    await store.record(jkt: "one-shot", now: base.addingTimeInterval(10))
+    // One-shot keys are admitted into the reserved probation share and only
+    // evict each other, never an established device.
+    await store.record(jkt: "one-shot-1", now: base.addingTimeInterval(10))
+    await store.record(jkt: "one-shot-2", now: base.addingTimeInterval(11))
 
     let snapshot = await store.snapshot()
-    #expect(snapshot.count == 3)
-    #expect(snapshot["one-shot"] == nil)
-    for i in 0 ..< 3 {
-      #expect(snapshot["est-\(i)"] != nil)
+    #expect(snapshot.count == 4)
+    #expect(await store.establishedCountForTesting == 3)
+    #expect(await store.probationCountForTesting == 1)
+    #expect(snapshot["one-shot-1"] == nil)
+    #expect(snapshot["one-shot-2"] != nil)
+    for i in 0 ..< establishedCap {
+      #expect(await store.isEstablished(jkt: "est-\(i)") == true)
     }
+  }
+
+  @Test("Filling established still allows promoting a new device, evicting the longest-idle established entry")
+  func promotionEvictsLongestIdleEstablishedDevice() async {
+    let store = InMemoryDeviceStore(deniedJKTs: [], capacity: 4)
+    let base = Date(timeIntervalSince1970: 5_000_000)
+    let establishedCap = await store.establishedCapacityForTesting
+    #expect(establishedCap == 3)
+
+    // Fill `established` with est-0, est-1, est-2 in order.
+    for i in 0 ..< establishedCap {
+      await store.record(jkt: "est-\(i)", now: base.addingTimeInterval(Double(i)))
+      await store.record(jkt: "est-\(i)", now: base.addingTimeInterval(Double(i) + 0.5))
+    }
+    #expect(await store.establishedCountForTesting == establishedCap)
+
+    // Refresh est-0 so est-1 is now the established entry that has been idle longest.
+    await store.record(jkt: "est-0", now: base.addingTimeInterval(10))
+
+    // A brand-new device arrives: first request enters the reserved probation share,
+    // second request promotes it and evicts est-1 (longest idle).
+    await store.record(jkt: "new-device", now: base.addingTimeInterval(20))
+    #expect(await store.isEstablished(jkt: "new-device") == false)
+    #expect(await store.probationCountForTesting == 1)
+
+    await store.record(jkt: "new-device", now: base.addingTimeInterval(21))
+    #expect(await store.isEstablished(jkt: "new-device") == true)
+    #expect(await store.establishedCountForTesting == establishedCap)
+    #expect(await store.probationCountForTesting == 0)
+
+    let snapshot = await store.snapshot()
+    #expect(snapshot.count == establishedCap)
+    #expect(snapshot["est-1"] == nil)
+    #expect(snapshot["est-0"] != nil)
+    #expect(snapshot["est-2"] != nil)
+    #expect(snapshot["new-device"]?.requestCount == 2)
   }
 }

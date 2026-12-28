@@ -95,12 +95,15 @@ public actor InMemoryDeviceStore: DeviceStore {
   }
 
   /// Returning/active devices (seen at least twice). Never evicted by one-shot
-  /// ephemeral keys entering the probation pool.
+  /// ephemeral keys entering the probation pool, but promotions from probation
+  /// evict the least-recently-used established entry once `establishedCapacity`
+  /// is reached.
   private var established = LRUList()
   /// Newly seen one-shot keys (`requestCount == 1`). Promoted to `established`
   /// on their second recorded request.
   private var probation = LRUList()
   private let capacity: Int
+  private let establishedCapacity: Int
   private let probationCapacity: Int
   private let deniedJKTs: Set<String>
 
@@ -110,8 +113,18 @@ public actor InMemoryDeviceStore: DeviceStore {
     probationCapacity: Int? = nil
   ) {
     self.deniedJKTs = Set(deniedJKTs)
-    self.capacity = capacity
-    self.probationCapacity = min(capacity, max(1, probationCapacity ?? capacity))
+    let clampedCapacity = max(0, capacity)
+    self.capacity = clampedCapacity
+    self.probationCapacity = clampedCapacity == 0
+      ? 0
+      : min(clampedCapacity, max(1, probationCapacity ?? clampedCapacity))
+    // Always reserve a small probation share whenever capacity >= 2 so new
+    // devices can still be admitted and promoted even when `established` is
+    // full.
+    let reservedProbation = clampedCapacity >= 2
+      ? min(clampedCapacity - 1, min(self.probationCapacity, max(1, clampedCapacity / 10)))
+      : 0
+    self.establishedCapacity = clampedCapacity - reservedProbation
   }
 
   public func record(jkt: String, now: Date) {
@@ -123,15 +136,18 @@ public actor InMemoryDeviceStore: DeviceStore {
       return
     }
 
-    // 2. Returning device from probation: promote to established.
+    // 2. Returning device from probation: promote to established, evicting the
+    //    established entry that has been idle longest if at establishedCapacity.
     if let node = probation.nodes[jkt] {
       probation.remove(node)
       node.record.lastSeen = now
       node.record.requestCount += 1
-      if established.count >= capacity {
-        established.evictOldest()
+      while established.count >= establishedCapacity {
+        guard established.evictOldest() != nil else { break }
       }
-      established.append(node)
+      if establishedCapacity > 0 {
+        established.append(node)
+      }
       return
     }
 
@@ -167,6 +183,9 @@ public actor InMemoryDeviceStore: DeviceStore {
     }
     return result
   }
+
+  /// Exposed for tests only — maximum number of promoted established devices.
+  var establishedCapacityForTesting: Int { establishedCapacity }
 
   /// Exposed for tests only — number of promoted established devices.
   var establishedCountForTesting: Int { established.count }
