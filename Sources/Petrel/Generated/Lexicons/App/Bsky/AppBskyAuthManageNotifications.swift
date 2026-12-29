@@ -11,12 +11,12 @@ public enum AppBskyAuthManageNotifications {
     /// `permissionSet.includeScope(audience:)`.
     public static let permissionSet = LexiconPermissionSet(
         nsid: "app.bsky.authManageNotifications",
-        title: "Manage Bluesky Notifications",
-        titleLang: [:],
-        detail: "View and configure notifications for the Bluesky app.",
-        detailLang: [:],
         permissions: [
-            LexiconPermission(resource: "rpc", parameters: ["lxm": ["app.bsky.notification.getPreferences", "app.bsky.notification.getGroupedNotifications", "app.bsky.notification.getUnreadCount", "app.bsky.notification.listActivitySubscriptions", "app.bsky.notification.listNotifications", "app.bsky.notification.putActivitySubscription", "app.bsky.notification.putPreferences", "app.bsky.notification.putPreferencesV2", "app.bsky.notification.registerPush", "app.bsky.notification.unregisterPush", "app.bsky.notification.updateSeen"]], inheritAud: true),
-        ]
+            LexiconPermission(resource: "rpc", fields: ["inheritAud": .bool(true), "lxm": .list([.string("app.bsky.notification.getPreferences"), .string("app.bsky.notification.getGroupedNotifications"), .string("app.bsky.notification.getUnreadCount"), .string("app.bsky.notification.listActivitySubscriptions"), .string("app.bsky.notification.listNotifications"), .string("app.bsky.notification.putActivitySubscription"), .string("app.bsky.notification.putPreferences"), .string("app.bsky.notification.putPreferencesV2"), .string("app.bsky.notification.registerPush"), .string("app.bsky.notification.unregisterPush"), .string("app.bsky.notification.updateSeen")])]),
+        ],
+        title: "Manage Bluesky Notifications",
+        detail: "View and configure notifications for the Bluesky app.",
+        titleLang: [:],
+        detailLang: [:]
     )
 }

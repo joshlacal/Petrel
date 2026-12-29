@@ -468,6 +468,35 @@ struct LexiconSchemaRuleTests {
         #expect(set.grants(publishedAs: "com.unrelated.auth").isEmpty)
     }
 
+    @Test("a permission set supports space grants within its namespace")
+    func permissionSetSpaceGrants() throws {
+        let json = Self.doc(#"""
+        "main":{"type":"permission-set","permissions":[
+          {"type":"permission","resource":"space","spaceType":"org.atgrp.meta","authority":"self","skey":"self","collection":["org.atgrp.about"],"action":["read","create"],"manage":["update"]},
+          {"type":"permission","resource":"space","spaceType":"*","authority":"self"},
+          {"type":"permission","resource":"space","spaceType":"com.other.space","authority":"self"}
+        ]}
+        """#)
+        guard case let .permissionSet(set)? = try LexiconDoc(json: Data(json.utf8)).main else {
+            Issue.record("not a permission set")
+            return
+        }
+        // Wildcard spaceType is ignored; concrete spaceTypes parse.
+        #expect(set.permissions.compactMap(\.grant).count == 2)
+        let grants = set.grants(publishedAs: "org.atgrp.authManageAdmin")
+        #expect(grants.count == 1)
+        if case let .space(space)? = grants.first {
+            #expect(space.spaceType == .nsid("org.atgrp.meta"))
+            #expect(space.authority == .selfAuthority)
+            #expect(space.skey == .recordKey("self"))
+            #expect(space.collection == [.nsid("org.atgrp.about")])
+            #expect(space.action == [.read, .create])
+            #expect(space.manage == [.update])
+        } else {
+            Issue.record("expected space grant")
+        }
+    }
+
     // MARK: Model
 
     @Test("fields the language does not define are tolerated on decode")

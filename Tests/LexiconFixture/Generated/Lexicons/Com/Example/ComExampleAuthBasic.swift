@@ -12,14 +12,14 @@ public enum ComExampleAuthBasic {
     /// `permissionSet.includeScope(audience:)`.
     public static let permissionSet = LexiconPermissionSet(
         nsid: "com.example.authBasic",
-        title: "Widget access",
-        titleLang: ["es": "Acceso a widgets"],
-        detail: "Read and write widget notes.",
-        detailLang: ["es": "Leer y escribir notas de widgets."],
         permissions: [
-            LexiconPermission(resource: "repo", parameters: ["collection": ["com.example.widget.note"], "action": ["create", "update"]], inheritAud: false),
-            LexiconPermission(resource: "rpc", parameters: ["lxm": ["com.example.widget.uploadThing"]], inheritAud: true),
-            LexiconPermission(resource: "hologram", parameters: ["beam": ["wide"]], inheritAud: false),
-        ]
+            LexiconPermission(resource: "repo", fields: ["collection": .list([.string("com.example.widget.note")]), "action": .list([.string("create"), .string("update")])]),
+            LexiconPermission(resource: "rpc", fields: ["lxm": .list([.string("com.example.widget.uploadThing")]), "inheritAud": .bool(true)]),
+            LexiconPermission(resource: "hologram", fields: ["beam": .list([.string("wide")])]),
+        ],
+        title: "Widget access",
+        detail: "Read and write widget notes.",
+        titleLang: ["es": "Acceso a widgets"],
+        detailLang: ["es": "Leer y escribir notas de widgets."]
     )
 }

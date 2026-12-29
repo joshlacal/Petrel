@@ -1,4 +1,5 @@
 import Foundation
+import PetrelOAuthScopes
 
 /// A parsed reference to a Lexicon definition: `nsid`, `nsid#name`, or (when a
 /// base document is known) `#name`.
@@ -300,15 +301,20 @@ struct LexiconSchemaValidator {
             guard !permission.resource.isEmpty else {
                 throw fail(.invalidConstraint, permissionPath + "/resource", "\"resource\" must not be empty")
             }
-            for key in permission.parameters.keys.sorted() {
-                guard let value = permission.parameters[key] else { continue }
+            for key in permission.fields.keys.sorted() {
+                guard let value = permission.fields[key] else { continue }
                 // Permission parameters are scalars or arrays of scalars.
-                let scalars = value.arrayValue ?? [value]
+                let scalars: [LexiconValue]
+                if case let .list(items) = value {
+                    scalars = items
+                } else {
+                    scalars = [value]
+                }
                 for scalar in scalars {
                     switch scalar {
-                    case .string, .integer, .boolean:
+                    case .string, .number, .bool:
                         continue
-                    default:
+                    case .list, .unsupported:
                         throw fail(
                             .invalidFieldType,
                             LexPath.appending(permissionPath, key),

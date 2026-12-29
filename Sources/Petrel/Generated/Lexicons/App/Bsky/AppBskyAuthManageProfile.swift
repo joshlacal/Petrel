@@ -11,12 +11,12 @@ public enum AppBskyAuthManageProfile {
     /// `permissionSet.includeScope(audience:)`.
     public static let permissionSet = LexiconPermissionSet(
         nsid: "app.bsky.authManageProfile",
-        title: "Manage Bluesky Profile",
-        titleLang: [:],
-        detail: "Update profile data, as well as status and public chat visibility.",
-        detailLang: [:],
         permissions: [
-            LexiconPermission(resource: "repo", parameters: ["action": ["create", "update", "delete"], "collection": ["app.bsky.actor.link", "app.bsky.actor.profile", "app.bsky.actor.status", "app.bsky.notification.declaration"]], inheritAud: false),
-        ]
+            LexiconPermission(resource: "repo", fields: ["action": .list([.string("create"), .string("update"), .string("delete")]), "collection": .list([.string("app.bsky.actor.link"), .string("app.bsky.actor.profile"), .string("app.bsky.actor.status"), .string("app.bsky.notification.declaration")])]),
+        ],
+        title: "Manage Bluesky Profile",
+        detail: "Update profile data, as well as status and public chat visibility.",
+        titleLang: [:],
+        detailLang: [:]
     )
 }

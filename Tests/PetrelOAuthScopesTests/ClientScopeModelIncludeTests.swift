@@ -794,8 +794,70 @@ struct ClientScopeModelIncludeTests {
             detail: "Events"
         )
         #expect(decoded == built)
-        let alias: ATProtoPermissionSet = built
-        #expect(alias == decoded)
+    }
+
+    @Test("canonical permission-set helpers preserve strict scalar vs list semantics and Hashable conformance")
+    func canonicalHelpers() {
+        let validRepo = LexiconPermission(resource: "repo", fields: [
+            "collection": .list([.string("com.example.post")]),
+            "action": .list([.string("create")]),
+        ])
+        let scalarRepo = LexiconPermission(resource: "repo", fields: [
+            "collection": .string("com.example.post"),
+            "action": .string("create"),
+        ])
+        let rpcInherit = LexiconPermission(resource: "rpc", fields: [
+            "lxm": .list([.string("com.example.list")]),
+            "inheritAud": .bool(true),
+        ])
+        let rpcFixed = LexiconPermission(resource: "rpc", fields: [
+            "lxm": .list([.string("com.example.list")]),
+            "aud": .string("*"),
+        ])
+        let rpcListAud = LexiconPermission(resource: "rpc", fields: [
+            "lxm": .list([.string("com.example.list")]),
+            "aud": .list([.string("*")]),
+        ])
+
+        #expect(validRepo.collections == ["com.example.post"])
+        #expect(validRepo.actions == ["create"])
+        #expect(scalarRepo.collections.isEmpty)
+        #expect(scalarRepo.actions.isEmpty)
+        #expect(rpcInherit.methods == ["com.example.list"])
+        #expect(rpcInherit.inheritAud)
+        #expect(rpcInherit.audience == nil)
+        #expect(rpcFixed.audience == "*")
+        #expect(!rpcFixed.inheritAud)
+        #expect(rpcListAud.audience == nil)
+
+        let withNSID = LexiconPermissionSet(
+            nsid: "com.example.authBasic",
+            permissions: [validRepo, rpcInherit],
+            title: "Basic",
+            detail: "Detail",
+            titleLang: ["pt-BR": "Básico (BR)", "es": "Básico"],
+            detailLang: ["es": "Detalle"]
+        )
+        #expect(withNSID.requiresAudience)
+        #expect(withNSID.includeScope() == "include:com.example.authBasic")
+        #expect(
+            withNSID.includeScope(audience: "did:web:api.example.com#svc")
+                == "include:com.example.authBasic?aud=did:web:api.example.com%23svc"
+        )
+        #expect(withNSID.title(for: "pt-br") == "Básico (BR)")
+        #expect(withNSID.title(for: "es-MX") == "Básico")
+        #expect(withNSID.detail(for: "ES") == "Detalle")
+
+        let withoutNSID = LexiconPermissionSet(permissions: [validRepo, rpcFixed])
+        #expect(!withoutNSID.requiresAudience)
+        #expect(withoutNSID.includeScope() == nil)
+        #expect(
+            withoutNSID.includeScope(nsid: "com.example.authFixed", audience: "did:web:api.example.com#svc")
+                == "include:com.example.authFixed?aud=did:web:api.example.com%23svc"
+        )
+
+        let hashed: Set<LexiconPermissionSet> = [withNSID, withoutNSID, withNSID]
+        #expect(hashed.count == 2)
     }
 
     @Test(

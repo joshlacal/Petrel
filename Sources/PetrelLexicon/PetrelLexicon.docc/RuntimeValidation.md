@@ -301,9 +301,9 @@ A `permission-set` definition is kept as written, because the set of
 resources and parameters is expected to grow. Interpreting it is a separate,
 deliberately conservative step: `grants(publishedAs:)` returns only the
 declarations a service may act on. A declaration is dropped when its resource
-is not `repo` or `rpc`, when it carries a parameter this version does not
+is not `repo`, `rpc`, or `space`, when it carries a parameter this version does not
 know, when a parameter is malformed or uses a wildcard, and when it names a
-collection or endpoint outside the namespace of the set's own NSID.
+collection, endpoint, or space type outside the namespace of the set's own NSID.
 
 <!-- compile-example: lexicon-permission-set -->
 ```swift
@@ -322,6 +322,8 @@ func describeGrants(catalog: LexiconCatalog) -> [String] {
         case let .rpc(methods, inheritAudience):
             // Calls to `methods`, against any audience or the inherited one.
             granted.append("rpc \(methods) \(inheritAudience ? "inherited audience" : "any audience")")
+        case let .space(space):
+            granted.append("space \(space.spaceType.stringValue)")
         }
     }
     return granted

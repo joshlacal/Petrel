@@ -13,17 +13,17 @@ public enum ExampleLexiconPermissionset {
     /// `permissionSet.includeScope(audience:)`.
     public static let permissionSet = LexiconPermissionSet(
         nsid: "example.lexicon.permissionset",
-        title: "Example for Moderation",
-        titleLang: [:],
-        detail: "Create moderation reports",
-        detailLang: [:],
         permissions: [
-            LexiconPermission(resource: "repo", parameters: ["collection": ["com.example.calendar.event", "com.example.calendar.rsvp"], "action": ["delete", "create"]], inheritAud: false),
-            LexiconPermission(resource: "repo", parameters: ["collection": ["com.example.calendar.event", "app.bsky.feed.post"], "action": ["create", "update", "delete"]], inheritAud: false),
-            LexiconPermission(resource: "repo", parameters: ["collection": ["com.example.calendar.eventV2"], "action": ["create"]], inheritAud: false),
-            LexiconPermission(resource: "rpc", parameters: ["lxm": ["com.example.calendar.listEvents"], "aud": ["*"]], inheritAud: false),
-            LexiconPermission(resource: "rpc", parameters: ["lxm": ["*"]], inheritAud: true),
-            LexiconPermission(resource: "rpc", parameters: ["lxm": ["com.example.calendar.listEvents"]], inheritAud: true),
-        ]
+            LexiconPermission(resource: "repo", fields: ["collection": .list([.string("com.example.calendar.event"), .string("com.example.calendar.rsvp")]), "action": .list([.string("delete"), .string("create")])]),
+            LexiconPermission(resource: "repo", fields: ["collection": .list([.string("com.example.calendar.event"), .string("app.bsky.feed.post")]), "action": .list([.string("create"), .string("update"), .string("delete")])]),
+            LexiconPermission(resource: "repo", fields: ["collection": .list([.string("com.example.calendar.eventV2")]), "action": .list([.string("create")])]),
+            LexiconPermission(resource: "rpc", fields: ["lxm": .list([.string("com.example.calendar.listEvents")]), "aud": .string("*")]),
+            LexiconPermission(resource: "rpc", fields: ["lxm": .list([.string("*")]), "inheritAud": .bool(true)]),
+            LexiconPermission(resource: "rpc", fields: ["lxm": .list([.string("com.example.calendar.listEvents")]), "inheritAud": .bool(true)]),
+        ],
+        title: "Example for Moderation",
+        detail: "Create moderation reports",
+        titleLang: ["fr": "Example for Modération"],
+        detailLang: ["fr-FR": "Créer des rapports de modération"]
     )
 }
