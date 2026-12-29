@@ -18,7 +18,7 @@ jobs:
     name: Sync and open PR
     timeout-minutes: 45
     runs-on: ubuntu-24.04
-    container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4
+    container: swift:6.4.2-noble@sha256:97b9d09f1e922ee794067ea8eec4874083c97d2d5027a6a409e398d82ebca016
     env:
       RELEASE_SWIFT: /usr/bin/swift
       SWIFTFORMAT_VERSION: '0.61.1'
@@ -55,9 +55,9 @@ jobs:
           path: |
             SwiftGenerator/.build
             ~/.cache/org.swift.swiftpm
-          key: ${{ runner.os }}-generator-6.4.2-${{ hashFiles('SwiftGenerator/Package.resolved', 'SwiftGenerator/Package.swift') }}
+          key: ${{ runner.os }}-generator-6.4.2-noble-${{ hashFiles('SwiftGenerator/Package.resolved', 'SwiftGenerator/Package.swift') }}
           restore-keys: |
-            ${{ runner.os }}-generator-6.4.2-
+            ${{ runner.os }}-generator-6.4.2-noble-
       - name: Verify pinned Swift and configure git safe.directory
         shell: bash
         run: |

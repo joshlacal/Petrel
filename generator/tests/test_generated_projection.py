@@ -1769,7 +1769,7 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
 
         linux_generator_ordered_fragments = (
             "runs-on: ubuntu-24.04",
-            "container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4",
+            "container: swift:6.4.2-noble@sha256:97b9d09f1e922ee794067ea8eec4874083c97d2d5027a6a409e398d82ebca016",
             "RELEASE_SWIFT: /usr/bin/swift",
             "SWIFTFORMAT_VERSION: '0.61.1'",
             "SWIFTFORMAT_LINUX_SHA256: '7bc8706e3fd51963f1f29eb99098ebdf482f3497fa527c68e6cf75cbee29c77a'",
