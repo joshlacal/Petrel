@@ -74,7 +74,7 @@ done
 }
 
 /usr/bin/ruby - "$WORKFLOW" "$SWIFT_WORKFLOW" "$SWIFT_GATE_WORKFLOW" "$DOCC_WORKFLOW" \
-  "$WORKFLOW_DIRECTORY" "$ACTIONS_DIRECTORY" "$ACTIVATE_RELEASE_TOOLCHAIN" "$VERIFY_GENERATOR_DETERMINISM" <<'RUBY'
+  "$WORKFLOW_DIRECTORY" "$ACTIONS_DIRECTORY" "$ACTIVATE_RELEASE_TOOLCHAIN" "$VERIFY_GENERATOR_DETERMINISM" "$ROOT" <<'RUBY'
 require "psych"
 require "digest"
 require "json"
@@ -102,6 +102,7 @@ workflow_directory = ARGV.fetch(4)
 actions_directory = ARGV.fetch(5)
 activation_path = ARGV.fetch(6)
 verify_generator_determinism_path = ARGV.fetch(7)
+repo_root = ARGV.fetch(8)
 source = File.binread(workflow_path)
 swift_source = File.binread(swift_workflow_path)
 swift_gate_source = File.binread(swift_gate_path)
@@ -646,6 +647,114 @@ generator_regen_run_source = generator_regen_diff.fetch("steps").map do |step|
 end.join("\n")
 fail!("generator.yml regen-diff must execute Scripts/verify-generator-determinism.sh") unless
   generator_regen_run_source.include?("Scripts/verify-generator-determinism.sh")
+
+generator_push_paths = generator_workflow.dig("on", "push", "paths")
+generator_pr_paths = generator_workflow.dig("on", "pull_request", "paths")
+fail!("generator.yml push.paths must be a non-empty array of strings") unless
+  generator_push_paths.is_a?(Array) && !generator_push_paths.empty? && generator_push_paths.all? { |entry| entry.is_a?(String) }
+fail!("generator.yml pull_request.paths must be a non-empty array of strings") unless
+  generator_pr_paths.is_a?(Array) && !generator_pr_paths.empty? && generator_pr_paths.all? { |entry| entry.is_a?(String) }
+fail!("generator.yml push.paths and pull_request.paths must be identical") unless
+  generator_push_paths == generator_pr_paths
+fail!("generator.yml paths must not contain duplicate entries") unless
+  generator_push_paths.uniq == generator_push_paths
+
+forbidden_generator_paths = [
+  "kotlin/**",
+  "lexicons/**",
+  "rust/**",
+  "rust/petrel-api/**",
+  "rust/petrel-lexicon/**",
+  "rust/petrel-ozone/**",
+  "rust/petrel-groups/**",
+  "rust/petrel-lexicon-fixture/**",
+]
+forbidden_generator_paths.each do |forbidden|
+  fail!("generator.yml must not watch broad or nonexistent path #{forbidden.inspect}") if
+    generator_push_paths.include?(forbidden) || generator_pr_paths.include?(forbidden)
+end
+
+path_covers_file = lambda do |paths, file_path|
+  paths.include?(file_path) || paths.any? do |pattern|
+    pattern.end_with?("/**") && file_path.start_with?(pattern.delete_suffix("**"))
+  end
+end
+path_covers_directory = lambda do |paths, dir_path|
+  normalized = dir_path.chomp("/")
+  paths.include?("#{normalized}/**") || paths.any? do |pattern|
+    pattern.end_with?("/**") && "#{normalized}/".start_with?(pattern.delete_suffix("**"))
+  end
+end
+
+generator_manifests = [
+  "generator/manifests/petrel-core.json",
+  "generator/manifests/petrel-ozone.json",
+  "generator/manifests/petrel-groups.json",
+  "generator/manifests/petrel-groups-internal.json",
+  "Tests/LexiconFixture/lexgen.json",
+]
+derived_output_globs = []
+derived_input_dirs = []
+generator_manifests.each do |manifest_relative|
+  manifest_abs = File.join(repo_root, manifest_relative)
+  fail!("generator manifest is missing: #{manifest_relative}") unless File.file?(manifest_abs)
+  manifest = JSON.parse(File.binread(manifest_abs))
+  fail!("generator manifest must be a JSON object: #{manifest_relative}") unless manifest.is_a?(Hash)
+  fail!("generator.yml must cover manifest #{manifest_relative.inspect}") unless
+    path_covers_file.call(generator_push_paths, manifest_relative)
+
+  lexicons = manifest["lexicons"]
+  if lexicons.is_a?(Hash)
+    [lexicons["emit"], lexicons["reference"]].each do |entries|
+      next unless entries.is_a?(Array)
+      entries.each do |entry|
+        next unless entry.is_a?(String) && !entry.empty? && !entry.include?(":")
+        derived_input_dirs << entry.chomp("/")
+      end
+    end
+  end
+
+  [
+    manifest.dig("swift", "output"),
+    manifest.dig("swift", "lexicon_documents", "output"),
+    manifest.dig("kotlin", "output"),
+    manifest.dig("rust", "output"),
+    manifest.dig("rust", "lexicon_documents", "output"),
+  ].each do |output_dir|
+    next unless output_dir.is_a?(String) && !output_dir.empty?
+    derived_output_globs << "#{output_dir.chomp('/')}/**"
+  end
+end
+
+derived_input_dirs.uniq.each do |input_dir|
+  fail!("generator.yml must cover manifest lexicon input #{input_dir.inspect}") unless
+    path_covers_directory.call(generator_push_paths, input_dir)
+end
+
+derived_output_globs.uniq.each do |output_glob|
+  fail!("generator.yml must include manifest-derived generated output #{output_glob.inspect}") unless
+    generator_push_paths.include?(output_glob)
+end
+
+required_generator_support_paths = [
+  "generator/**",
+  "SwiftGenerator/**",
+  "run.py",
+  "Scripts/regenerate-generated.sh",
+  "Scripts/verify-generator-determinism.sh",
+  "Scripts/activate-release-toolchain.sh",
+  "Scripts/bootstrap-generator-environment.sh",
+  "Scripts/verify-generator-environment.sh",
+  "Scripts/bootstrap-release-tools.sh",
+  ".github/actions/setup-generator-tools/**",
+  ".github/workflows/generator.yml",
+  "Mintfile",
+  ".swiftformat",
+]
+required_generator_support_paths.each do |support_path|
+  fail!("generator.yml must include generator support path #{support_path.inspect}") unless
+    generator_push_paths.include?(support_path)
+end
 
 # Each projection must reject both changed tracked files and new untracked files.
 [

@@ -13,6 +13,8 @@ make_fixture() {
   mkdir -p \
     "$fixture/Scripts/tests" \
     "$fixture/Tests/ReleaseScripts" \
+    "$fixture/Tests/LexiconFixture" \
+    "$fixture/generator/manifests" \
     "$fixture/.github/workflows" \
     "$fixture/.github/actions"
   for relative in \
@@ -44,6 +46,14 @@ make_fixture() {
   done
   cp "$ROOT"/.github/workflows/*.yml "$fixture/.github/workflows/"
   cp -R "$ROOT"/.github/actions/* "$fixture/.github/actions/"
+  for relative in \
+    generator/manifests/petrel-core.json \
+    generator/manifests/petrel-ozone.json \
+    generator/manifests/petrel-groups.json \
+    generator/manifests/petrel-groups-internal.json \
+    Tests/LexiconFixture/lexgen.json; do
+    cp "$ROOT/$relative" "$fixture/$relative"
+  done
   "$fixture/Scripts/verify-release-workflow-topology.sh"
 }
 
@@ -1050,5 +1060,73 @@ abort "lint swiftformat runner fixture did not match" unless source.include?(rev
 File.binwrite(path, source.sub(reviewed, reviewed.sub("ubuntu-24.04", "xcode-27")))
 RUBY
 expect_failure "$fixture" 'lint swiftformat runner must be ubuntu-24.04'
+
+for omitted_output in \
+  'Sources/PetrelOzone/Generated/**' \
+  'kotlin/ozone/src/main/kotlin/blue/catbird/petrel/generated/**' \
+  'rust/petrel-ozone/src/generated/**'; do
+  slug=$(printf '%s' "$omitted_output" | tr -cs 'A-Za-z0-9' '-')
+  fixture=$TMP/generator-omitted-output-$slug
+  make_fixture "$fixture"
+  /usr/bin/ruby - "$fixture/.github/workflows/generator.yml" "$omitted_output" <<'RUBY'
+path, omitted = ARGV
+source = File.binread(path)
+line = "      - '#{omitted}'\n"
+abort "generator omitted output fixture did not match #{omitted.inspect}" unless source.scan(line).length == 2
+File.binwrite(path, source.gsub(line, ""))
+RUBY
+  expect_failure "$fixture" "generator.yml must include manifest-derived generated output \"$omitted_output\""
+done
+
+fixture=$TMP/generator-omitted-fixture-lexicons
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/generator.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+line = "      - 'Tests/LexiconFixture/lexicons/**'\n"
+abort "generator omitted fixture lexicons did not match" unless source.scan(line).length == 2
+File.binwrite(path, source.gsub(line, ""))
+RUBY
+expect_failure "$fixture" 'generator.yml must cover manifest lexicon input "Tests/LexiconFixture/lexicons"'
+
+fixture=$TMP/generator-omitted-swiftformat
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/generator.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+line = "      - '.swiftformat'\n"
+abort "generator omitted swiftformat did not match" unless source.scan(line).length == 2
+File.binwrite(path, source.gsub(line, ""))
+RUBY
+expect_failure "$fixture" 'generator.yml must include generator support path ".swiftformat"'
+
+fixture=$TMP/generator-push-pr-paths-drift
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/generator.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+line = "      - '.swiftformat'\n"
+abort "generator push/pr drift fixture did not match" unless source.scan(line).length == 2
+File.binwrite(path, source.sub(line, ""))
+RUBY
+expect_failure "$fixture" 'generator.yml push.paths and pull_request.paths must be identical'
+
+for forbidden_glob in \
+  'kotlin/**' \
+  'lexicons/**' \
+  'rust/petrel-api/**' \
+  'rust/petrel-groups/**'; do
+  slug=$(printf '%s' "$forbidden_glob" | tr -cs 'A-Za-z0-9' '-')
+  fixture=$TMP/generator-forbidden-glob-$slug
+  make_fixture "$fixture"
+  /usr/bin/ruby - "$fixture/.github/workflows/generator.yml" "$forbidden_glob" <<'RUBY'
+path, forbidden = ARGV
+source = File.binread(path)
+anchor = "      - 'generator/**'\n"
+abort "generator forbidden glob fixture did not match" unless source.scan(anchor).length == 2
+File.binwrite(path, source.gsub(anchor, anchor + "      - '#{forbidden}'\n"))
+RUBY
+  expect_failure "$fixture" "generator.yml must not watch broad or nonexistent path \"$forbidden_glob\""
+done
 
 echo "workflow topology negative contracts: PASS"
