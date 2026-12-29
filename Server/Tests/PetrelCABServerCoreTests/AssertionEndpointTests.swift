@@ -55,6 +55,7 @@ struct AssertionEndpointTests {
       let response = try await postAssertion(client, proof: proof)
       #expect(response.status == .ok)
       #expect(response.headers[.cacheControl] == "no-store")
+      #expect(response.headers[.dpopNonce] == nil)
 
       struct Body: Decodable {
         let clientId: String
@@ -183,6 +184,15 @@ struct AssertionEndpointTests {
         client, proof: try makeDPoPProof(key: deviceKey, htu: endpointHTU, nonce: nonce)
       )
       #expect(retry.status == .ok)
+      let freshNonce = try #require(retry.headers[.dpopNonce])
+      #expect(server.nonceService.isValid(freshNonce))
+
+      let followUp = try await postAssertion(
+        client, proof: try makeDPoPProof(key: deviceKey, htu: endpointHTU, nonce: freshNonce)
+      )
+      #expect(followUp.status == .ok)
+      let rotatedNonce = try #require(followUp.headers[.dpopNonce])
+      #expect(server.nonceService.isValid(rotatedNonce))
     }
   }
 

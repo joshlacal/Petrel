@@ -241,3 +241,126 @@ struct ClientAssertionFetchTests {
         #expect(error.errorDescription?.contains("HTTP 403") == true)
     }
 }
+
+extension ClientAssertionFetchTests {
+    private func decodedProofNonce(from request: URLRequest) throws -> String? {
+        let proof = try #require(request.value(forHTTPHeaderField: "DPoP"))
+        return try decodeProofPayload(proof)["nonce"] as? String
+    }
+
+    private func mockSuccessResponse(
+        for request: URLRequest,
+        assertion: String = "a.b.c",
+        nonce: String? = nil
+    ) -> (HTTPURLResponse, Data) {
+        let headers = nonce.map { ["DPoP-Nonce": $0] }
+        let body = #"{"client_id":"cid","client_assertion":"\#(assertion)"}"#
+        return (
+            HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: headers)!,
+            Data(body.utf8)
+        )
+    }
+
+    private func mockNonceChallengeResponse(
+        for request: URLRequest,
+        nonce: String
+    ) -> (HTTPURLResponse, Data) {
+        let error = #"{"error":"use_dpop_nonce","error_description":"nonce required"}"#
+        return (
+            HTTPURLResponse(
+                url: request.url!, statusCode: 400, httpVersion: nil,
+                headerFields: ["DPoP-Nonce": nonce, "Content-Type": "application/json"]
+            )!,
+            Data(error.utf8)
+        )
+    }
+
+    @Test("Reuses cached nonce from prior 400 challenge in a single round-trip")
+    func reusesCachedNonceFromPriorChallenge() async throws {
+        let strategy = makeStrategy(namespace: "test.cab.nonce.reuse", session: makeMockSession())
+        let captured = Mutex<[URLRequest]>([])
+        MockURLProtocol.setHandler { request in
+            let index = captured.withLock { requests -> Int in
+                requests.append(request)
+                return requests.count
+            }
+            if index == 1 {
+                return mockNonceChallengeResponse(for: request, nonce: "server-nonce-1")
+            }
+            return mockSuccessResponse(for: request)
+        }
+        defer { MockURLProtocol.setHandler(nil) }
+
+        let key = P256.Signing.PrivateKey()
+        let first = try await strategy.fetchClientAssertion(aud: "https://auth.pds.test", ephemeralKey: key)
+        let second = try await strategy.fetchClientAssertion(aud: "https://auth.pds.test", ephemeralKey: key)
+        #expect(first.clientAssertion == "a.b.c")
+        #expect(second.clientAssertion == "a.b.c")
+
+        let requests = captured.withLock { $0 }
+        try #require(requests.count == 3)
+        #expect(try decodedProofNonce(from: requests[0]) == nil)
+        #expect(try decodedProofNonce(from: requests[1]) == "server-nonce-1")
+        #expect(try decodedProofNonce(from: requests[2]) == "server-nonce-1")
+    }
+
+    @Test("Rotates cached nonce from 200 OK DPoP-Nonce headers")
+    func rotatesCachedNonceFromSuccessResponse() async throws {
+        let strategy = makeStrategy(namespace: "test.cab.nonce.rotate", session: makeMockSession())
+        let captured = Mutex<[URLRequest]>([])
+        MockURLProtocol.setHandler { request in
+            let index = captured.withLock { requests -> Int in
+                requests.append(request)
+                return requests.count
+            }
+            return mockSuccessResponse(for: request, nonce: "fresh-nonce-\(index)")
+        }
+        defer { MockURLProtocol.setHandler(nil) }
+
+        let key = P256.Signing.PrivateKey()
+        _ = try await strategy.fetchClientAssertion(aud: "https://auth.pds.test", ephemeralKey: key)
+        _ = try await strategy.fetchClientAssertion(aud: "https://auth.pds.test", ephemeralKey: key)
+        _ = try await strategy.fetchClientAssertion(aud: "https://auth.pds.test", ephemeralKey: key)
+
+        let requests = captured.withLock { $0 }
+        try #require(requests.count == 3)
+        #expect(try decodedProofNonce(from: requests[0]) == nil)
+        #expect(try decodedProofNonce(from: requests[1]) == "fresh-nonce-1")
+        #expect(try decodedProofNonce(from: requests[2]) == "fresh-nonce-2")
+    }
+
+    @Test("Recovers transparently from an expired cached nonce via a single retry")
+    func recoversFromExpiredCachedNonce() async throws {
+        let strategy = makeStrategy(namespace: "test.cab.nonce.expired", session: makeMockSession())
+        let captured = Mutex<[URLRequest]>([])
+        MockURLProtocol.setHandler { request in
+            let index = captured.withLock { requests -> Int in
+                requests.append(request)
+                return requests.count
+            }
+            switch index {
+            case 1:
+                return mockSuccessResponse(for: request, assertion: "a.b.1", nonce: "stale-nonce")
+            case 2:
+                return mockNonceChallengeResponse(for: request, nonce: "rotated-nonce")
+            default:
+                return mockSuccessResponse(for: request, assertion: "a.b.\(index)")
+            }
+        }
+        defer { MockURLProtocol.setHandler(nil) }
+
+        let key = P256.Signing.PrivateKey()
+        _ = try await strategy.fetchClientAssertion(aud: "https://auth.pds.test", ephemeralKey: key)
+        let recovered = try await strategy.fetchClientAssertion(aud: "https://auth.pds.test", ephemeralKey: key)
+        let warm = try await strategy.fetchClientAssertion(aud: "https://auth.pds.test", ephemeralKey: key)
+        #expect(recovered.clientAssertion == "a.b.3")
+        #expect(warm.clientAssertion == "a.b.4")
+
+        let requests = captured.withLock { $0 }
+        try #require(requests.count == 4)
+        #expect(try decodedProofNonce(from: requests[0]) == nil)
+        #expect(try decodedProofNonce(from: requests[1]) == "stale-nonce")
+        #expect(try decodedProofNonce(from: requests[2]) == "rotated-nonce")
+        #expect(try decodedProofNonce(from: requests[3]) == "rotated-nonce")
+    }
+}

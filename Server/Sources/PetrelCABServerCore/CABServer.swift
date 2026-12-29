@@ -283,6 +283,9 @@ public struct CABServer: Sendable {
           body, from: request, context: context
         )
         response.headers[.cacheControl] = "no-store"
+        if config.requireNonce {
+          response.headers[.dpopNonce] = nonceService.issue()
+        }
         return response
       } catch let error as CABRequestError {
         if error.error != "use_dpop_nonce" {
