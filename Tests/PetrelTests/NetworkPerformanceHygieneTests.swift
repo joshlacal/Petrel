@@ -565,109 +565,20 @@ struct NetworkPerformanceHygieneTests {
         }
     }
 
-    private final class BlockingDecodeGate: Sendable {
-        let entered = AsyncBarrier()
-        private let releaseSemaphore = DispatchSemaphore(value: 0)
-        private let finished = Mutex<Bool>(false)
-
-        func waitForRelease() {
-            entered.signal()
-            _ = releaseSemaphore.wait(timeout: .now() + 5)
-            finished.withLock { $0 = true }
-        }
-
-        func release() {
-            releaseSemaphore.signal()
-        }
-
-        var isFinished: Bool {
-            finished.withLock { $0 }
-        }
-    }
-
-    private static let blockingDecodeGate = Mutex<BlockingDecodeGate?>(nil)
-
-    private struct BlockingDecodeMessage: Codable, Sendable {
-        let seq: Int
-        let time: Date
-
-        private enum CodingKeys: String, CodingKey {
-            case seq
-            case time
-        }
-
-        init(from decoder: any Decoder) throws {
-            let container = try decoder.container(keyedBy: CodingKeys.self)
-            seq = try container.decode(Int.self, forKey: .seq)
-            time = try container.decode(Date.self, forKey: .time)
-            if let gate = NetworkPerformanceHygieneTests.blockingDecodeGate.withLock({ $0 }) {
-                gate.waitForRelease()
-            }
-        }
-    }
-
     @Test("Step 7b: WebSocket subscription receive and decode loop does not block NetworkService actor")
     func subscriptionReceiveAndDecodeDoesNotBlockNetworkServiceActor() async throws {
         try await withSerializedStorageOverrideTest {
-            let headerCBOR: CBOR = .map([
-                .utf8String("op"): .unsignedInt(1),
-                .utf8String("t"): .utf8String("#commit"),
-            ])
-            let payloadCBOR: CBOR = .map([
-                .utf8String("seq"): .unsignedInt(7),
-                .utf8String("time"): .utf8String("2026-12-10T12:34:56Z"),
-            ])
-            let frameBytes = Data(headerCBOR.encode() + payloadCBOR.encode())
-
-            final class MockBlockingReceiveWebSocketTask: WebSocketTaskProtocol, Sendable {
-                private let frameData: Data
-                private let callCount = Mutex<Int>(0)
-                let secondReceiveEntered = AsyncBarrier()
-                let receiveTaskCancelled = AsyncBarrier()
-                let webSocketCancelled = AsyncBarrier()
-
-                init(frameData: Data) {
-                    self.frameData = frameData
-                }
-
-                func resume() {}
-
-                func receive() async throws -> URLSessionWebSocketTask.Message {
-                    let count = callCount.withLock { current -> Int in
-                        current += 1
-                        return current
-                    }
-                    if count == 1 {
-                        return .data(frameData)
-                    }
-                    secondReceiveEntered.signal()
-                    return try await withTaskCancellationHandler {
-                        try await Task.sleep(nanoseconds: 5_000_000_000)
-                        throw URLError(.cancelled)
-                    } onCancel: {
-                        receiveTaskCancelled.signal()
-                    }
-                }
-
-                func cancel(with closeCode: URLSessionWebSocketTask.CloseCode, reason: Data?) {
-                    webSocketCancelled.signal()
-                }
-            }
-
             let gate = BlockingDecodeGate()
-            Self.blockingDecodeGate.withLock { $0 = gate }
-            let mockTask = MockBlockingReceiveWebSocketTask(frameData: frameBytes)
+            blockingDecodeGate.withLock { $0 = gate }
+            let mockTask = MockBlockingReceiveWebSocketTask(frameData: makeBlockingDecodeFrame())
 
             NetworkService.dnsResolverOverride = { host in
-                if host == "pds.example.com" {
-                    return ["93.184.216.34"]
-                }
-                return nil
+                host == "pds.example.com" ? ["93.184.216.34"] : nil
             }
             NetworkService.webSocketTaskOverride = { _ in mockTask }
             defer {
                 gate.release()
-                Self.blockingDecodeGate.withLock { $0 = nil }
+                blockingDecodeGate.withLock { $0 = nil }
                 NetworkService.dnsResolverOverride = nil
                 NetworkService.webSocketTaskOverride = nil
             }
@@ -1153,3 +1064,93 @@ struct NetworkPerformanceHygieneTests {
         #expect(!delegate.contextManager.hasAnyLimitExceeded())
     }
 }
+
+#if DEBUG
+    private final class BlockingDecodeGate: Sendable {
+        let entered = AsyncBarrier()
+        private let releaseSemaphore = DispatchSemaphore(value: 0)
+        private let finished = Mutex<Bool>(false)
+
+        func waitForRelease() {
+            entered.signal()
+            _ = releaseSemaphore.wait(timeout: .now() + 5)
+            finished.withLock { $0 = true }
+        }
+
+        func release() {
+            releaseSemaphore.signal()
+        }
+
+        var isFinished: Bool {
+            finished.withLock { $0 }
+        }
+    }
+
+    private let blockingDecodeGate = Mutex<BlockingDecodeGate?>(nil)
+
+    private struct BlockingDecodeMessage: Codable, Sendable {
+        let seq: Int
+        let time: Date
+
+        private enum CodingKeys: String, CodingKey {
+            case seq
+            case time
+        }
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            seq = try container.decode(Int.self, forKey: .seq)
+            time = try container.decode(Date.self, forKey: .time)
+            if let gate = blockingDecodeGate.withLock({ $0 }) {
+                gate.waitForRelease()
+            }
+        }
+    }
+
+    private final class MockBlockingReceiveWebSocketTask: WebSocketTaskProtocol, Sendable {
+        private let frameData: Data
+        private let callCount = Mutex<Int>(0)
+        let secondReceiveEntered = AsyncBarrier()
+        let receiveTaskCancelled = AsyncBarrier()
+        let webSocketCancelled = AsyncBarrier()
+
+        init(frameData: Data) {
+            self.frameData = frameData
+        }
+
+        func resume() {}
+
+        func receive() async throws -> URLSessionWebSocketTask.Message {
+            let count = callCount.withLock { current -> Int in
+                current += 1
+                return current
+            }
+            if count == 1 {
+                return .data(frameData)
+            }
+            secondReceiveEntered.signal()
+            return try await withTaskCancellationHandler {
+                try await Task.sleep(nanoseconds: 5_000_000_000)
+                throw URLError(.cancelled)
+            } onCancel: {
+                receiveTaskCancelled.signal()
+            }
+        }
+
+        func cancel(with closeCode: URLSessionWebSocketTask.CloseCode, reason: Data?) {
+            webSocketCancelled.signal()
+        }
+    }
+
+    private func makeBlockingDecodeFrame() -> Data {
+        let headerCBOR: CBOR = .map([
+            .utf8String("op"): .unsignedInt(1),
+            .utf8String("t"): .utf8String("#commit"),
+        ])
+        let payloadCBOR: CBOR = .map([
+            .utf8String("seq"): .unsignedInt(7),
+            .utf8String("time"): .utf8String("2026-12-10T12:34:56Z"),
+        ])
+        return Data(headerCBOR.encode() + payloadCBOR.encode())
+    }
+#endif

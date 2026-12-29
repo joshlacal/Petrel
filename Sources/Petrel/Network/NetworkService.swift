@@ -3348,94 +3348,12 @@ public actor NetworkService: NetworkServiceProtocol {
         // Create bounded async throwing stream with buffer size 1000
         AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1000)) { continuation in
             let receiveTask = Task.detached {
-                defer {
-                    if let urlSessionTask = webSocketTask as? URLSessionTask {
-                        sessionDelegate.contextManager.pruneCompletedTask(urlSessionTask)
-                    }
-                }
-                let decoder = Self.makeSubscriptionJSONDecoder()
-                do {
-                    while !Task.isCancelled {
-                        let message = try await webSocketTask.receive()
-
-                        switch message {
-                        case let .data(data):
-                            do {
-                                guard let decodedMessage = try Self.decodeSubscriptionFrame(
-                                    data,
-                                    as: Message.self,
-                                    endpoint: endpoint,
-                                    fallbackDecoder: decoder
-                                ) else {
-                                    // Unknown frame operation or message type: the event-stream
-                                    // specification says clients ignore these.
-                                    continue
-                                }
-                                let yieldResult = continuation.yield(decodedMessage)
-                                switch yieldResult {
-                                case .enqueued:
-                                    break
-                                case .dropped:
-                                    LogManager.logError("Subscription stream dropped messages due to full buffer - terminating with overflow")
-                                    continuation.finish(throwing: NetworkError.streamOverflow)
-                                    webSocketTask.cancel(with: .goingAway, reason: nil)
-                                    return
-                                case .terminated:
-                                    webSocketTask.cancel(with: .goingAway, reason: nil)
-                                    return
-                                @unknown default:
-                                    LogManager.logError("Unknown yield result on subscription stream - terminating")
-                                    continuation.finish(throwing: NetworkError.invalidResponse(description: "Unknown stream yield result"))
-                                    webSocketTask.cancel(with: .goingAway, reason: nil)
-                                    return
-                                }
-                            } catch {
-                                LogManager.logError("Failed to decode WebSocket frame: \(error)")
-                                continuation.finish(throwing: error)
-                                webSocketTask.cancel(with: .goingAway, reason: nil)
-                                return
-                            }
-
-                        case let .string(text):
-                            LogManager.logError("Received unexpected text frame on subscription: \(text.utf8.count) bytes")
-                            continuation.finish(throwing: NetworkError.invalidResponse(description: "Unexpected text frame received on binary WebSocket subscription"))
-                            webSocketTask.cancel(with: .goingAway, reason: nil)
-                            return
-
-                        @unknown default:
-                            LogManager.logError("Received unknown WebSocket message type")
-                            continuation.finish(throwing: NetworkError.invalidResponse(description: "Unknown WebSocket message type"))
-                            webSocketTask.cancel(with: .goingAway, reason: nil)
-                            return
-                        }
-                    }
-                } catch {
-                    if let urlSessionTask = webSocketTask as? URLSessionTask {
-                        if sessionDelegate.contextManager.isSecurityViolation(for: urlSessionTask) {
-                            sessionDelegate.contextManager.pruneCompletedTask(urlSessionTask)
-                            LogManager.logError("WebSocket terminated due to security violation")
-                            continuation.finish(throwing: NetworkError.securityViolation)
-                            return
-                        }
-                        if sessionDelegate.contextManager.isLimitExceeded(for: urlSessionTask) {
-                            sessionDelegate.contextManager.pruneCompletedTask(urlSessionTask)
-                            LogManager.logError("WebSocket terminated due to response limit exceeded")
-                            continuation.finish(throwing: NetworkError.responseLimitExceeded("Response limit exceeded"))
-                            return
-                        }
-                        sessionDelegate.contextManager.pruneCompletedTask(urlSessionTask)
-                    }
-                    if error is CancellationError {
-                        LogManager.logInfo("WebSocket connection closed")
-                        continuation.finish()
-                    } else if let urlError = error as? URLError, urlError.code == .cancelled {
-                        LogManager.logInfo("WebSocket connection closed")
-                        continuation.finish()
-                    } else {
-                        LogManager.logError("WebSocket error: \(error)")
-                        continuation.finish(throwing: error)
-                    }
-                }
+                await Self.runSubscriptionReceiveLoop(
+                    webSocketTask: webSocketTask,
+                    sessionDelegate: sessionDelegate,
+                    endpoint: endpoint,
+                    continuation: continuation
+                )
             }
 
             continuation.onTermination = { @Sendable _ in
@@ -3446,6 +3364,145 @@ public actor NetworkService: NetworkServiceProtocol {
                 }
                 LogManager.logDebug("WebSocket task cancelled")
             }
+        }
+    }
+
+    private nonisolated static func runSubscriptionReceiveLoop<Message: Codable & Sendable>(
+        webSocketTask: any WebSocketTaskProtocol,
+        sessionDelegate: HardenedURLSessionDelegate,
+        endpoint: String,
+        continuation: AsyncThrowingStream<Message, Error>.Continuation
+    ) async {
+        defer {
+            if let urlSessionTask = webSocketTask as? URLSessionTask {
+                sessionDelegate.contextManager.pruneCompletedTask(urlSessionTask)
+            }
+        }
+        let decoder = Self.makeSubscriptionJSONDecoder()
+        do {
+            while !Task.isCancelled {
+                let message = try await webSocketTask.receive()
+                let shouldContinue = Self.handleSubscriptionMessage(
+                    message,
+                    webSocketTask: webSocketTask,
+                    endpoint: endpoint,
+                    decoder: decoder,
+                    continuation: continuation
+                )
+                if !shouldContinue {
+                    return
+                }
+            }
+        } catch {
+            Self.handleSubscriptionError(
+                error,
+                webSocketTask: webSocketTask,
+                sessionDelegate: sessionDelegate,
+                continuation: continuation
+            )
+        }
+    }
+
+    private nonisolated static func handleSubscriptionMessage<Message: Codable & Sendable>(
+        _ message: URLSessionWebSocketTask.Message,
+        webSocketTask: any WebSocketTaskProtocol,
+        endpoint: String,
+        decoder: JSONDecoder,
+        continuation: AsyncThrowingStream<Message, Error>.Continuation
+    ) -> Bool {
+        switch message {
+        case let .data(data):
+            do {
+                guard let decodedMessage = try Self.decodeSubscriptionFrame(
+                    data,
+                    as: Message.self,
+                    endpoint: endpoint,
+                    fallbackDecoder: decoder
+                ) else {
+                    // Unknown frame operation or message type: the event-stream
+                    // specification says clients ignore these.
+                    return true
+                }
+                return Self.yieldSubscriptionMessage(
+                    decodedMessage,
+                    webSocketTask: webSocketTask,
+                    continuation: continuation
+                )
+            } catch {
+                LogManager.logError("Failed to decode WebSocket frame: \(error)")
+                continuation.finish(throwing: error)
+                webSocketTask.cancel(with: .goingAway, reason: nil)
+                return false
+            }
+
+        case let .string(text):
+            LogManager.logError("Received unexpected text frame on subscription: \(text.utf8.count) bytes")
+            continuation.finish(throwing: NetworkError.invalidResponse(description: "Unexpected text frame received on binary WebSocket subscription"))
+            webSocketTask.cancel(with: .goingAway, reason: nil)
+            return false
+
+        @unknown default:
+            LogManager.logError("Received unknown WebSocket message type")
+            continuation.finish(throwing: NetworkError.invalidResponse(description: "Unknown WebSocket message type"))
+            webSocketTask.cancel(with: .goingAway, reason: nil)
+            return false
+        }
+    }
+
+    private nonisolated static func yieldSubscriptionMessage<Message: Codable & Sendable>(
+        _ decodedMessage: Message,
+        webSocketTask: any WebSocketTaskProtocol,
+        continuation: AsyncThrowingStream<Message, Error>.Continuation
+    ) -> Bool {
+        switch continuation.yield(decodedMessage) {
+        case .enqueued:
+            return true
+        case .dropped:
+            LogManager.logError("Subscription stream dropped messages due to full buffer - terminating with overflow")
+            continuation.finish(throwing: NetworkError.streamOverflow)
+            webSocketTask.cancel(with: .goingAway, reason: nil)
+            return false
+        case .terminated:
+            webSocketTask.cancel(with: .goingAway, reason: nil)
+            return false
+        @unknown default:
+            LogManager.logError("Unknown yield result on subscription stream - terminating")
+            continuation.finish(throwing: NetworkError.invalidResponse(description: "Unknown stream yield result"))
+            webSocketTask.cancel(with: .goingAway, reason: nil)
+            return false
+        }
+    }
+
+    private nonisolated static func handleSubscriptionError<Message: Codable & Sendable>(
+        _ error: Error,
+        webSocketTask: any WebSocketTaskProtocol,
+        sessionDelegate: HardenedURLSessionDelegate,
+        continuation: AsyncThrowingStream<Message, Error>.Continuation
+    ) {
+        if let urlSessionTask = webSocketTask as? URLSessionTask {
+            if sessionDelegate.contextManager.isSecurityViolation(for: urlSessionTask) {
+                sessionDelegate.contextManager.pruneCompletedTask(urlSessionTask)
+                LogManager.logError("WebSocket terminated due to security violation")
+                continuation.finish(throwing: NetworkError.securityViolation)
+                return
+            }
+            if sessionDelegate.contextManager.isLimitExceeded(for: urlSessionTask) {
+                sessionDelegate.contextManager.pruneCompletedTask(urlSessionTask)
+                LogManager.logError("WebSocket terminated due to response limit exceeded")
+                continuation.finish(throwing: NetworkError.responseLimitExceeded("Response limit exceeded"))
+                return
+            }
+            sessionDelegate.contextManager.pruneCompletedTask(urlSessionTask)
+        }
+        if error is CancellationError {
+            LogManager.logInfo("WebSocket connection closed")
+            continuation.finish()
+        } else if let urlError = error as? URLError, urlError.code == .cancelled {
+            LogManager.logInfo("WebSocket connection closed")
+            continuation.finish()
+        } else {
+            LogManager.logError("WebSocket error: \(error)")
+            continuation.finish(throwing: error)
         }
     }
 
