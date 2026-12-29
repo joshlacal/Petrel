@@ -244,14 +244,16 @@ public class LogManager {
         bodyShape: String?,
         gatewayMode: Bool
     ) {
-        let path = sanitizeURLForLogging(url)
-        let mode = gatewayMode ? "gateway" : "direct"
-        let shape = bodyShape ?? "nil"
+        #if DEBUG
+            let path = sanitizeURLForLogging(url)
+            let mode = gatewayMode ? "gateway" : "direct"
+            let shape = bodyShape ?? "nil"
 
-        logInfo(
-            "[XRPC-REQ] id=\(requestId) mode=\(mode) method=\(method) url=\(path) bodyBytes=\(bodySize) shape=\(shape)",
-            category: .network
-        )
+            logInfo(
+                "[XRPC-REQ] id=\(requestId) mode=\(mode) method=\(method) url=\(path) bodyBytes=\(bodySize) shape=\(shape)",
+                category: .network
+            )
+        #endif
     }
     /// Logs a structured response with shape information for BFF debugging
     /// - Parameters:
@@ -267,12 +269,14 @@ public class LogManager {
         bodySize: Int,
         bodyShape: String?
     ) {
-        let shape = bodyShape ?? "nil"
+        #if DEBUG
+            let shape = bodyShape ?? "nil"
 
-        logInfo(
-            "[XRPC-RES] id=\(requestId) status=\(status) elapsed=\(elapsedMs)ms bodyBytes=\(bodySize) shape=\(shape)",
-            category: .network
-        )
+            logInfo(
+                "[XRPC-RES] id=\(requestId) status=\(status) elapsed=\(elapsedMs)ms bodyBytes=\(bodySize) shape=\(shape)",
+                category: .network
+            )
+        #endif
     }
 
     public static func logError(_ error: Error, category: LogCategory = .general) {

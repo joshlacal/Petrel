@@ -79,8 +79,8 @@
             }
             let first = try storage(at: firstDirectory)
             let second = try storage(at: secondDirectory)
-            let firstScope = await first.accountScopeDID(for: did)
-            let secondScope = await second.accountScopeDID(for: did)
+            let firstScope = first.accountScopeDID(for: did)
+            let secondScope = second.accountScopeDID(for: did)
             #expect(firstScope != secondScope)
             #expect(first.keyMutationHub !== second.keyMutationHub)
             let firstEvents = Mutex(0)
@@ -122,7 +122,7 @@
             // Directory URL spellings with and without a trailing slash identify
             // the same on-disk backend and must share mutation coordination.
             let second = try storage(at: URL(fileURLWithPath: directory.path, isDirectory: true))
-            #expect(await first.accountScopeDID(for: did) == second.accountScopeDID(for: did))
+            #expect(first.accountScopeDID(for: did) == second.accountScopeDID(for: did))
             #expect(first.keyMutationHub === second.keyMutationHub)
             try await first.saveGatewaySession("old", for: did)
             #expect(try await second.getGatewaySession(for: did) == "old")
@@ -174,8 +174,8 @@
                 let explicit = try KeychainStorage(namespace: namespace, credentialStorage: .platformDefault)
                 try await implicit.saveSession(session("implicit"), for: did)
                 #expect(try await explicit.getSession(for: did)?.accessToken == "implicit")
-                #expect(await implicit.accountScopeDID(for: did) == AccountMutationHub.ScopeDID(namespace: namespace, did: did))
-                #expect(await explicit.accountScopeDID(for: did) == AccountMutationHub.ScopeDID(namespace: namespace, did: did))
+                #expect(implicit.accountScopeDID(for: did) == AccountMutationHub.ScopeDID(namespace: namespace, did: did))
+                #expect(explicit.accountScopeDID(for: did) == AccountMutationHub.ScopeDID(namespace: namespace, did: did))
             }
         }
 
