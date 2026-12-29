@@ -1692,3 +1692,35 @@ API breakage: typealias PetrelCID has been removed
 API breakage: var Handle.invalidHandle has been removed
 API breakage: typealias AsyncHTTPClientPLCTransport has been removed
 API breakage: func RelayFinalStateVerifier.verify(relay:swan:) has been removed
+API breakage: func Moderation.moderatePost(_:options:now:) has parameter 2 type change from Foundation.Date to Foundation.Date?
+API breakage: func KeychainStorage.accountScopeDID(for:) is now with nonisolated
+API breakage: constructor GatewayConfiguration.init(gatewayURL:callbackURL:permissionCallbackURL:upgradeScopeReplacements:) has been removed
+API breakage: constructor SpaceCredentialManager.init(client:authorityHostProvider:urlSession:delegationTokenProvider:authorKEMKeyProvider:authoritySigningKeyProvider:clientAttestationProvider:) has been removed
+API breakage: constructor SpaceCredentialManager.init(client:resolver:urlSession:delegationTokenProvider:authorKEMKeyProvider:authoritySigningKeyProvider:clientAttestationProvider:) has been removed
+API breakage: func DIDDocument.serviceEndpoint(_:) has been renamed to func serviceEndpoint(_:allowLoopback:)
+API breakage: constructor ATProtoClient.init(baseURL:userAgent:didResolver:) has been removed
+API breakage: constructor ATProtoClient.init(baseURL:oauthConfig:namespace:authMode:userAgent:didResolver:bskyAppViewDID:bskyChatDID:accessGroup:accountSelectionMode:) has been removed
+API breakage: constructor ATProtoClient.init(baseURL:oauthConfig:namespace:authMode:userAgent:didResolver:bskyAppViewDID:bskyChatDID:accessGroup:credentialStorage:accountSelectionMode:) has been removed
+API breakage: constructor ModerationOptions.init(userDid:prefs:labelDefs:) has been removed
+API breakage: constructor HardenedIdentityHTTPTransport.init(userAgent:requirePinnedPeerVerification:) has been removed
+API breakage: constructor HardenedURLSessionDelegate.init(allowsRedirects:limits:requirePinnedPeerVerification:addressPolicyExemptHosts:resolver:) has been removed
+API breakage: func HardenedURLSessionDelegate.urlSession(_:didReceive:completionHandler:) has been removed
+API breakage: constructor NetworkService.init(baseURL:authService:limits:requirePinnedPeerVerification:) has been removed
+API breakage: func NetworkService.validateURLSchemeHostAndLiteralIP(_:addressPolicyExemptHosts:) has been renamed to func validateURLSchemeHostAndLiteralIP(_:addressPolicyExemptHosts:allowLoopback:)
+API breakage: func NetworkService.validateAndResolveURL(_:addressPolicyExemptHosts:) has been renamed to func validateAndResolveURL(_:addressPolicyExemptHosts:allowLoopback:)
+API breakage: func NetworkService.validateURL(_:addressPolicyExemptHosts:) has been renamed to func validateURL(_:addressPolicyExemptHosts:allowLoopback:)
+API breakage: func NetworkService.resolveApprovedAddresses(host:isLocal:exemptHosts:) has been renamed to func resolveApprovedAddresses(host:isLocal:exemptHosts:allowLoopback:)
+API breakage: func SpaceAuthorityEndpoints.extract(from:) has been renamed to func extract(from:allowLoopback:)
+API breakage: constructor SpaceHostResolver.init(didResolver:) has been removed
+API breakage: func SpaceHostResolver.didDocumentURL(for:) has been renamed to func didDocumentURL(for:allowsLoopback:)
+API breakage: func SpaceHostResolver.fetchDIDDocument(for:urlSession:limits:) has been renamed to func fetchDIDDocument(for:urlSession:limits:allowsLoopback:)
+API breakage: func SpaceHostResolver.fetchDIDDocument(for:urlSession:sessionDelegate:limits:) has been renamed to func fetchDIDDocument(for:urlSession:sessionDelegate:limits:allowsLoopback:)
+API breakage: constructor FirehoseSubscriptionConfiguration.init(url:cursorStorage:backoff:sessionFactory:bufferLimit:autoAcknowledge:) has been removed
+API breakage: constructor URLSessionFirehoseWebSocketFactory.init() has been removed
+API breakage: constructor URLSessionFirehoseWebSocketFactory.init(session:) has been removed
+API breakage: constructor URLSessionFirehoseWebSocketFactory.init(limits:) has been removed
+API breakage: constructor URLSessionFirehoseWebSocketFactory.init(options:limits:) has been removed
+API breakage: constructor JetstreamClientConfiguration.init(host:mode:filter:batchSize:downloadConcurrency:compression:apiKey:cursorStorage:transport:sessionFactory:backoff:) has been removed
+API breakage: constructor URLSessionJetstreamHTTPTransport.init() has been removed
+API breakage: constructor URLSessionJetstreamHTTPTransport.init(session:) has been removed
+API breakage: constructor JetstreamSubscriptionConfiguration.init(url:filter:cursor:compression:cursorStorage:backoff:sessionFactory:httpTransport:) has been removed
