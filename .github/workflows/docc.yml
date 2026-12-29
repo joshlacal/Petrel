@@ -1,7 +1,8 @@
 name: Validate DocC Documentation
 
 'on':
-  pull_request:
+  push:
+    branches: [main]
     paths:
       - 'Sources/**'
       - 'Package.swift'
@@ -17,18 +18,37 @@ name: Validate DocC Documentation
       - 'Scripts/doc-comment-examples/**'
       - 'Scripts/publish-documentation.sh'
       - '.github/workflows/docc.yml'
+  pull_request:
+    types: [labeled]
+    paths:
+      - 'Sources/**'
+      - 'Package.swift'
+      - 'docs/**'
+      - 'README.md'
+      - 'GETTING_STARTED.md'
+      - 'CONNECTION_POLICY_ADAPTER.md'
+      - 'SERVICE_DID_CONFIGURATION.md'
+      - 'LINUX_SUPPORT.md'
+      - 'Scripts/validate-documentation.sh'
+      - 'Scripts/extract-documentation-examples.sh'
+      - 'Scripts/extract-doc-comment-examples.py'
+      - 'Scripts/doc-comment-examples/**'
+      - 'Scripts/publish-documentation.sh'
+      - '.github/workflows/docc.yml'
+  merge_group:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: docc-${{ github.ref }}
+  group: docc-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   validate-docs:
     name: Validate documentation (read-only)
+    if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci') }}
     timeout-minutes: 45
     runs-on: xcode-27
     steps:
