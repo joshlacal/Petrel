@@ -230,4 +230,14 @@ struct ClientAssertionFetchTests {
             )
         }
     }
+
+    @Test("Client assertion backend errors retain typed status and code")
+    func clientAssertionBackendErrorValue() {
+        let error = ClientAssertionBackendError(statusCode: 403, code: "access_denied")
+
+        #expect(error.statusCode == 403)
+        #expect(error.code == "access_denied")
+        #expect(error == ClientAssertionBackendError(statusCode: 403, code: "access_denied"))
+        #expect(error.errorDescription?.contains("HTTP 403") == true)
+    }
 }

@@ -17,6 +17,28 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
   and `swift.extra_imports` (used by `PetrelGroups` and `PetrelGroupsInternal`), and
   rejects unknown manifest keys instead of silently ignoring them.
 
+### Removed
+
+- **Removed all 17 deprecated compatibility shims and aliases (breaking for 4.0.0; previously deprecated in 3.x):**
+  - `Petrel020Compatibility.swift` (5 generated 0.2.0 shims): `ATProtoClient.Chat.Bsky.Convo.getUnreadCounts()`,
+    `AppBskyAgeassuranceDefs.ConfigRegion.init(countryCode:regionCode:minAccessAge:rules:)`,
+    `AppBskyActorDefs.BskyAppStatePref.init(activeProgressGuide:queuedNudges:nuxs:)`,
+    `ChatBskyConvoDefs.MessageInput.init(text:facets:embed:)`, and
+    `ChatBskyConvoDefs.MessageView.init(id:rev:text:facets:embed:reactions:sender:sentAt:)`.
+    Use the generated primary `getUnreadCounts(input:)` and primary memberwise initializers instead.
+  - `ATProtoClient.setReportLabeler(did:)` and `ATProtoClient.clearReportLabeler()`.
+    Use `client.bsky.createModerationReport(_:labeler:)` for per-request report routing instead.
+  - `ATProtoClient.setAcceptLabelers(dids:)` and `ATProtoClient.setAcceptLabelers(_:)`.
+    Use `ATProtoClient.configureLabelers(_:)` with typed `[AcceptedLabeler]` values and
+    `ATProtoClient.clearLabelers()` to remove the header.
+  - `PetrelLog` (`PetrelLog.addObserver(_:)`), unused `PetrelLogEvent`, and `LogManager.addObserver(_:)`.
+    Use `PetrelAuthEvents.addObserver(_:)` for typed authentication events instead.
+  - `Multihash.blake2b256Code` and `Multihash.blake2b256Length` (incorrect single-byte constant; unused).
+  - `PetrelCID` typealias in `PetrelRepo` (use `CID` directly).
+  - `Handle.invalidHandle` (use `Handle.invalid`).
+  - `AsyncHTTPClientPLCTransport` typealias in `PetrelPLC` (use `URLSessionPLCTransport`).
+  - `RelayFinalStateVerifier.verify(relay:swan:)` in `PetrelFirehose` (use `verify(relay:reference:)`).
+
 ### Fixed
 
 - Session recovery and pending-session promotion no longer overwrite a sign-in or

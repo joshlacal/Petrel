@@ -204,15 +204,6 @@ public enum RelayFinalStateVerifier {
       throw RelayVerifierError.finalMSTMismatch
     }
   }
-
-  /// Deprecated spelling of ``verify(relay:reference:)``.
-  @available(*, deprecated, renamed: "verify(relay:reference:)")
-  public static func verify(
-    relay: RelayRepositorySnapshot,
-    swan: RelayRepositorySnapshot
-  ) throws {
-    try verify(relay: relay, reference: swan)
-  }
 }
 
 private extension ClosedRange where Bound == Int64 {
