@@ -453,11 +453,11 @@ struct GeneratedLexiconCodecTests {
     func permissionSetLocalization() {
         let set = LexiconPermissionSet(
             nsid: "com.example.authBasic",
-            permissions: [],
             title: "Basic",
-            detail: "Detail",
             titleLang: ["es": "Básico", "pt-BR": "Básico (BR)"],
-            detailLang: ["es": "Detalle"]
+            detail: "Detail",
+            detailLang: ["es": "Detalle"],
+            permissions: []
         )
 
         #expect(set.title(for: "pt-BR") == "Básico (BR)")

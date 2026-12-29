@@ -107,11 +107,60 @@ public struct LexiconPermission: Sendable, Equatable, Hashable {
     /// Every field other than `type` and `resource`.
     public let fields: [String: LexiconValue]
 
+    private static let legacyScalarParameterKeys: Set<String> = [
+        "aud", "attr", "spaceType", "authority", "skey",
+    ]
+
     /// Creates a permission entry.
     public init(type: String = "permission", resource: String, fields: [String: LexiconValue] = [:]) {
         self.type = type
         self.resource = resource
         self.fields = fields
+    }
+
+    /// Creates a permission entry using the legacy `parameters` / `inheritAud` shape.
+    ///
+    /// Maps each parameter into ``fields`` as a typed ``LexiconValue``: scalar
+    /// fields (`aud`, `attr`, `spaceType`, `authority`, `skey`) are stored as
+    /// `.string` when single-valued, list fields are stored as `.list`, and
+    /// `inheritAud: true` is stored as `"inheritAud": .bool(true)`.
+    @_disfavoredOverload
+    public init(resource: String, parameters: [String: [String]] = [:], inheritAud: Bool = false) {
+        var mapped: [String: LexiconValue] = [:]
+        mapped.reserveCapacity(parameters.count + (inheritAud ? 1 : 0))
+        for (key, values) in parameters {
+            if Self.legacyScalarParameterKeys.contains(key), values.count == 1, let single = values.first {
+                mapped[key] = .string(single)
+            } else {
+                mapped[key] = .list(values.map(LexiconValue.string))
+            }
+        }
+        if inheritAud {
+            mapped["inheritAud"] = .bool(true)
+        }
+        self.init(type: "permission", resource: resource, fields: mapped)
+    }
+
+    /// Legacy view of ``fields`` as string arrays, excluding `inheritAud`.
+    ///
+    /// Scalar values are represented as one-element arrays; list values include
+    /// their scalar elements. Prefer ``fields`` or the typed accessors
+    /// (``collections``, ``actions``, ``methods``, ``audience``, ``inheritAud``)
+    /// in new code.
+    public var parameters: [String: [String]] {
+        var result: [String: [String]] = [:]
+        result.reserveCapacity(fields.count)
+        for (key, value) in fields where key != "inheritAud" {
+            switch value {
+            case let .list(items):
+                result[key] = items.compactMap(\.scalarText)
+            default:
+                if let text = value.scalarText {
+                    result[key] = [text]
+                }
+            }
+        }
+        return result
     }
 
     /// `repo`: the record collections (NSIDs) the permission covers.
@@ -190,8 +239,8 @@ public struct LexiconPermissionSet: Sendable, Equatable, Hashable, Decodable {
     /// The NSID of the permission set, when known (such as on generated constants).
     ///
     /// Not present inside the `main` definition of a Lexicon JSON document, so
-    /// JSON decoding leaves this `nil`.
-    public let nsid: String?
+    /// JSON decoding leaves this empty (`""`).
+    public let nsid: String
     /// `"permission-set"` in a well-formed document (`lib/lexicon.ts:15`).
     /// Kept as decoded so that a resolver can tell a permission set from
     /// another kind of definition; expansion does not check it.
@@ -209,7 +258,7 @@ public struct LexiconPermissionSet: Sendable, Equatable, Hashable, Decodable {
 
     /// Creates a permission set.
     public init(
-        nsid: String? = nil,
+        nsid: String = "",
         type: String = "permission-set",
         permissions: [LexiconPermission],
         title: String? = nil,
@@ -226,6 +275,28 @@ public struct LexiconPermissionSet: Sendable, Equatable, Hashable, Decodable {
         self.detailLang = detailLang
     }
 
+    /// Creates a permission set using the legacy parameter order
+    /// (`nsid`, `title`, `titleLang`, `detail`, `detailLang`, `permissions`).
+    @_disfavoredOverload
+    public init(
+        nsid: String,
+        title: String? = nil,
+        titleLang: [String: String] = [:],
+        detail: String? = nil,
+        detailLang: [String: String] = [:],
+        permissions: [LexiconPermission]
+    ) {
+        self.init(
+            nsid: nsid,
+            type: "permission-set",
+            permissions: permissions,
+            title: title,
+            detail: detail,
+            titleLang: titleLang,
+            detailLang: detailLang
+        )
+    }
+
     private enum CodingKeys: String, CodingKey {
         case type, permissions, title, detail
         case titleLang = "title:lang"
@@ -234,7 +305,7 @@ public struct LexiconPermissionSet: Sendable, Equatable, Hashable, Decodable {
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
-        nsid = nil
+        nsid = ""
         type = try values.decode(String.self, forKey: .type)
         permissions = try values.decode([LexiconPermission].self, forKey: .permissions)
         title = try values.decodeIfPresent(String.self, forKey: .title)
@@ -265,15 +336,13 @@ public struct LexiconPermissionSet: Sendable, Equatable, Hashable, Decodable {
     }
 
     /// The OAuth scope string that requests this permission set: `include:<nsid>`,
-    /// with `?aud=<audience>` when an audience is given, or `nil` when ``nsid`` is
-    /// not set.
+    /// with `?aud=<audience>` when an audience is given.
     ///
     /// - Parameter audience: The service the set's `rpc` permissions with `inheritAud`
     ///   apply to, as a DID service reference such as `did:web:api.example.com#svc_appview`.
     ///   Required when ``requiresAudience`` is true; without it those permissions are ignored.
-    public func includeScope(audience: String? = nil) -> String? {
-        guard let nsid else { return nil }
-        return Self.includeScope(nsid: nsid, audience: audience)
+    public func includeScope(audience: String? = nil) -> String {
+        Self.includeScope(nsid: nsid, audience: audience)
     }
 
     /// Whether any `rpc` permission takes its audience from the `include:` scope.

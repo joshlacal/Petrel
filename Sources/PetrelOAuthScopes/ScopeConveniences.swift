@@ -8,6 +8,8 @@ import Foundation
 public typealias ATProtoScopeError = ScopeParseError
 /// `RpcPermission`, spelled the way the rest of Petrel spells RPC.
 public typealias RPCPermission = RpcPermission
+/// `LexiconPermissionSet`, named without `Lexicon` so it reads beside `ATProtoScope`.
+public typealias ATProtoPermissionSet = LexiconPermissionSet
 
 // MARK: - Building scopes
 

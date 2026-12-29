@@ -794,6 +794,8 @@ struct ClientScopeModelIncludeTests {
             detail: "Events"
         )
         #expect(decoded == built)
+        let alias: ATProtoPermissionSet = built
+        #expect(alias == decoded)
     }
 
     @Test("canonical permission-set helpers preserve strict scalar vs list semantics and Hashable conformance")
@@ -838,8 +840,11 @@ struct ClientScopeModelIncludeTests {
             titleLang: ["pt-BR": "Básico (BR)", "es": "Básico"],
             detailLang: ["es": "Detalle"]
         )
+        let typedNSID: String = withNSID.nsid
+        let typedScope: String = withNSID.includeScope()
+        #expect(typedNSID == "com.example.authBasic")
         #expect(withNSID.requiresAudience)
-        #expect(withNSID.includeScope() == "include:com.example.authBasic")
+        #expect(typedScope == "include:com.example.authBasic")
         #expect(
             withNSID.includeScope(audience: "did:web:api.example.com#svc")
                 == "include:com.example.authBasic?aud=did:web:api.example.com%23svc"
@@ -849,8 +854,8 @@ struct ClientScopeModelIncludeTests {
         #expect(withNSID.detail(for: "ES") == "Detalle")
 
         let withoutNSID = LexiconPermissionSet(permissions: [validRepo, rpcFixed])
+        #expect(withoutNSID.nsid.isEmpty)
         #expect(!withoutNSID.requiresAudience)
-        #expect(withoutNSID.includeScope() == nil)
         #expect(
             withoutNSID.includeScope(nsid: "com.example.authFixed", audience: "did:web:api.example.com#svc")
                 == "include:com.example.authFixed?aud=did:web:api.example.com%23svc"
