@@ -1641,6 +1641,74 @@ fi
         self.assertNotIn("/Applications", self.script_text)
         self._assert_no_fake_application()
 
+    def test_linux_swiftformat_bin_mode_succeeds_without_macos_toolchain_vars(self):
+        self._set_vcs_mode(".git")
+        self._write_executable(
+            "swiftformat_linux",
+            """#!/usr/bin/env bash
+set -euo pipefail
+{
+  printf '%s' "$(basename "$0")"
+  printf '|%s' "$@"
+  printf '\\n'
+} >> "$CALL_LOG"
+""",
+        )
+        environment = {
+            "PATH": f"{self.release_swift_bin}:{self.bin}:/usr/bin:/bin",
+            "CALL_LOG": str(self.calls),
+            "AMBIENT_CALL_LOG": str(self.ambient_calls),
+            "VCS_CALL_LOG": str(self.vcs_calls),
+            "PETREL_PYTHON": str(self.bin / "release-python"),
+            "RELEASE_SWIFT": str(self.release_swift_bin / "swift"),
+            "SWIFTFORMAT_BIN": str(self.bin / "swiftformat_linux"),
+        }
+
+        completed = self._run(environment)
+
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(
+            self._tool_call_lines(),
+            [
+                "release-swift|build|--package-path|SwiftGenerator|-c|release",
+                "petrel-gen-swift|--manifest|generator/manifests/petrel-core.json",
+                "petrel-gen-swift|--manifest|generator/manifests/petrel-ozone.json",
+                "petrel-gen-swift|--manifest|generator/manifests/petrel-groups.json",
+                "petrel-gen-swift|--manifest|generator/manifests/petrel-groups-internal.json",
+                "petrel-gen-swift|--manifest|Tests/LexiconFixture/lexgen.json",
+                "swiftformat_linux|"
+                "Sources/Petrel/Generated|Sources/PetrelLexicon/Generated|Sources/PetrelOzone/Generated|"
+                "Sources/PetrelGroups/Generated|Sources/PetrelGroupsInternal/Generated|Tests/LexiconFixture/Generated",
+            ],
+        )
+        self.assertEqual(
+            self.vcs_calls.read_text(encoding="utf-8").strip(),
+            "git|status|--porcelain|--untracked-files=all",
+        )
+        self._assert_no_fake_application()
+
+    def test_linux_swiftformat_bin_rejects_relative_or_non_executable_path(self):
+        self._set_vcs_mode(".git")
+        non_exec = self.bin / "swiftformat_non_exec"
+        non_exec.write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+        non_exec.chmod(0o644)
+        for bad_value in ("swiftformat_linux", str(non_exec), str(self.bin / "missing")):
+            with self.subTest(bad_value=bad_value):
+                self._clear_logs()
+                environment = {
+                    "PATH": f"{self.release_swift_bin}:{self.bin}:/usr/bin:/bin",
+                    "CALL_LOG": str(self.calls),
+                    "AMBIENT_CALL_LOG": str(self.ambient_calls),
+                    "VCS_CALL_LOG": str(self.vcs_calls),
+                    "PETREL_PYTHON": str(self.bin / "release-python"),
+                    "RELEASE_SWIFT": str(self.release_swift_bin / "swift"),
+                    "SWIFTFORMAT_BIN": bad_value,
+                }
+                completed = self._run(environment)
+                self.assertNotEqual(completed.returncode, 0)
+                self.assertEqual(self._tool_call_lines(), [])
+                self._assert_no_fake_application()
+
     def test_all_ambient_tool_names_are_fail_and_log_stubs(self):
         for name in sorted(_FORBIDDEN_AMBIENT_EXECUTABLES):
             with self.subTest(name=name):
@@ -1691,14 +1759,40 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
             "Scripts/verify-generator-environment.sh",
             "Scripts/bootstrap-release-tools.sh",
         )
-        for name, text in self.text.items():
-            if name == "lint.yml":
-                continue
+        release_text = (
+            REPOSITORY_ROOT / ".github" / "workflows" / "release.yml"
+        ).read_text(encoding="utf-8")
+        self.assertIn("runs-on: xcode-27", release_text)
+        self.assertIn("uses: ./.github/actions/setup-generator-tools", release_text)
+        self.assertNotIn("actions/setup-python@", release_text)
+        self.assertNotRegex(release_text.lower(), r"xcode[-_]?beta|local-validation")
+
+        linux_generator_ordered_fragments = (
+            "runs-on: ubuntu-24.04",
+            "container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4",
+            "RELEASE_SWIFT: /usr/bin/swift",
+            "SWIFTFORMAT_VERSION: '0.61.1'",
+            "SWIFTFORMAT_LINUX_SHA256: '7bc8706e3fd51963f1f29eb99098ebdf482f3497fa527c68e6cf75cbee29c77a'",
+            _PINNED_SETUP_PYTHON_ACTION,
+            "steps.release-python.outputs.python-path",
+            "Scripts/bootstrap-generator-environment.sh",
+            "Scripts/verify-generator-environment.sh",
+            'echo "${SWIFTFORMAT_LINUX_SHA256}  ${archive}" | sha256sum -c -',
+            'test "$actual_version" = "$SWIFTFORMAT_VERSION"',
+            'echo "SWIFTFORMAT_BIN=${sf_dir}/swiftformat_linux" >> "$GITHUB_ENV"',
+        )
+        for name in ("generator.yml", "sync-lexicons.yml"):
+            text = self.text[name]
             with self.subTest(workflow=name):
-                self.assertIn("runs-on: xcode-27", text)
-                self.assertIn("uses: ./.github/actions/setup-generator-tools", text)
-                self.assertNotIn("actions/setup-python@", text)
+                self.assertNotIn("runs-on: xcode-27", text)
+                self.assertNotIn("uses: ./.github/actions/setup-generator-tools", text)
+                self.assertTrue(has_one_isolated_setup_python_action(text))
                 self.assertNotRegex(text.lower(), r"xcode[-_]?beta|local-validation")
+                linux_positions = []
+                for fragment in linux_generator_ordered_fragments:
+                    self.assertIn(fragment, text)
+                    linux_positions.append(text.index(fragment))
+                self.assertEqual(linux_positions, sorted(linux_positions))
 
         action_text = self.setup_action_text
         self.assertIn("python-version: '3.12'", action_text)
@@ -1854,7 +1948,10 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
         self.assertFalse(has_one_isolated_setup_python_action(mutated))
         for name, text in self.text.items():
             with self.subTest(workflow=name):
-                self.assertNotIn("actions/setup-python@", text)
+                if name in ("generator.yml", "sync-lexicons.yml"):
+                    self.assertTrue(has_one_isolated_setup_python_action(text))
+                else:
+                    self.assertNotIn("actions/setup-python@", text)
 
     def test_setup_python_isolation_proof_rejects_misnested_or_wrong_step_keys(self):
         original = (
@@ -2013,13 +2110,17 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
                 text,
             )
         self.assertIn(
-            '"$RELEASE_MINT" run --executable swiftformat nicklockwood/SwiftFormat@0.61.1 \\\n'
+            '"$SWIFTFORMAT_BIN" \\\n'
             '            Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Tests/LexiconFixture/Generated',
             text,
         )
         self.assertLess(
-            text.index("uses: ./.github/actions/setup-generator-tools"),
+            text.index("Scripts/bootstrap-generator-environment.sh"),
             text.index("Scripts/sync-standard-lexicons.sh \\"),
+        )
+        self.assertLess(
+            text.index('echo "SWIFTFORMAT_BIN=${sf_dir}/swiftformat_linux" >> "$GITHUB_ENV"'),
+            text.index('"$SWIFTFORMAT_BIN" \\'),
         )
         lines = text.splitlines()
         add_paths_index = lines.index("          add-paths: |")

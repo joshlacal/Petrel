@@ -61,6 +61,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Cache SwiftPM build artifacts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .build/oauth-traits
+            .build/oauth-traits-docc
+            Server/.build
+            ~/Library/Caches/org.swift.swiftpm
+          key: ${{ runner.os }}-oauth-server-27.2-${{ hashFiles('Package.resolved', 'Package.swift', 'Server/Package.resolved', 'Server/Package.swift') }}-${{ hashFiles('Sources/PetrelOAuthServer*/**', 'Server/Sources/**', 'Server/Tests/**') }}
+          restore-keys: |
+            ${{ runner.os }}-oauth-server-27.2-${{ hashFiles('Package.resolved', 'Package.swift', 'Server/Package.resolved', 'Server/Package.swift') }}-
+            ${{ runner.os }}-oauth-server-27.2-
       - name: Package.resolved is what default traits resolve
         # Swift 6.2 and later leave trait-guarded dependencies out of the
         # resolution when the trait is off, so the committed file holds no
@@ -109,6 +121,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Cache SwiftPM build artifacts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .build/oauth-traits
+            Server/.build
+            ~/.cache/org.swift.swiftpm
+          key: ${{ runner.os }}-oauth-server-6.4.2-${{ hashFiles('Package.resolved', 'Package.swift', 'Server/Package.resolved', 'Server/Package.swift') }}-${{ hashFiles('Sources/PetrelOAuthServer*/**', 'Server/Sources/**', 'Server/Tests/**') }}
+          restore-keys: |
+            ${{ runner.os }}-oauth-server-6.4.2-${{ hashFiles('Package.resolved', 'Package.swift', 'Server/Package.resolved', 'Server/Package.swift') }}-
+            ${{ runner.os }}-oauth-server-6.4.2-
       - name: Install system dependencies
         # Same retry as the root Linux job: the container resolver is not
         # always ready when the job starts.
@@ -162,6 +185,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Cache SwiftPM build artifacts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            Server/.build
+            ~/.cache/org.swift.swiftpm
+          key: ${{ runner.os }}-ts-client-interop-6.4.2-${{ hashFiles('Package.resolved', 'Package.swift', 'Server/Package.resolved', 'Server/Package.swift') }}-${{ hashFiles('Sources/PetrelOAuthServer*/**', 'Server/Sources/**', 'Server/Tests/**') }}
+          restore-keys: |
+            ${{ runner.os }}-ts-client-interop-6.4.2-${{ hashFiles('Package.resolved', 'Package.swift', 'Server/Package.resolved', 'Server/Package.swift') }}-
+            ${{ runner.os }}-ts-client-interop-6.4.2-
       - name: Install system dependencies
         run: |
           for attempt in 1 2 3 4 5 6; do
@@ -241,6 +274,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Cache SwiftPM build artifacts
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .build
+            ~/.cache/org.swift.swiftpm
+          key: ${{ runner.os }}-ts-repo-interop-6.4.2-${{ hashFiles('Package.resolved', 'Package.swift') }}-${{ hashFiles('Sources/PetrelRepo/**', 'Tests/PetrelRepoTests/**') }}
+          restore-keys: |
+            ${{ runner.os }}-ts-repo-interop-6.4.2-${{ hashFiles('Package.resolved', 'Package.swift') }}-
+            ${{ runner.os }}-ts-repo-interop-6.4.2-
       - name: Install system dependencies
         run: |
           for attempt in 1 2 3 4 5 6; do
