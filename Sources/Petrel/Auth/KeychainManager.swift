@@ -239,14 +239,18 @@ enum KeychainManager {
         key.hasPrefix("pendingGatewayUpgrade.")
     }
 
+    private static func isTransientTempOrBackupKey(_ key: String) -> Bool {
+        key.hasPrefix("session.temp.")
+            || key.hasPrefix("account.temp.")
+            || key.hasPrefix("session.backup.")
+            || key.hasPrefix("account.backup.")
+    }
+
     private static func isSessionOrTempNegativeCacheableKey(_ key: String) -> Bool {
         key.hasPrefix("session.")
             || key.hasPrefix("session.pending.")
-            || key.hasPrefix("session.temp.")
-            || key.hasPrefix("session.backup.")
             || key.hasPrefix("gatewaySession.")
-            || key.hasPrefix("account.temp.")
-            || key.hasPrefix("account.backup.")
+            || isTransientTempOrBackupKey(key)
     }
 
     private static func isNegativeCacheableKey(_ key: String) -> Bool {
@@ -535,13 +539,14 @@ enum KeychainManager {
     ) throws {
         let cKey = cacheKey(key: key, namespace: namespace, accessGroup: accessGroup)
 
-        cacheState.withLock { state in
+        let (startWriteVersion, startClearVersion): (UInt64, UInt64) = cacheState.withLock { state in
             bumpWriteVersion(cKey, in: &state)
             dataCache.removeObject(forKey: cKey as NSString)
             _ = state.cachedKeys.remove(cKey)
             if isNegativeCacheableKey(key) {
                 _ = state.negativeKeys.remove(cKey)
             }
+            return (state.writeVersions[cKey] ?? 0, state.clearVersion)
         }
         do {
             try storage.delete(key: key, namespace: namespace, accessGroup: accessGroup)
@@ -551,11 +556,15 @@ enum KeychainManager {
         }
 
         cacheState.withLock { state in
+            guard (state.writeVersions[cKey] ?? 0) == startWriteVersion,
+                  state.clearVersion == startClearVersion else {
+                return
+            }
             bumpWriteVersion(cKey, in: &state)
             dataCache.removeObject(forKey: cKey as NSString)
             _ = state.cachedKeys.remove(cKey)
-            if isHotNonceKey(key) {
-                if state.negativeKeys.count >= maxNegativeCacheSize {
+            if isHotNonceKey(key) || isTransientTempOrBackupKey(key) {
+                if state.negativeKeys.count >= maxNegativeCacheSize, !state.negativeKeys.contains(cKey) {
                     state.negativeKeys.removeAll()
                 }
                 _ = state.negativeKeys.insert(cKey)
@@ -711,127 +720,4 @@ enum KeychainManager {
     static func initialize() {
         configureCaches()
     }
-
-    // MARK: - Async Wrappers for CLI/Actor Safety
-
-    /// Async wrapper for retrieve that offloads the blocking Security framework call to a background thread.
-    /// This prevents blocking actor executors when called from within actors.
-    static func retrieveAsync(
-        key: String,
-        namespace: String,
-        accessGroup: String? = nil,
-        bypassCache: Bool = false
-    ) async throws -> Data {
-        try await withCheckedThrowingContinuation { continuation in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    let data = try retrieve(
-                        key: key, namespace: namespace, accessGroup: accessGroup, bypassCache: bypassCache
-                    )
-                    continuation.resume(returning: data)
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
-        }
-    }
-
-    /// Async wrapper for store that offloads the blocking Security framework call to a background thread.
-    static func storeAsync(
-        key: String,
-        value: Data,
-        namespace: String,
-        accessGroup: String? = nil
-    ) async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    try store(key: key, value: value, namespace: namespace, accessGroup: accessGroup)
-                    continuation.resume()
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
-        }
-    }
-
-    /// Async wrapper for delete that offloads the blocking Security framework call to a background thread.
-    static func deleteAsync(
-        key: String,
-        namespace: String,
-        accessGroup: String? = nil
-    ) async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    try delete(key: key, namespace: namespace, accessGroup: accessGroup)
-                    continuation.resume()
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
-        }
-    }
-
-    /// Async wrapper that moves only a serialized key representation across the
-    /// continuation boundary.
-    static func retrieveDPoPKeyRepresentationAsync(
-        keyTag: String,
-        accessGroup: String? = nil
-    ) async throws -> Data {
-        try await withCheckedThrowingContinuation { continuation in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    let representation = try retrieveDPoPKeyRepresentation(
-                        keyTag: keyTag,
-                        accessGroup: accessGroup
-                    )
-                    continuation.resume(returning: representation)
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
-        }
-    }
-
-    /// Async wrapper that reconstructs key material inside the storage closure.
-    static func storeDPoPKeyRepresentationAsync(
-        _ representation: Data,
-        keyTag: String,
-        accessGroup: String? = nil
-    ) async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    let isolatedKey = try P256.Signing.PrivateKey(x963Representation: representation)
-                    try storeDPoPKeyRepresentation(
-                        isolatedKey.x963Representation,
-                        keyTag: keyTag,
-                        accessGroup: accessGroup
-                    )
-                    continuation.resume()
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
-        }
-    }
-
-    /// Async wrapper for deleteDPoPKey that offloads the blocking Security framework call to a background thread.
-    static func deleteDPoPKeyAsync(
-        keyTag: String,
-        accessGroup: String? = nil
-    ) async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    try deleteDPoPKey(keyTag: keyTag, accessGroup: accessGroup)
-                    continuation.resume()
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
-        }
-    }
 }
-
