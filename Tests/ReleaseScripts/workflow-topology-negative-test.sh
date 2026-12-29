@@ -793,7 +793,8 @@ for wf in \
   lint.yml \
   oauth-server.yml \
   supply-chain-guardrails.yml \
-  sync-lexicons.yml; do
+  sync-lexicons.yml \
+  ts-interop.yml; do
   fixture=$TMP/job-level-permissions-${wf%.yml}
   make_fixture "$fixture"
   /usr/bin/ruby - "$fixture/.github/workflows/$wf" <<'RUBY'
