@@ -460,6 +460,16 @@ actor AuthManager: AuthStrategy, AuthContinuityProviding {
         try await activeStrategy.prepareAuthenticatedRequestWithContext(request)
     }
 
+    func prepareAuthenticatedRequestWithContext(
+        _ request: URLRequest,
+        skipTokenRefresh: Bool
+    ) async throws -> (URLRequest, AuthContext) {
+        try await activeStrategy.prepareAuthenticatedRequestWithContext(
+            request,
+            skipTokenRefresh: skipTokenRefresh
+        )
+    }
+
     func refreshTokenIfNeeded() async throws -> TokenRefreshResult {
         try await activeStrategy.refreshTokenIfNeeded()
     }

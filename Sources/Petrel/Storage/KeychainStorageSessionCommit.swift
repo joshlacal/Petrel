@@ -38,21 +38,21 @@ extension KeychainStorage {
 
     enum AccountAndSessionCommitOutcome {
         case skippedStale
-        case committed
+        case committed(KeychainManager.CacheVersion?)
         case failed(error: any Error, accountRestored: Bool)
     }
 
     enum SessionCommitOutcome {
         case skippedStale
-        case committed
+        case committed(KeychainManager.CacheVersion?)
     }
 
     static func executeAccountAndSessionCommit(
         _ request: AccountAndSessionCommitRequest
     ) -> AccountAndSessionCommitOutcome {
         do {
-            try writeAccountAndSessionCommitSteps(request)
-            return .committed
+            let storedVersion = try writeAccountAndSessionCommitSteps(request)
+            return .committed(storedVersion)
         } catch {
             LogManager.logError(
                 "Atomic account+session save failed for DID: \(LogManager.logDID(request.did)), error: \(error)"
@@ -62,7 +62,9 @@ extension KeychainStorage {
         }
     }
 
-    private static func writeAccountAndSessionCommitSteps(_ request: AccountAndSessionCommitRequest) throws {
+    private static func writeAccountAndSessionCommitSteps(
+        _ request: AccountAndSessionCommitRequest
+    ) throws -> KeychainManager.CacheVersion? {
         let localDecoder = JSONDecoder()
         let backend = request.backend
         let ns = request.namespace
@@ -87,7 +89,9 @@ extension KeychainStorage {
         // Step 3: Atomic move both to final locations
         try backend.store(key: request.accountKey, value: request.accountData, namespace: ns, accessGroup: group)
         LogManager.logDebug("Account moved to final location for DID: \(LogManager.logDID(request.did))")
-        try backend.store(key: request.sessionKey, value: request.sessionData, namespace: ns, accessGroup: group)
+        let storedVersion = try backend.storeWithCacheVersion(
+            key: request.sessionKey, value: request.sessionData, namespace: ns, accessGroup: group
+        )
         LogManager.logDebug("Session moved to final location for DID: \(LogManager.logDID(request.did))")
 
         // Step 4: Verify both saves were successful by reading them back
@@ -106,6 +110,7 @@ extension KeychainStorage {
         try? backend.delete(key: request.backupAccountKey, namespace: ns, accessGroup: group)
         try? backend.delete(key: request.backupSessionKey, namespace: ns, accessGroup: group)
         LogManager.logDebug("Account+session saved atomically and verified for DID: \(LogManager.logDID(request.did))")
+        return storedVersion
     }
 
     private static func recoverAccountAndSessionFailure(_ request: AccountAndSessionCommitRequest) -> Bool {
@@ -175,10 +180,10 @@ extension KeychainStorage {
         }
     }
 
-    static func executeSessionCommit(_ request: SessionCommitRequest) throws {
+    static func executeSessionCommit(_ request: SessionCommitRequest) throws -> KeychainManager.CacheVersion? {
         LogManager.logDebug("Starting session save for DID: \(LogManager.logDID(request.did))")
         do {
-            try writeSessionCommitSteps(request)
+            return try writeSessionCommitSteps(request)
         } catch let sessionSaveError as SessionSaveError {
             LogManager.logError(
                 "Session save failed for DID: \(LogManager.logDID(request.did)): \(sessionSaveError)"
@@ -194,7 +199,9 @@ extension KeychainStorage {
         }
     }
 
-    private static func writeSessionCommitSteps(_ request: SessionCommitRequest) throws {
+    private static func writeSessionCommitSteps(
+        _ request: SessionCommitRequest
+    ) throws -> KeychainManager.CacheVersion? {
         let localDecoder = JSONDecoder()
         let backend = request.backend
         let ns = request.namespace
@@ -221,8 +228,11 @@ extension KeychainStorage {
             throw SessionSaveError.temporarySaveFailed(underlying: error)
         }
 
+        let storedVersion: KeychainManager.CacheVersion?
         do {
-            try backend.store(key: request.key, value: request.data, namespace: ns, accessGroup: group)
+            storedVersion = try backend.storeWithCacheVersion(
+                key: request.key, value: request.data, namespace: ns, accessGroup: group
+            )
             LogManager.logDebug("Session moved to final location for DID: \(LogManager.logDID(request.did))")
         } catch {
             LogManager.logError(
@@ -236,6 +246,7 @@ extension KeychainStorage {
         try? backend.delete(key: request.tempKey, namespace: ns, accessGroup: group)
         try? backend.delete(key: request.backupKey, namespace: ns, accessGroup: group)
         LogManager.logDebug("Session saved atomically and verified for DID: \(LogManager.logDID(request.did))")
+        return storedVersion
     }
 
     private static func verifySessionCommit(_ request: SessionCommitRequest, decoder: JSONDecoder) throws {

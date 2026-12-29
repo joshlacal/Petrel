@@ -2,7 +2,7 @@ import Foundation
 
 extension KeychainStorage {
     enum PendingReconcileResult {
-        case resolved(Session?)
+        case resolved(session: Session?, outcome: SessionLoadOutcome)
         case continueToFallback(primary: Session?, error: Error?)
     }
 
@@ -15,7 +15,7 @@ extension KeychainStorage {
     }
 
     private enum FallbackPublication {
-        case stored
+        case stored(KeychainManager.CacheVersion?)
         case superseded(Data?)
         case writeFailed
     }
@@ -23,7 +23,8 @@ extension KeychainStorage {
     func reconcilePendingSessionUnderGate(
         for did: String,
         bypassCache: Bool,
-        knownGen: UInt64?
+        knownGen: UInt64?,
+        context: SessionPromotionContext
     ) async throws -> PendingReconcileResult {
         let gateLease = await Self.sessionCommitCoordinator.gate(for: scopeKey(for: did)).acquireLease()
         defer { gateLease.keepAlive() }
@@ -54,8 +55,11 @@ extension KeychainStorage {
             if let observed = pendingRead.data, await discardSessionCopy(pendingKey, holding: observed) {
                 clearPendingGenerationIfUnchanged(pKey: pKey, knownGen: knownGen)
                 checkedPendingDIDs.insert(did)
+            } else {
+                checkedPendingDIDs.remove(did)
+                sessionCache.removeValue(forKey: did)
             }
-            return .resolved(primary)
+            return .resolved(session: primary, outcome: .primary)
         }
 
         return try await promotePendingSession(
@@ -63,7 +67,7 @@ extension KeychainStorage {
             observed: pendingRead.data,
             over: primaryRead.data,
             knownGen: knownGen,
-            for: did
+            context: context
         )
     }
 
@@ -72,39 +76,41 @@ extension KeychainStorage {
         observed: Data?,
         over originalPrimary: Data?,
         knownGen: UInt64?,
-        for did: String
+        context: SessionPromotionContext
     ) async throws -> PendingReconcileResult {
+        let did = context.did
         let pendingKey = makeKey("session.pending", did: did)
-        let pKey = scopeKey(for: did)
-        LogManager.logInfo(
-            "Promoting pending session to primary for DID: \(LogManager.logDID(did))"
-        )
+        LogManager.logInfo("Promoting pending session to primary for DID: \(LogManager.logDID(did))")
         guard let data = try? encoder.encode(pending), let observed else {
-            return .resolved(pending)
+            sessionCache.removeValue(forKey: did)
+            return .resolved(session: pending, outcome: .notFound)
         }
         switch try await publishFallbackSession(
-            data,
-            from: pendingKey,
-            holding: observed,
-            over: originalPrimary,
-            for: did
+            data, from: pendingKey, holding: observed, over: originalPrimary, for: did
         ) {
         case let .superseded(current):
-            return .resolved(decodeSession(current))
-        case .stored:
-            if await discardSessionCopy(pendingKey, holding: observed) {
-                clearPendingGenerationIfUnchanged(pKey: pKey, knownGen: knownGen)
+            sessionCache.removeValue(forKey: did)
+            return .resolved(session: decodeSession(current), outcome: .superseded)
+        case let .stored(storedVersion):
+            let discarded = await discardSessionCopy(pendingKey, holding: observed)
+            if discarded {
+                clearPendingGenerationIfUnchanged(pKey: context.pKey, knownGen: knownGen)
                 checkedPendingDIDs.insert(did)
+            } else {
+                checkedPendingDIDs.remove(did)
             }
+            commitPromotedSessionCache(pending, context: context, expectedVersion: storedVersion, canCache: discarded)
+            return .resolved(session: pending, outcome: .promotedFallback)
         case .writeFailed:
+            sessionCache.removeValue(forKey: did)
             let token = AccountMutationHub.shared.nextEpoch()
             Self.pendingSessionState.withLock { state in
-                if state.knownGenerations[pKey] == nil {
-                    state.knownGenerations[pKey] = token
+                if state.knownGenerations[context.pKey] == nil {
+                    state.knownGenerations[context.pKey] = token
                 }
             }
+            return .resolved(session: pending, outcome: .notFound)
         }
-        return .resolved(pending)
     }
 
     func clearPendingGenerationIfUnchanged(pKey: String, knownGen: UInt64?) {
@@ -119,11 +125,12 @@ extension KeychainStorage {
         for did: String,
         bypassCache: Bool,
         priorReadErrors: [Error]
-    ) async throws -> Session? {
+    ) async throws -> (session: Session?, outcome: SessionLoadOutcome) {
         let gateLease = await Self.sessionCommitCoordinator.gate(for: scopeKey(for: did)).acquireLease()
         defer { gateLease.keepAlive() }
 
-        let key = makeKey("session", did: did)
+        let context = makeSessionPromotionContext(for: did)
+        let key = context.key
         let tempKey = makeKey("session.temp", did: did)
         let backupKey = makeKey("session.backup", did: did)
         var readErrors = priorReadErrors
@@ -136,7 +143,7 @@ extension KeychainStorage {
             throw primaryError
         }
         if let primary = decodeSession(primaryRead.data) {
-            return primary
+            return (primary, .primary)
         }
 
         let tempRead = await readSessionCopy(tempKey, for: did)
@@ -162,38 +169,43 @@ extension KeychainStorage {
                 )
                 throw firstError
             }
-            return nil
+            return (nil, .notFound)
         }
 
-        return try await promoteRecoveredFallback(candidate, over: primaryRead.data, for: did)
+        return try await promoteRecoveredFallback(
+            candidate, over: primaryRead.data, canCache: readErrors.isEmpty, context: context
+        )
     }
 
     private func promoteRecoveredFallback(
         _ candidate: FallbackCopy,
         over originalPrimary: Data?,
-        for did: String
-    ) async throws -> Session? {
+        canCache: Bool,
+        context: SessionPromotionContext
+    ) async throws -> (session: Session?, outcome: SessionLoadOutcome) {
         let recovered = candidate.session
-        let sourceKey = candidate.key
+        let did = context.did
         LogManager.logInfo(
             "Session recovered from \(candidate.label) location for DID: \(LogManager.logDID(did))"
         )
-        guard let data = try? encoder.encode(recovered) else { return recovered }
+        guard let data = try? encoder.encode(recovered) else {
+            sessionCache.removeValue(forKey: did)
+            return (recovered, .notFound)
+        }
         switch try await publishFallbackSession(
-            data,
-            from: sourceKey,
-            holding: candidate.bytes,
-            over: originalPrimary,
-            for: did
+            data, from: candidate.key, holding: candidate.bytes, over: originalPrimary, for: did
         ) {
         case let .superseded(current):
-            return decodeSession(current)
-        case .stored:
-            _ = await discardSessionCopy(sourceKey, holding: candidate.bytes)
+            sessionCache.removeValue(forKey: did)
+            return (decodeSession(current), .superseded)
+        case let .stored(storedVersion):
+            _ = await discardSessionCopy(candidate.key, holding: candidate.bytes)
+            commitPromotedSessionCache(recovered, context: context, expectedVersion: storedVersion, canCache: canCache)
+            return (recovered, .promotedFallback)
         case .writeFailed:
-            break
+            sessionCache.removeValue(forKey: did)
+            return (recovered, .notFound)
         }
-        return recovered
     }
 
     /// Writes a fallback copy (pending, temporary or backup) to the primary session
@@ -231,8 +243,10 @@ extension KeychainStorage {
             )
             guard source == observed else { return .superseded(source ?? current) }
             do {
-                try backend.store(key: key, value: data, namespace: ns, accessGroup: group)
-                return .stored
+                let storedVersion = try backend.storeWithCacheVersion(
+                    key: key, value: data, namespace: ns, accessGroup: group
+                )
+                return .stored(storedVersion)
             } catch {
                 return .writeFailed
             }
@@ -291,6 +305,8 @@ extension KeychainStorage {
     }
 
     func deleteSessionLocked(for did: String) async throws {
+        let scopeDID = accountScopeDID(for: did)
+        sessionCache.removeValue(forKey: did)
         var failures: [Error] = []
         for suffix in ["session", "session.pending", "session.temp", "session.backup"] {
             do {
@@ -309,6 +325,8 @@ extension KeychainStorage {
                 }
             }
         }
+
+        AccountMutationHub.shared.bumpGeneration(for: scopeDID)
 
         if let first = failures.first {
             LogManager.logError(

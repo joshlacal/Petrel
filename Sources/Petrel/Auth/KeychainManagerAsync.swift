@@ -19,13 +19,40 @@ extension KeychainManager {
         accessGroup: String? = nil,
         bypassCache: Bool = false
     ) async throws -> Data {
-        try await withCheckedThrowingContinuation { continuation in
+        try await retrieveAsyncWithCacheVersion(
+            key: key,
+            namespace: namespace,
+            accessGroup: accessGroup,
+            bypassCache: bypassCache
+        ).data
+    }
+
+    static func retrieveAsyncWithCacheVersion(
+        key: String,
+        namespace: String,
+        accessGroup: String? = nil,
+        bypassCache: Bool = false
+    ) async throws -> (data: Data, cacheVersion: CacheVersion?) {
+        if !bypassCache {
+            let cKey = cacheKey(key: key, namespace: namespace, accessGroup: accessGroup)
+            switch lookupCache(cKey: cKey, key: key, bypassCache: false) {
+            case let .hit(cachedData, version):
+                LogManager.logDebug("KeychainManager - Retrieved item from cache for key \(cKey).")
+                return (cachedData, version)
+            case .negativeHit:
+                LogManager.logDebug("KeychainManager - Negative cache hit for key \(cKey).")
+                throw KeychainError.itemRetrievalError(status: itemNotFoundStatus)
+            case .miss:
+                break
+            }
+        }
+        return try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 do {
-                    let data = try retrieve(
+                    let result = try retrieveWithCacheVersion(
                         key: key, namespace: namespace, accessGroup: accessGroup, bypassCache: bypassCache
                     )
-                    continuation.resume(returning: data)
+                    continuation.resume(returning: result)
                 } catch {
                     continuation.resume(throwing: error)
                 }

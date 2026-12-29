@@ -338,6 +338,17 @@ public protocol AuthenticationProvider: Sendable {
     /// - Returns: The authenticated request and its associated auth context
     func prepareAuthenticatedRequestWithContext(_ request: URLRequest) async throws -> (URLRequest, AuthContext)
 
+    /// Prepares a request with authentication headers, optionally refreshing tokens first,
+    /// and returns the associated auth context in a single pass.
+    /// - Parameters:
+    ///   - request: The original request
+    ///   - skipTokenRefresh: Whether to skip token refresh checks during preparation
+    /// - Returns: The authenticated request and its associated auth context
+    func prepareAuthenticatedRequestWithContext(
+        _ request: URLRequest,
+        skipTokenRefresh: Bool
+    ) async throws -> (URLRequest, AuthContext)
+
     /// Refreshes the authentication token if needed
     /// - Returns: A boolean indicating whether refresh was needed
     func refreshTokenIfNeeded() async throws -> TokenRefreshResult
@@ -380,6 +391,16 @@ public protocol AuthenticationProvider: Sendable {
 }
 
 public extension AuthenticationProvider {
+    func prepareAuthenticatedRequestWithContext(
+        _ request: URLRequest,
+        skipTokenRefresh: Bool
+    ) async throws -> (URLRequest, AuthContext) {
+        if !skipTokenRefresh {
+            _ = try await refreshTokenIfNeeded()
+        }
+        return try await prepareAuthenticatedRequestWithContext(request)
+    }
+
     func currentAuthenticatedAccountDID() async -> String? {
         nil
     }
@@ -1738,6 +1759,9 @@ public actor NetworkService: NetworkServiceProtocol {
             if retryCount == 0 {
                 if let attachedDID = authedCtx?.did {
                     if let expectedDID = boundAuthDID, attachedDID != expectedDID {
+                        LogManager.logError(
+                            "Network Service - Aborting request after credential preparation due to account drift for \(LogManager.sanitizeURLForLogging(requestURL))"
+                        )
                         throw NetworkError.authenticationRequired
                     }
                     boundAuthDID = attachedDID
@@ -1797,31 +1821,35 @@ public actor NetworkService: NetworkServiceProtocol {
             }
 
             // Request ID for log correlation; sent only when the app opted in.
-            let requestId = UUID().uuidString
+            #if DEBUG
+                let requestId = UUID().uuidString
+            #endif
             if isAnonymousThirdParty {
                 requestToSend = Self.withAnonymousSessionDefaults(requestToSend)
             } else if let requestIDHeaderName {
-                requestToSend.setValue(requestId, forHTTPHeaderField: requestIDHeaderName)
+                #if DEBUG
+                    requestToSend.setValue(requestId, forHTTPHeaderField: requestIDHeaderName)
+                #else
+                    requestToSend.setValue(UUID().uuidString, forHTTPHeaderField: requestIDHeaderName)
+                #endif
             }
 
             // Log structured request shape for debugging
-            let requestStartTime = Date()
-            if let url = requestToSend.url {
-                let bodySize = requestToSend.httpBody?.count ?? 0
-                #if DEBUG
+            #if DEBUG
+                let requestStartTime = Date()
+                if let url = requestToSend.url {
+                    let bodySize = requestToSend.httpBody?.count ?? 0
                     let bodyShape = requestToSend.httpBody.flatMap { LogManager.jsonShape(from: $0) }
-                #else
-                    let bodyShape: String? = nil
-                #endif
-                LogManager.logStructuredRequest(
-                    requestId: requestId,
-                    method: requestToSend.httpMethod ?? "GET",
-                    url: url,
-                    bodySize: bodySize,
-                    bodyShape: bodyShape,
-                    gatewayMode: gatewayMode
-                )
-            }
+                    LogManager.logStructuredRequest(
+                        requestId: requestId,
+                        method: requestToSend.httpMethod ?? "GET",
+                        url: url,
+                        bodySize: bodySize,
+                        bodyShape: bodyShape,
+                        gatewayMode: gatewayMode
+                    )
+                }
+            #endif
 
             // Perform the request with deduplication
             do {
@@ -1880,19 +1908,17 @@ public actor NetworkService: NetworkServiceProtocol {
                 // executeDataTask has already applied the shared response pipeline.
                 let decompressedData = data
                 // Log structured response shape for BFF debugging
-                let elapsedMs = Int(Date().timeIntervalSince(requestStartTime) * 1000)
                 #if DEBUG
+                    let elapsedMs = Int(Date().timeIntervalSince(requestStartTime) * 1000)
                     let responseShape = LogManager.jsonShape(from: decompressedData)
-                #else
-                    let responseShape: String? = nil
+                    LogManager.logStructuredResponse(
+                        requestId: requestId,
+                        status: httpResponse.statusCode,
+                        elapsedMs: elapsedMs,
+                        bodySize: decompressedData.count,
+                        bodyShape: responseShape
+                    )
                 #endif
-                LogManager.logStructuredResponse(
-                    requestId: requestId,
-                    status: httpResponse.statusCode,
-                    elapsedMs: elapsedMs,
-                    bodySize: decompressedData.count,
-                    bodyShape: responseShape
-                )
 
                 // Log the response
                 LogManager.logResponse(httpResponse, data: decompressedData) // *** STORE NONCE IMMEDIATELY AFTER RECEIVING RESPONSE ***
@@ -3721,10 +3747,10 @@ public actor NetworkService: NetworkServiceProtocol {
         }
 
         do {
-            if !skipTokenRefresh {
-                _ = try await authProvider.refreshTokenIfNeeded()
-            }
-            let (authed, ctx) = try await authProvider.prepareAuthenticatedRequestWithContext(request)
+            let (authed, ctx) = try await authProvider.prepareAuthenticatedRequestWithContext(
+                request,
+                skipTokenRefresh: skipTokenRefresh
+            )
             LogManager.logDebug("Prepared authenticated request for: \(LogManager.sanitizeURLForLogging(url))")
             return (authed, ctx)
         } catch AuthError.noActiveAccount {

@@ -2066,12 +2066,19 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     func prepareAuthenticatedRequestWithContext(_ request: URLRequest) async throws -> (
         URLRequest, AuthContext
     ) {
+        try await prepareAuthenticatedRequestWithContext(request, skipTokenRefresh: true)
+    }
+
+    func prepareAuthenticatedRequestWithContext(
+        _ request: URLRequest,
+        skipTokenRefresh: Bool
+    ) async throws -> (URLRequest, AuthContext) {
         let sharedLease = try await coordinator.acquireSharedLease()
         let sharedIdentity: (did: String, session: String)?
         do {
             // Capture identity and bearer from one selection, before any suspension
             // can make a later getCurrentAccount refer to another account.
-            sharedIdentity = try await tryGatewaySessionShared()
+            sharedIdentity = try await tryGatewaySessionShared(allowRetryablePendingError: !skipTokenRefresh)
         } catch {
             sharedLease.release()
             throw error
@@ -2089,7 +2096,7 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
 
         let exclusiveLease = try await coordinator.acquireExclusiveLease()
         do {
-            let identity = try await gatewaySessionLocked()
+            let identity = try await gatewaySessionLocked(enforceSettledRecovery: !skipTokenRefresh)
             var authed = request
             authed.setValue("Bearer \(identity.session)", forHTTPHeaderField: "Authorization")
             return (authed, AuthContext(did: identity.did, jkt: nil, lease: exclusiveLease))
@@ -2398,15 +2405,25 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     /// Read-only fast path for steady-state request preparation under a shared lease.
     /// Returns nil when a recoverable pending candidate is present and callers must
     /// release the shared lease and escalate to an exclusive coordinator run.
-    private func tryGatewaySessionShared() async throws -> (did: String, session: String)? {
+    private func tryGatewaySessionShared(allowRetryablePendingError: Bool = false) async throws -> (did: String, session: String)? {
         guard let currentAccount = await accountManager.getCurrentAccount() else {
             LogManager.logError("ConfidentialGatewayStrategy - No current account set!")
             throw GatewayError.missingSession
         }
-        if try (await recoverablePendingCandidate(for: currentAccount.did)) != nil {
-            return nil
+        do {
+            if try (await recoverablePendingCandidate(for: currentAccount.did)) != nil {
+                return nil
+            }
+        } catch {
+            if allowRetryablePendingError, isRetryableCandidateRecoveryError(error) {
+                logger.warning("prepareAuthenticatedRequestWithContext: candidate recovery encountered retryable error, preserving session continuity: \(error.localizedDescription)")
+            } else {
+                throw error
+            }
         }
-        guard let session = try await storage.getGatewaySession(for: currentAccount.did) else {
+        guard let session = try await storage.getGatewaySession(for: currentAccount.did),
+              !session.isEmpty
+        else {
             LogManager.logError(
                 "ConfidentialGatewayStrategy - No gateway session found for DID: \(currentAccount.did.prefix(20))..."
             )
@@ -2419,16 +2436,22 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
     }
 
     /// Gets the gateway session for the current account under an exclusive coordinator lease.
-    private func gatewaySessionLocked() async throws -> (did: String, session: String) {
+    private func gatewaySessionLocked(enforceSettledRecovery: Bool = false) async throws -> (did: String, session: String) {
         // Get the current account's DID
         guard let currentAccount = await accountManager.getCurrentAccount() else {
             LogManager.logError("ConfidentialGatewayStrategy - No current account set!")
             throw GatewayError.missingSession
         }
-        if try (await recoverablePendingCandidate(for: currentAccount.did, bypassCache: true)) != nil {
+        if enforceSettledRecovery {
+            if let settledSession = try await recoverSettledGatewaySessionLocked(for: currentAccount.did) {
+                return (currentAccount.did, settledSession)
+            }
+        } else if try (await recoverablePendingCandidate(for: currentAccount.did, bypassCache: true)) != nil {
             try await attemptRecoveryFromServerFailuresLocked(for: currentAccount.did)
         }
-        guard let session = try await storage.getGatewaySession(for: currentAccount.did) else {
+        guard let session = try await storage.getGatewaySession(for: currentAccount.did),
+              !session.isEmpty
+        else {
             LogManager.logError(
                 "ConfidentialGatewayStrategy - No gateway session found for DID: \(currentAccount.did.prefix(20))..."
             )
@@ -2438,6 +2461,31 @@ actor ConfidentialGatewayStrategy: AuthStrategy {
             "ConfidentialGatewayStrategy - Found gateway session for \(currentAccount.did.prefix(20))..."
         )
         return (currentAccount.did, session)
+    }
+
+    private func recoverSettledGatewaySessionLocked(for did: String) async throws -> String? {
+        do {
+            guard let recovery = try await recoverablePendingCandidate(for: did, bypassCache: true) else {
+                return nil
+            }
+            try await attemptRecoveryFromServerFailuresLocked(for: did)
+            guard let settledSession = try await sessionAfterCandidateRecovery(
+                for: did,
+                oldSession: recovery.0.oldSession,
+                candidateSession: recovery.1
+            ) else {
+                logger.warning("prepareAuthenticatedRequestWithContext: candidate recovery did not settle the upgrade, marking session invalid")
+                throw GatewayError.invalidSession
+            }
+            return settledSession
+        } catch {
+            if isRetryableCandidateRecoveryError(error) {
+                logger.warning("prepareAuthenticatedRequestWithContext: candidate recovery encountered retryable error, preserving session continuity: \(error.localizedDescription)")
+                return nil
+            }
+            logger.warning("prepareAuthenticatedRequestWithContext: candidate recovery encountered terminal error: \(error.localizedDescription)")
+            throw error
+        }
     }
 
     private func saveGatewaySession(_ session: String, for did: String) async throws {

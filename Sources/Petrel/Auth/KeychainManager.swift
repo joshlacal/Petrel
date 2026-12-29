@@ -213,8 +213,13 @@ enum KeychainManager {
         var clearVersion: UInt64 = 0
     }
 
-    private enum CacheLookup {
-        case hit(Data)
+    struct CacheVersion: Equatable, Sendable {
+        let clearVersion: UInt64
+        let writeVersion: UInt64
+    }
+
+    enum CacheLookup {
+        case hit(Data, CacheVersion)
         case negativeHit
         case miss(writeVersion: UInt64, clearVersion: UInt64)
     }
@@ -259,6 +264,25 @@ enum KeychainManager {
             || isSessionOrTempNegativeCacheableKey(key)
     }
 
+    /// Returns the current cache version for `key` if its bytes are currently resident
+    /// in `dataCache`, or `nil` when absent, negatively cached, or invalidated.
+    static func cachedKeyVersion(
+        key: String,
+        namespace: String,
+        accessGroup: String? = nil
+    ) -> CacheVersion? {
+        let cKey = cacheKey(key: key, namespace: namespace, accessGroup: accessGroup)
+        return cacheState.withLock { state in
+            guard dataCache.object(forKey: cKey as NSString) != nil else {
+                return nil
+            }
+            return CacheVersion(
+                clearVersion: state.clearVersion,
+                writeVersion: state.writeVersions[cKey] ?? 0
+            )
+        }
+    }
+
     /// Returns true when `key` is currently recorded as absent in the in-memory negative cache.
     static func isNegativelyCached(
         key: String,
@@ -270,7 +294,7 @@ enum KeychainManager {
         return cacheState.withLock { $0.negativeKeys.contains(cKey) }
     }
 
-    private static func cacheKey(key: String, namespace: String, accessGroup: String?) -> String {
+    static func cacheKey(key: String, namespace: String, accessGroup: String?) -> String {
         "\(namespace)|\(accessGroup ?? "")|\(key)"
     }
 
@@ -370,6 +394,22 @@ enum KeychainManager {
         namespace: String,
         accessGroup: String? = nil
     ) throws {
+        _ = try storeWithCacheVersion(
+            key: key,
+            value: value,
+            namespace: namespace,
+            accessGroup: accessGroup
+        )
+    }
+
+    /// Stores data in the keychain and returns the cache version captured atomically
+    /// with the stored bytes in `dataCache`.
+    static func storeWithCacheVersion(
+        key: String,
+        value: Data,
+        namespace: String,
+        accessGroup: String? = nil
+    ) throws -> CacheVersion {
         try storage.store(
             key: key,
             value: value,
@@ -381,18 +421,23 @@ enum KeychainManager {
         // concurrent retrieve that observed a pre-store miss cannot poison the
         // negative cache or evict this value.
         let cKey = cacheKey(key: key, namespace: namespace, accessGroup: accessGroup)
-        cacheState.withLock { state in
+        let version = cacheState.withLock { state -> CacheVersion in
             bumpWriteVersion(cKey, in: &state)
             dataCache.setObject(value as NSData, forKey: cKey as NSString)
             _ = state.cachedKeys.insert(cKey)
             if isNegativeCacheableKey(key) {
                 _ = state.negativeKeys.remove(cKey)
             }
+            return CacheVersion(
+                clearVersion: state.clearVersion,
+                writeVersion: state.writeVersions[cKey] ?? 0
+            )
         }
         LogManager.logDebug("KeychainManager - Successfully stored item for key \(namespace).\(key).")
+        return version
     }
 
-    private static func lookupCache(
+    static func lookupCache(
         cKey: String,
         key: String,
         bypassCache: Bool
@@ -400,7 +445,11 @@ enum KeychainManager {
         cacheState.withLock { state in
             if !bypassCache {
                 if let cachedData = dataCache.object(forKey: cKey as NSString) {
-                    return .hit(cachedData as Data)
+                    let version = CacheVersion(
+                        clearVersion: state.clearVersion,
+                        writeVersion: state.writeVersions[cKey] ?? 0
+                    )
+                    return .hit(cachedData as Data, version)
                 }
                 if isNegativeCacheableKey(key), state.negativeKeys.contains(cKey) {
                     return .negativeHit
@@ -417,12 +466,16 @@ enum KeychainManager {
         cKey: String,
         key: String,
         startWriteVersion: UInt64,
-        startClearVersion: UInt64
+        startClearVersion: UInt64,
+        bumpVersionOnUpdate: Bool = false
     ) {
         cacheState.withLock { state in
             guard (state.writeVersions[cKey] ?? 0) == startWriteVersion,
                   state.clearVersion == startClearVersion else {
                 return
+            }
+            if bumpVersionOnUpdate {
+                bumpWriteVersion(cKey, in: &state)
             }
             dataCache.removeObject(forKey: cKey as NSString)
             _ = state.cachedKeys.remove(cKey)
@@ -435,23 +488,32 @@ enum KeychainManager {
         }
     }
 
+    @discardableResult
     private static func recordRetrievedCacheEntry(
         cKey: String,
         key: String,
         data: Data,
         startWriteVersion: UInt64,
-        startClearVersion: UInt64
-    ) {
+        startClearVersion: UInt64,
+        bumpVersionOnUpdate: Bool = false
+    ) -> CacheVersion? {
         cacheState.withLock { state in
             guard (state.writeVersions[cKey] ?? 0) == startWriteVersion,
                   state.clearVersion == startClearVersion else {
-                return
+                return nil
+            }
+            if bumpVersionOnUpdate {
+                bumpWriteVersion(cKey, in: &state)
             }
             dataCache.setObject(data as NSData, forKey: cKey as NSString)
             _ = state.cachedKeys.insert(cKey)
             if isNegativeCacheableKey(key) {
                 _ = state.negativeKeys.remove(cKey)
             }
+            return CacheVersion(
+                clearVersion: state.clearVersion,
+                writeVersion: state.writeVersions[cKey] ?? 0
+            )
         }
     }
 
@@ -466,14 +528,28 @@ enum KeychainManager {
         accessGroup: String? = nil,
         bypassCache: Bool = false
     ) throws -> Data {
+        try retrieveWithCacheVersion(
+            key: key,
+            namespace: namespace,
+            accessGroup: accessGroup,
+            bypassCache: bypassCache
+        ).data
+    }
+
+    static func retrieveWithCacheVersion(
+        key: String,
+        namespace: String,
+        accessGroup: String? = nil,
+        bypassCache: Bool = false
+    ) throws -> (data: Data, cacheVersion: CacheVersion?) {
         let cKey = cacheKey(key: key, namespace: namespace, accessGroup: accessGroup)
         let startWriteVersion: UInt64
         let startClearVersion: UInt64
 
         switch lookupCache(cKey: cKey, key: key, bypassCache: bypassCache) {
-        case let .hit(cachedData):
+        case let .hit(cachedData, version):
             LogManager.logDebug("KeychainManager - Retrieved item from cache for key \(cKey).")
-            return cachedData
+            return (cachedData, version)
         case .negativeHit:
             LogManager.logDebug("KeychainManager - Negative cache hit for key \(cKey).")
             throw KeychainError.itemRetrievalError(status: itemNotFoundStatus)
@@ -495,21 +571,23 @@ enum KeychainManager {
                     cKey: cKey,
                     key: key,
                     startWriteVersion: startWriteVersion,
-                    startClearVersion: startClearVersion
+                    startClearVersion: startClearVersion,
+                    bumpVersionOnUpdate: bypassCache
                 )
             }
             throw error
         }
 
-        recordRetrievedCacheEntry(
+        let version = recordRetrievedCacheEntry(
             cKey: cKey,
             key: key,
             data: data,
             startWriteVersion: startWriteVersion,
-            startClearVersion: startClearVersion
+            startClearVersion: startClearVersion,
+            bumpVersionOnUpdate: bypassCache
         )
         LogManager.logDebug("KeychainManager - Successfully retrieved item for key \(cKey).")
-        return data
+        return (data, version)
     }
 
     static func storeObject<T: Encodable>(
