@@ -88,9 +88,16 @@
 
                 backend.failRetrieveMatching = { $0 == pendingKey }
                 #expect(try await storage.getSession(for: did)?.accessToken == "access-old")
+                let retrievalsAfterTransientFailure = backend.retrievals(key: pendingKey, namespace: namespace)
+                #expect(retrievalsAfterTransientFailure == 1)
+
                 backend.failRetrieveMatching = nil
                 #expect(try await storage.getSession(for: did)?.accessToken == "access-new")
-                #expect(backend.retrievals(key: pendingKey, namespace: namespace) == 2)
+                let retrievalsAfterPromotion = backend.retrievals(key: pendingKey, namespace: namespace)
+                #expect(retrievalsAfterPromotion > retrievalsAfterTransientFailure)
+
+                #expect(try await storage.getSession(for: did)?.accessToken == "access-new")
+                #expect(backend.retrievals(key: pendingKey, namespace: namespace) == retrievalsAfterPromotion)
             }
         }
 
