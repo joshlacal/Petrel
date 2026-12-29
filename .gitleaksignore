@@ -1,2 +1,5 @@
 # Public commit ID of actions/create-github-app-token v3.5.0, not a credential.
 05ba7d6804c9134afb697ccd7041912b698da18c:Scripts/verify-release-workflow-topology.sh:generic-api-key:173
+
+# Public P-256 multibase verification key test fixture (not a credential) in earlier PR #248 commit.
+bcf40e9c3a31cd1a9f18b82d8c14345c2e62838f:Tests/PetrelTests/DIDResolutionCoalescingTests.swift:generic-api-key:94

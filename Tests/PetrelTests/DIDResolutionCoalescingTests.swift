@@ -91,7 +91,7 @@ final class GatedIdentityDNS: IdentityDNSResolver, @unchecked Sendable {
 struct DIDResolutionCoalescingTests {
     private let alice = "did:plc:z72i7hdynmk6r22z27h6tvur"
     private let handle = "alice.example.com"
-    private let signingKeyMultibase = "zDnaerx9CtbPJ1q36T5Ln5wYt3MQYeGRG5ehnPAmxcf5mDZpv"
+    private let verificationMultibase = "zDnaerx9CtbPJ1q36T5Ln5wYt3MQYeGRG5ehnPAmxcf5mDZpv"
 
     private func aliceDocument(pds: String = "https://pds.example.com") -> String {
         IdentityFixtures.document(
@@ -103,7 +103,7 @@ struct DIDResolutionCoalescingTests {
                     "id": "\(alice)#atproto",
                     "type": "Multikey",
                     "controller": alice,
-                    "publicKeyMultibase": signingKeyMultibase,
+                    "publicKeyMultibase": verificationMultibase,
                 ],
             ]
         )
