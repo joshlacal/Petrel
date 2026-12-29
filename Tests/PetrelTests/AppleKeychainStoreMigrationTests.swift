@@ -51,32 +51,40 @@
             #expect(readQuery[kSecAttrSynchronizable as String] as? Bool == false)
             #expect(readQuery[kSecAttrAccessGroup as String] as? String == accessGroup)
 
-            #expect(recorder.deleteQueries.count == 3)
+            #expect(recorder.deleteQueries.count == 2)
             #expect(recorder.deleteQueries[0][kSecUseDataProtectionKeychain as String] as? Bool == false)
             #expect(recorder.deleteQueries[1][kSecUseDataProtectionKeychain as String] as? Bool == true)
             #expect(recorder.deleteQueries[1][kSecAttrAccessGroup as String] as? String == accessGroup)
-            #expect(recorder.deleteQueries[2][kSecUseDataProtectionKeychain as String] as? Bool == false)
         }
 
         @Test("macOS primary DPoP queries set Data Protection Keychain and legacy cleanup sets false")
         func macOSPrimaryDPoPQueriesSetKeychainFlags() throws {
             let accessGroup = "TEAM12345.blue.catbird.shared"
+            let keyTag = "test.dpop.did:plc:alice"
+            let tagData = try #require(keyTag.data(using: .utf8))
             let (dpopKey, dpopData) = try makeInMemoryP256SecKeyForTests()
             let recorder = KeychainOperationRecorder(
                 copyMatchingStatuses: [errSecSuccess],
                 copyMatchingResults: [dpopKey],
                 addStatuses: [errSecSuccess],
-                deleteStatuses: Array(repeating: errSecItemNotFound, count: 9)
+                deleteStatuses: Array(repeating: errSecItemNotFound, count: 8)
             )
             let store = AppleKeychainStore(operations: recorder.operations, defaultAccessGroup: "fallback.group")
 
-            try store.storeDPoPKeyRepresentation(dpopData, keyTag: "test.dpop.did:plc:alice", accessGroup: accessGroup)
-            let retrievedDPoP = try store.retrieveDPoPKeyRepresentation(
-                keyTag: "test.dpop.did:plc:alice",
-                accessGroup: accessGroup
-            )
+            try store.storeDPoPKeyRepresentation(dpopData, keyTag: keyTag, accessGroup: accessGroup)
+            let retrievedDPoP = try store.retrieveDPoPKeyRepresentation(keyTag: keyTag, accessGroup: accessGroup)
             #expect(retrievedDPoP == dpopData)
-            try store.deleteDPoPKey(keyTag: "test.dpop.did:plc:alice", accessGroup: accessGroup)
+            try store.deleteDPoPKey(keyTag: keyTag, accessGroup: accessGroup)
+
+            // Store: pre-store delete (DP/legacy SecKey + DP/legacy password), DP SecKey add, post-add legacy SecKey cleanup.
+            // Retrieve: DP SecKey copyMatching.
+            // Delete: DP/legacy SecKey + DP password (second legacy password delete skipped via absence cache).
+            #expect(recorder.calls == [
+                .delete, .delete, .delete, .delete,
+                .add, .delete,
+                .copyMatching,
+                .delete, .delete, .delete,
+            ])
 
             let dpAdd = try #require(recorder.addQueries.first)
             #expect(dpAdd[kSecUseDataProtectionKeychain as String] as? Bool == true)
@@ -88,18 +96,50 @@
             #expect(readQuery[kSecAttrSynchronizable as String] as? Bool == false)
             #expect(readQuery[kSecAttrAccessGroup as String] as? String == accessGroup)
 
-            let dpDeletes = recorder.deleteQueries.filter {
-                $0[kSecUseDataProtectionKeychain as String] as? Bool == true
-            }
-            let legacyDeletes = recorder.deleteQueries.filter {
-                $0[kSecUseDataProtectionKeychain as String] as? Bool == false
-            }
+            assertPrimaryDPoPCleanupDeletes(
+                recorder.deleteQueries,
+                tagData: tagData,
+                passwordAccount: "dpopkeys.\(keyTag).password",
+                accessGroup: accessGroup
+            )
+        }
+
+        private func assertPrimaryDPoPCleanupDeletes(
+            _ deleteQueries: [[String: Any]],
+            tagData: Data,
+            passwordAccount: String,
+            accessGroup: String
+        ) {
+            let dpDeletes = deleteQueries.filter { $0[kSecUseDataProtectionKeychain as String] as? Bool == true }
+            let legacyDeletes = deleteQueries.filter { $0[kSecUseDataProtectionKeychain as String] as? Bool == false }
             #expect(dpDeletes.count == 4)
-            #expect(legacyDeletes.count == 5)
-            for deleteQuery in dpDeletes {
-                #expect(deleteQuery[kSecAttrSynchronizable as String] as? Bool == false)
-                #expect(deleteQuery[kSecAttrAccessGroup as String] as? String == accessGroup)
+            #expect(legacyDeletes.count == 4)
+
+            for query in dpDeletes {
+                #expect(query[kSecAttrSynchronizable as String] as? Bool == false)
+                #expect(query[kSecAttrAccessGroup as String] as? String == accessGroup)
             }
+            for query in legacyDeletes {
+                #expect(query[kSecAttrAccessGroup as String] == nil)
+            }
+
+            let dpSecKeyDeletes = dpDeletes.filter { $0[kSecClass as String] as? String == kSecClassKey as String }
+            let dpPasswordDeletes = dpDeletes.filter {
+                $0[kSecClass as String] as? String == kSecClassGenericPassword as String
+            }
+            #expect(dpSecKeyDeletes.count == 2)
+            #expect(dpPasswordDeletes.count == 2)
+            #expect(dpSecKeyDeletes.allSatisfy { $0[kSecAttrApplicationTag as String] as? Data == tagData })
+            #expect(dpPasswordDeletes.allSatisfy { $0[kSecAttrAccount as String] as? String == passwordAccount })
+
+            let legacySecKeyDeletes = legacyDeletes.filter { $0[kSecClass as String] as? String == kSecClassKey as String }
+            let legacyPasswordDeletes = legacyDeletes.filter {
+                $0[kSecClass as String] as? String == kSecClassGenericPassword as String
+            }
+            #expect(legacySecKeyDeletes.count == 3)
+            #expect(legacyPasswordDeletes.count == 1)
+            #expect(legacySecKeyDeletes.allSatisfy { $0[kSecAttrApplicationTag as String] as? Data == tagData })
+            #expect(legacyPasswordDeletes.first?[kSecAttrAccount as String] as? String == passwordAccount)
         }
 
         @Test("macOS retrieve migrates legacy generic password to Data Protection Keychain and deletes legacy copy")

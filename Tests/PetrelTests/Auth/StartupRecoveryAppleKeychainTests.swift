@@ -120,6 +120,43 @@
             }
         }
 
+        @Test("DPoP nonce, session, and account+session saves run Keychain IPCs off cooperative threads")
+        func savesExecuteOffCooperativeThreads() async throws {
+            try await withSerializedStorageOverrideTest {
+                let recorder = InstrumentedAppleKeychain()
+                let store = AppleKeychainStore(
+                    operations: recorder.operations,
+                    defaultAccessGroup: "test.startup.group"
+                )
+                KeychainManager._setStorageOverride(store)
+                defer { KeychainManager._setStorageOverride(nil) }
+
+                let namespace = "test.offload.saves.\(UUID().uuidString)"
+                let did = "did:plc:offloadsaves00000000000"
+                let storage = KeychainStorage(namespace: namespace)
+                let account = makeStartupTestAccount(did: did, handle: "offload.example")
+                let initialSession = makeStartupTestFreshSession(did: did)
+                let refreshedSession = Session(
+                    accessToken: "refreshed-token",
+                    refreshToken: "refreshed-refresh",
+                    createdAt: initialSession.createdAt.addingTimeInterval(5),
+                    expiresIn: 3600,
+                    tokenType: .dpop,
+                    did: did
+                )
+
+                recorder.resetRecordedOps()
+                try await storage.saveDPoPNonces(["pds.example": "nonce-1"], for: did)
+                try await storage.saveDPoPNoncesByJKT(["jkt-1": ["pds.example": "nonce-2"]], for: did)
+                try await storage.saveAccountAndSession(account, session: initialSession, for: did)
+                try await storage.saveSession(refreshedSession, for: did)
+
+                let ops = recorder.snapshot()
+                #expect(!ops.isEmpty)
+                #expect(ops.allSatisfy { !$0.queueLabel.contains(".cooperative") })
+            }
+        }
+
         private func assertGatewayColdLaunchIPCBudget(
             _ ops: [InstrumentedAppleKeychain.RecordedOp]
         ) {
