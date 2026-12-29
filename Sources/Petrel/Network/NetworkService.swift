@@ -3326,9 +3326,34 @@ public actor NetworkService: NetworkServiceProtocol {
         }
         webSocketTask.resume()
 
+        return Self.makeSubscriptionStream(
+            webSocketTask: webSocketTask,
+            sessionDelegate: sessionDelegate,
+            endpoint: endpoint
+        )
+    }
+
+    private nonisolated static func makeSubscriptionJSONDecoder() -> JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .useDefaultKeys
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }
+
+    private nonisolated static func makeSubscriptionStream<Message: Codable & Sendable>(
+        webSocketTask: any WebSocketTaskProtocol,
+        sessionDelegate: HardenedURLSessionDelegate,
+        endpoint: String
+    ) -> AsyncThrowingStream<Message, Error> {
         // Create bounded async throwing stream with buffer size 1000
-        return AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1000)) { continuation in
-            Task {
+        AsyncThrowingStream(bufferingPolicy: .bufferingNewest(1000)) { continuation in
+            let receiveTask = Task.detached {
+                defer {
+                    if let urlSessionTask = webSocketTask as? URLSessionTask {
+                        sessionDelegate.contextManager.pruneCompletedTask(urlSessionTask)
+                    }
+                }
+                let decoder = Self.makeSubscriptionJSONDecoder()
                 do {
                     while !Task.isCancelled {
                         let message = try await webSocketTask.receive()
@@ -3336,7 +3361,12 @@ public actor NetworkService: NetworkServiceProtocol {
                         switch message {
                         case let .data(data):
                             do {
-                                guard let decodedMessage = try self.decodeSubscriptionFrame(data, as: Message.self, endpoint: endpoint) else {
+                                guard let decodedMessage = try Self.decodeSubscriptionFrame(
+                                    data,
+                                    as: Message.self,
+                                    endpoint: endpoint,
+                                    fallbackDecoder: decoder
+                                ) else {
                                     // Unknown frame operation or message type: the event-stream
                                     // specification says clients ignore these.
                                     continue
@@ -3381,21 +3411,24 @@ public actor NetworkService: NetworkServiceProtocol {
                     }
                 } catch {
                     if let urlSessionTask = webSocketTask as? URLSessionTask {
-                        if self.sessionDelegate.contextManager.isSecurityViolation(for: urlSessionTask) {
-                            self.sessionDelegate.contextManager.pruneCompletedTask(urlSessionTask)
+                        if sessionDelegate.contextManager.isSecurityViolation(for: urlSessionTask) {
+                            sessionDelegate.contextManager.pruneCompletedTask(urlSessionTask)
                             LogManager.logError("WebSocket terminated due to security violation")
                             continuation.finish(throwing: NetworkError.securityViolation)
                             return
                         }
-                        if self.sessionDelegate.contextManager.isLimitExceeded(for: urlSessionTask) {
-                            self.sessionDelegate.contextManager.pruneCompletedTask(urlSessionTask)
+                        if sessionDelegate.contextManager.isLimitExceeded(for: urlSessionTask) {
+                            sessionDelegate.contextManager.pruneCompletedTask(urlSessionTask)
                             LogManager.logError("WebSocket terminated due to response limit exceeded")
                             continuation.finish(throwing: NetworkError.responseLimitExceeded("Response limit exceeded"))
                             return
                         }
-                        self.sessionDelegate.contextManager.pruneCompletedTask(urlSessionTask)
+                        sessionDelegate.contextManager.pruneCompletedTask(urlSessionTask)
                     }
-                    if let urlError = error as? URLError, urlError.code == .cancelled {
+                    if error is CancellationError {
+                        LogManager.logInfo("WebSocket connection closed")
+                        continuation.finish()
+                    } else if let urlError = error as? URLError, urlError.code == .cancelled {
                         LogManager.logInfo("WebSocket connection closed")
                         continuation.finish()
                     } else {
@@ -3406,7 +3439,11 @@ public actor NetworkService: NetworkServiceProtocol {
             }
 
             continuation.onTermination = { @Sendable _ in
+                receiveTask.cancel()
                 webSocketTask.cancel(with: .goingAway, reason: nil)
+                if let urlSessionTask = webSocketTask as? URLSessionTask {
+                    sessionDelegate.contextManager.pruneCompletedTask(urlSessionTask)
+                }
                 LogManager.logDebug("WebSocket task cancelled")
             }
         }
@@ -3418,17 +3455,31 @@ public actor NetworkService: NetworkServiceProtocol {
     /// specification asks: a header `op` other than `1` (message) or `-1` (error), or a
     /// message type the `Message` union does not declare. An error frame throws its
     /// ``EventStreamError``; a malformed frame throws.
-    func decodeSubscriptionFrame<Message: Codable & Sendable>(
+    nonisolated func decodeSubscriptionFrame<Message: Codable & Sendable>(
         _ data: Data,
         as messageType: Message.Type,
         endpoint: String
+    ) throws -> Message? {
+        try Self.decodeSubscriptionFrame(
+            data,
+            as: messageType,
+            endpoint: endpoint,
+            fallbackDecoder: Self.makeSubscriptionJSONDecoder()
+        )
+    }
+
+    private nonisolated static func decodeSubscriptionFrame<Message: Codable & Sendable>(
+        _ data: Data,
+        as messageType: Message.Type,
+        endpoint: String,
+        fallbackDecoder: JSONDecoder
     ) throws -> Message? {
         switch try ATProtoWebSocketFrameDecoder._decodeEventStreamFrame(
             data,
             as: messageType,
             defaultLexicon: endpoint,
             includeSequence: false,
-            fallback: jsonDecoder
+            fallback: fallbackDecoder
         ) {
         case let .message(decoded, _, _):
             return decoded
