@@ -71,6 +71,11 @@ jobs:
           RELEASE_PYTHON312: ${{ steps.release-python.outputs.python-path }}
         run: |
           set -euo pipefail
+          release_lib_dir="$(dirname "$(dirname "$RELEASE_PYTHON312")")/lib"
+          if [ -d "$release_lib_dir" ]; then
+            export LD_LIBRARY_PATH="${release_lib_dir}${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+            printf 'LD_LIBRARY_PATH=%s\n' "$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
+          fi
           Scripts/bootstrap-generator-environment.sh
           Scripts/verify-generator-environment.sh
           PETREL_PYTHON="$GITHUB_WORKSPACE/.build/release-generator-venv/bin/python"

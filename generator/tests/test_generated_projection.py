@@ -1775,6 +1775,8 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
             "SWIFTFORMAT_LINUX_SHA256: '7bc8706e3fd51963f1f29eb99098ebdf482f3497fa527c68e6cf75cbee29c77a'",
             _PINNED_SETUP_PYTHON_ACTION,
             "steps.release-python.outputs.python-path",
+            'release_lib_dir="$(dirname "$(dirname "$RELEASE_PYTHON312")")/lib"',
+            'printf \'LD_LIBRARY_PATH=%s\\n\' "$LD_LIBRARY_PATH" >> "$GITHUB_ENV"',
             "Scripts/bootstrap-generator-environment.sh",
             "Scripts/verify-generator-environment.sh",
             'echo "${SWIFTFORMAT_LINUX_SHA256}  ${archive}" | sha256sum -c -',
