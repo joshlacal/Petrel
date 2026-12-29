@@ -798,8 +798,8 @@ struct ClientScopeModelIncludeTests {
         #expect(alias == decoded)
     }
 
-    @Test("canonical permission-set helpers preserve strict scalar vs list semantics and Hashable conformance")
-    func canonicalHelpers() {
+    @Test("canonical permission accessors preserve strict scalar vs list semantics")
+    func canonicalPermissionAccessors() {
         let validRepo = LexiconPermission(resource: "repo", fields: [
             "collection": .list([.string("com.example.post")]),
             "action": .list([.string("create")]),
@@ -831,6 +831,22 @@ struct ClientScopeModelIncludeTests {
         #expect(rpcFixed.audience == "*")
         #expect(!rpcFixed.inheritAud)
         #expect(rpcListAud.audience == nil)
+    }
+
+    @Test("canonical permission-set helpers support nsid, includeScope, localization, and Hashable")
+    func canonicalPermissionSetHelpers() {
+        let validRepo = LexiconPermission(resource: "repo", fields: [
+            "collection": .list([.string("com.example.post")]),
+            "action": .list([.string("create")]),
+        ])
+        let rpcInherit = LexiconPermission(resource: "rpc", fields: [
+            "lxm": .list([.string("com.example.list")]),
+            "inheritAud": .bool(true),
+        ])
+        let rpcFixed = LexiconPermission(resource: "rpc", fields: [
+            "lxm": .list([.string("com.example.list")]),
+            "aud": .string("*"),
+        ])
 
         let withNSID = LexiconPermissionSet(
             nsid: "com.example.authBasic",
