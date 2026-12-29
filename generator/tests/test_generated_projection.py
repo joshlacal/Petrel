@@ -1453,6 +1453,7 @@ fi
         self._write_executable("git", vcs_body)
 
         self.environment = os.environ.copy()
+        self.environment.pop("SWIFTFORMAT_BIN", None)
         self.environment.update(
             {
                 "PATH": f"{self.release_swift_bin}:{self.bin}:/usr/bin:/bin",
@@ -1774,6 +1775,7 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
             "SWIFTFORMAT_VERSION: '0.61.1'",
             "SWIFTFORMAT_LINUX_SHA256: '7bc8706e3fd51963f1f29eb99098ebdf482f3497fa527c68e6cf75cbee29c77a'",
             _PINNED_SETUP_PYTHON_ACTION,
+            "apt-get install -y curl unzip rsync",
             "steps.release-python.outputs.python-path",
             'release_lib_dir="$(dirname "$(dirname "$RELEASE_PYTHON312")")/lib"',
             'printf \'LD_LIBRARY_PATH=%s\\n\' "$LD_LIBRARY_PATH" >> "$GITHUB_ENV"',

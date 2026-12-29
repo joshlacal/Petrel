@@ -68,7 +68,7 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in 1 2 3 4 5 6; do
-            if apt-get update && apt-get install -y curl unzip; then
+            if apt-get update && apt-get install -y curl unzip rsync; then
               exit 0
             fi
             echo "apt attempt ${attempt} failed; retrying in $((attempt * 15))s"
