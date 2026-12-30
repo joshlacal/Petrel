@@ -342,7 +342,7 @@ public struct LexXRPCSubscription: Sendable, Hashable {
 
 /// A `permission-set` definition.
 ///
-/// Wraps the canonical ``PetrelOAuthScopes/LexiconPermissionSet`` alongside
+/// Wraps the canonical `PetrelOAuthScopes.LexiconPermissionSet` alongside
 /// the schema-level ``description`` field for lossless Lexicon round-trips.
 public struct LexPermissionSet: Sendable, Hashable {
     /// Short description.
@@ -514,7 +514,7 @@ public extension LexPermissionSet {
 
 /// A `permission` declaration inside a permission set.
 ///
-/// Wraps the canonical ``PetrelOAuthScopes/LexiconPermission``. ``grant``
+/// Wraps the canonical `PetrelOAuthScopes.LexiconPermission`. ``grant``
 /// interprets it under the rules that apply inside a permission set and
 /// returns `nil` for anything a service must ignore.
 public struct LexPermission: Sendable, Hashable {
