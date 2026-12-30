@@ -76,7 +76,7 @@ jobs:
           except ImportError:
               yaml = None
 
-          DISALLOWED_PERMISSION_MODES = {"auto", "bypasspermissions"}
+          DISALLOWED_PERMISSION_MODES = {"auto", "bypasspermissions", "acceptedits"}
 
           def load_yaml(path: pathlib.Path):
               text = path.read_text(encoding="utf-8")
@@ -268,7 +268,7 @@ jobs:
                               violations.append(
                                   (
                                       str(path),
-                                      f"{location}: --permission-mode '{mode}' is disallowed; use an explicit non-auto mode such as 'default' or 'acceptEdits'.",
+                                      f"{location}: --permission-mode '{mode}' is disallowed; use an explicit non-auto mode such as 'default'.",
                                   )
                               )
 

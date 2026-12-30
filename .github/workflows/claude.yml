@@ -52,10 +52,10 @@ jobs:
           additional_permissions: |
             actions: read
 
-          # Restrict tool execution to least-privilege read/edit/inspection operations (no unrestricted Bash)
+          # Restrict tool execution to least-privilege read/inspection operations (no Edit, Write, or unrestricted Bash)
           claude_args: |
-            --permission-mode acceptEdits
-            --allowedTools "Read,Glob,Grep,Edit,Write,Bash(git status),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh issue view:*),Bash(gh run view:*),Bash(gh run list:*)"
+            --permission-mode default
+            --allowedTools "Read,Glob,Grep,Bash(git status),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh issue view:*),Bash(gh run view:*),Bash(gh run list:*)"
 
           # Optional: Give a custom prompt to Claude. If this is not specified, Claude will perform the instructions specified in the comment that tagged it.
           # prompt: 'Update the pull request description to include a summary of changes.'

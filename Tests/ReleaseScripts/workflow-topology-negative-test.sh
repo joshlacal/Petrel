@@ -685,9 +685,31 @@ make_fixture "$fixture"
 /usr/bin/ruby - "$fixture/.github/workflows/claude.yml" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
-reviewed = "            --permission-mode acceptEdits\n"
+reviewed = "            --permission-mode default\n"
 abort "Claude interactive claude_args fixture did not match" unless source.include?(reviewed)
 File.binwrite(path, source.sub(reviewed, "            --permission-mode auto\n"))
+RUBY
+expect_failure "$fixture" 'claude.yml action inputs must be the exact reviewed allowlist'
+
+fixture=$TMP/claude-interactive-automatic-edit-grant
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/claude.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "            --permission-mode default\n"
+abort "Claude interactive automatic edit grant fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "            --permission-mode acceptEdits\n"))
+RUBY
+expect_failure "$fixture" 'claude.yml action inputs must be the exact reviewed allowlist'
+
+fixture=$TMP/claude-interactive-preauthorized-edit-write
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/claude.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = '--allowedTools "Read,Glob,Grep,'
+abort "Claude interactive Edit/Write allowlist fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, '--allowedTools "Read,Glob,Grep,Edit,Write,'))
 RUBY
 expect_failure "$fixture" 'claude.yml action inputs must be the exact reviewed allowlist'
 
