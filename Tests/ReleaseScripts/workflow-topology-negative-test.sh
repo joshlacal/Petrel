@@ -707,11 +707,27 @@ make_fixture "$fixture"
 /usr/bin/ruby - "$fixture/.github/workflows/claude.yml" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
-reviewed = '--allowedTools "Read,Glob,Grep,'
+reviewed = '--allowedTools "Read,Glob,Grep"'
 abort "Claude interactive Edit/Write allowlist fixture did not match" unless source.include?(reviewed)
-File.binwrite(path, source.sub(reviewed, '--allowedTools "Read,Glob,Grep,Edit,Write,'))
+File.binwrite(path, source.sub(reviewed, '--allowedTools "Read,Glob,Grep,Edit,Write"'))
 RUBY
 expect_failure "$fixture" 'claude.yml action inputs must be the exact reviewed allowlist'
+
+for shell_rule in \
+  'Bash(gh pr comment:*)' \
+  'Bash(git diff:*)'; do
+  fixture=$TMP/claude-interactive-shell-approval-$(printf '%s' "$shell_rule" | tr -cd 'a-z')
+  make_fixture "$fixture"
+  /usr/bin/ruby - "$fixture/.github/workflows/claude.yml" "$shell_rule" <<'RUBY'
+path = ARGV.fetch(0)
+shell_rule = ARGV.fetch(1)
+source = File.binread(path)
+reviewed = '--allowedTools "Read,Glob,Grep"'
+abort "Claude interactive shell approval fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "--allowedTools \"Read,Glob,Grep,#{shell_rule}\""))
+RUBY
+  expect_failure "$fixture" 'claude.yml action inputs must be the exact reviewed allowlist'
+done
 
 for extra_input in \
   "allowed_non_write_users: '*'" \
@@ -740,6 +756,33 @@ abort "Claude review claude_args fixture did not match" unless source.include?(r
 File.binwrite(path, source.sub(reviewed, "            --permission-mode acceptEdits\n"))
 RUBY
 expect_failure "$fixture" 'claude-code-review.yml action inputs must be the exact reviewed allowlist'
+
+fixture=$TMP/claude-review-preauthorized-edit-write
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/claude-code-review.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = '--allowedTools "Read,Glob,Grep"'
+abort "Claude review Edit/Write allowlist fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, '--allowedTools "Read,Glob,Grep,Edit,Write"'))
+RUBY
+expect_failure "$fixture" 'claude-code-review.yml action inputs must be the exact reviewed allowlist'
+
+for shell_rule in \
+  'Bash(gh pr comment:*)' \
+  'Bash(git diff:*)'; do
+  fixture=$TMP/claude-review-shell-approval-$(printf '%s' "$shell_rule" | tr -cd 'a-z')
+  make_fixture "$fixture"
+  /usr/bin/ruby - "$fixture/.github/workflows/claude-code-review.yml" "$shell_rule" <<'RUBY'
+path = ARGV.fetch(0)
+shell_rule = ARGV.fetch(1)
+source = File.binread(path)
+reviewed = '--allowedTools "Read,Glob,Grep"'
+abort "Claude review shell approval fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "--allowedTools \"Read,Glob,Grep,#{shell_rule}\""))
+RUBY
+  expect_failure "$fixture" 'claude-code-review.yml action inputs must be the exact reviewed allowlist'
+done
 
 fixture=$TMP/claude-review-attacker-marketplace
 make_fixture "$fixture"

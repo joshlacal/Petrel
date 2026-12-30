@@ -50,9 +50,9 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: 'Review this pull request for correctness and security. Report actionable findings with severity and file/line evidence.'
-          # Restrict automated PR reviews to read-only inspection and PR commenting (no Edit, Write, or unrestricted Bash)
+          # Keep default permission mode and limit added rules to baseline local reads (no Bash, Edit, or Write approvals)
           claude_args: |
             --permission-mode default
-            --allowedTools "Read,Glob,Grep,Bash(git status),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*)"
+            --allowedTools "Read,Glob,Grep"
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://code.claude.com/docs/en/cli-reference for available options

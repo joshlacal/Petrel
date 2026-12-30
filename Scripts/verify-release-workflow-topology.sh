@@ -417,7 +417,7 @@ expected_claude_review_inputs = {
   "prompt" => "Review this pull request for correctness and security. Report actionable findings with severity and file/line evidence.",
   "claude_args" => [
     "--permission-mode default",
-    '--allowedTools "Read,Glob,Grep,Bash(git status),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*)"',
+    '--allowedTools "Read,Glob,Grep"',
   ].join("\n") + "\n",
 }
 fail!("claude-code-review.yml action inputs must be the exact reviewed allowlist") unless
@@ -478,7 +478,7 @@ expected_interactive_claude_inputs = {
   "additional_permissions" => "actions: read\n",
   "claude_args" => [
     "--permission-mode default",
-    '--allowedTools "Read,Glob,Grep,Bash(git status),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr checks:*),Bash(gh issue view:*),Bash(gh run view:*),Bash(gh run list:*)"',
+    '--allowedTools "Read,Glob,Grep"',
   ].join("\n") + "\n",
 }
 fail!("claude.yml action inputs must be the exact reviewed allowlist") unless

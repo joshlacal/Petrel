@@ -77,6 +77,7 @@ jobs:
               yaml = None
 
           DISALLOWED_PERMISSION_MODES = {"auto", "bypasspermissions", "acceptedits"}
+          DISALLOWED_MUTATION_TOOLS = {"edit", "write", "notebookedit"}
 
           def load_yaml(path: pathlib.Path):
               text = path.read_text(encoding="utf-8")
@@ -97,20 +98,15 @@ jobs:
               )
               return json.loads(proc.stdout)
 
-          def is_unrestricted_bash(tool: str) -> bool:
+          def is_bash_approval(tool: str) -> bool:
               entry = tool.strip()
-              lower = entry.lower()
-              if lower == "bash":
+              if entry.lower() == "bash":
                   return True
-              match = re.fullmatch(r"bash\((.*)\)", entry, flags=re.IGNORECASE)
-              if not match:
-                  return False
-              inner = match.group(1).strip()
-              if not inner:
-                  return True
-              if inner.startswith("*") or re.fullmatch(r"[\s:*]+", inner):
-                  return True
-              return False
+              return bool(re.fullmatch(r"bash\(.*\)", entry, flags=re.IGNORECASE))
+
+          def is_mutation_tool(tool: str) -> bool:
+              base = tool.strip().split("(", 1)[0].strip().lower()
+              return base in DISALLOWED_MUTATION_TOOLS
 
           def split_tools(values: list[str]) -> list[str]:
               tools: list[str] = []
@@ -287,11 +283,18 @@ jobs:
                       all_tools_to_check.extend(split_tools([deprecated_allowed]))
 
                   for tool in all_tools_to_check:
-                      if is_unrestricted_bash(tool):
+                      if is_bash_approval(tool):
                           violations.append(
                               (
                                   str(path),
-                                  f"{location}: unrestricted Bash tool entry '{tool}' is forbidden in tool allowlists.",
+                                  f"{location}: shell approval tool entry '{tool}' is forbidden in tool allowlists.",
+                              )
+                          )
+                      elif is_mutation_tool(tool):
+                          violations.append(
+                              (
+                                  str(path),
+                                  f"{location}: file mutation tool entry '{tool}' is forbidden in tool allowlists.",
                               )
                           )
 
