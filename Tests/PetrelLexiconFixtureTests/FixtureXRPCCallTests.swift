@@ -213,10 +213,10 @@ final class FixtureXRPCCallTests: XCTestCase {
         try DAGCBOR.encodeValue(header) + DAGCBOR.encodeValue(payload)
     }
 
-    func testSubscriptionDecodesDeclaredMessageTypes() async throws {
+    func testSubscriptionDecodesDeclaredMessageTypes() throws {
         let data = try frame(header: ["op": 1, "t": "#deleted"], payload: ["seq": 7])
 
-        let message = try await service().decodeSubscriptionFrame(
+        let message = try service().decodeSubscriptionFrame(
             data,
             as: ComExampleWidgetSubscribeThings.Message.self,
             endpoint: "com.example.widget.subscribeThings"
@@ -233,10 +233,10 @@ final class FixtureXRPCCallTests: XCTestCase {
     }
 
     /// The event-stream specification: clients ignore frames with a type they do not know.
-    func testSubscriptionSkipsMessageTypesTheLexiconDoesNotDeclare() async throws {
+    func testSubscriptionSkipsMessageTypesTheLexiconDoesNotDeclare() throws {
         let data = try frame(header: ["op": 1, "t": "#renamed"], payload: ["seq": 8, "to": "x"])
 
-        let message = try await service().decodeSubscriptionFrame(
+        let message = try service().decodeSubscriptionFrame(
             data,
             as: ComExampleWidgetSubscribeThings.Message.self,
             endpoint: "com.example.widget.subscribeThings"
@@ -246,10 +246,10 @@ final class FixtureXRPCCallTests: XCTestCase {
     }
 
     /// ... and frames whose header carries an operation other than 1 (message) or -1 (error).
-    func testSubscriptionSkipsUnknownFrameOperations() async throws {
+    func testSubscriptionSkipsUnknownFrameOperations() throws {
         let data = try frame(header: ["op": 2, "t": "#deleted"], payload: ["seq": 9])
 
-        let message = try await service().decodeSubscriptionFrame(
+        let message = try service().decodeSubscriptionFrame(
             data,
             as: ComExampleWidgetSubscribeThings.Message.self,
             endpoint: "com.example.widget.subscribeThings"
@@ -259,11 +259,11 @@ final class FixtureXRPCCallTests: XCTestCase {
     }
 
     /// An error frame (`op: -1`) ends the stream with a typed error.
-    func testSubscriptionErrorFrameThrowsATypedError() async throws {
+    func testSubscriptionErrorFrameThrowsATypedError() throws {
         let data = try frame(header: ["op": -1], payload: ["error": "FutureCursor", "message": "cursor 99 is ahead"])
 
         do {
-            _ = try await service().decodeSubscriptionFrame(
+            _ = try service().decodeSubscriptionFrame(
                 data,
                 as: ComExampleWidgetSubscribeThings.Message.self,
                 endpoint: "com.example.widget.subscribeThings"
@@ -276,11 +276,11 @@ final class FixtureXRPCCallTests: XCTestCase {
         }
     }
 
-    func testSubscriptionStillRejectsAMalformedDeclaredMessage() async throws {
+    func testSubscriptionStillRejectsAMalformedDeclaredMessage() throws {
         let data = try frame(header: ["op": 1, "t": "#deleted"], payload: ["seq": "not a number"])
 
         do {
-            _ = try await service().decodeSubscriptionFrame(
+            _ = try service().decodeSubscriptionFrame(
                 data,
                 as: ComExampleWidgetSubscribeThings.Message.self,
                 endpoint: "com.example.widget.subscribeThings"
@@ -291,7 +291,7 @@ final class FixtureXRPCCallTests: XCTestCase {
 
     /// A caller's own message type is decoded with the service's JSON decoder, which reads
     /// ISO-8601 date strings into Foundation `Date` values.
-    func testSubscriptionDecodesFoundationDatesInACustomMessageType() async throws {
+    func testSubscriptionDecodesFoundationDatesInACustomMessageType() throws {
         struct CustomEvent: Codable, Sendable {
             let seq: Int
             let time: Date
@@ -301,7 +301,7 @@ final class FixtureXRPCCallTests: XCTestCase {
             payload: ["seq": 11, "time": "2026-12-10T12:34:56Z"]
         )
 
-        let message = try await service().decodeSubscriptionFrame(
+        let message = try service().decodeSubscriptionFrame(
             data,
             as: CustomEvent.self,
             endpoint: "com.example.widget.subscribeThings"

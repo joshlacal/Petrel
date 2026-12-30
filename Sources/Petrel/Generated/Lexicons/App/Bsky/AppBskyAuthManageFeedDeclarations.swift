@@ -11,12 +11,12 @@ public enum AppBskyAuthManageFeedDeclarations {
     /// `permissionSet.includeScope(audience:)`.
     public static let permissionSet = LexiconPermissionSet(
         nsid: "app.bsky.authManageFeedDeclarations",
-        title: "Manage Hosted Feeds",
-        titleLang: [:],
-        detail: "Configure feed generator declaration records.",
-        detailLang: [:],
         permissions: [
-            LexiconPermission(resource: "repo", parameters: ["action": ["create", "update", "delete"], "collection": ["app.bsky.feed.generator"]], inheritAud: false),
-        ]
+            LexiconPermission(resource: "repo", fields: ["action": .list([.string("create"), .string("update"), .string("delete")]), "collection": .list([.string("app.bsky.feed.generator")])]),
+        ],
+        title: "Manage Hosted Feeds",
+        detail: "Configure feed generator declaration records.",
+        titleLang: [:],
+        detailLang: [:]
     )
 }

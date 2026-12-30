@@ -1,17 +1,11 @@
 import PetrelGenModel
 
-/// Port of `generate_swift_namespace_classes`, `render_atproto_client` and
-/// `render_petrel_020_compatibility`.
+/// Port of `generate_swift_namespace_classes` and `render_atproto_client`.
 public enum ClientEmitter {
     /// The static part of `ATProtoClientGeneratedMain.jinja` (everything above
     /// `{{ generated_classes }}`), embedded at build time.
     static var clientPrologue: String {
         String(decoding: PackageResources.ATProtoClientGeneratedMain_swift_txt, as: UTF8.self)
-    }
-
-    /// `Petrel020Compatibility.jinja`, which has no substitutions.
-    static var compatibilityTemplate: String {
-        String(decoding: PackageResources.Petrel020Compatibility_swift_txt, as: UTF8.self)
     }
 
     /// The nested `public struct App: Sendable` values of `ATProtoClient`.
@@ -41,13 +35,5 @@ public enum ClientEmitter {
     /// `Client/ATProtoClient+Generated.swift` before the header is added.
     public static func renderClient(_ tree: NamespaceTree) -> String {
         clientPrologue + "  \n    " + namespaceClasses(tree) + "\n}"
-    }
-
-    /// `Compatibility/Petrel020Compatibility.swift` before the header is added. The template
-    /// has no substitutions; Jinja drops its final newline.
-    public static func renderCompatibility() -> String {
-        var text = compatibilityTemplate
-        if text.hasSuffix("\n") { text.removeLast() }
-        return text
     }
 }

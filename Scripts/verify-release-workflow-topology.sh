@@ -74,7 +74,7 @@ done
 }
 
 /usr/bin/ruby - "$WORKFLOW" "$SWIFT_WORKFLOW" "$SWIFT_GATE_WORKFLOW" "$DOCC_WORKFLOW" \
-  "$WORKFLOW_DIRECTORY" "$ACTIONS_DIRECTORY" "$ACTIVATE_RELEASE_TOOLCHAIN" "$VERIFY_GENERATOR_DETERMINISM" <<'RUBY'
+  "$WORKFLOW_DIRECTORY" "$ACTIONS_DIRECTORY" "$ACTIVATE_RELEASE_TOOLCHAIN" "$VERIFY_GENERATOR_DETERMINISM" "$ROOT" <<'RUBY'
 require "psych"
 require "digest"
 require "json"
@@ -102,6 +102,7 @@ workflow_directory = ARGV.fetch(4)
 actions_directory = ARGV.fetch(5)
 activation_path = ARGV.fetch(6)
 verify_generator_determinism_path = ARGV.fetch(7)
+repo_root = ARGV.fetch(8)
 source = File.binread(workflow_path)
 swift_source = File.binread(swift_workflow_path)
 swift_gate_source = File.binread(swift_gate_path)
@@ -156,7 +157,7 @@ docc_workflow = parse_checked_yaml(docc_source, "DocC workflow")
 
 workflow_control_fingerprints = {
   "release" => "5be733be27da40f892fc26a55054fd291ff622b83cd602a993c186496f3d3048",
-  "Swift compatibility" => "8998deed9c82ac17e4089e53ea56667a970c8eb70b0bf1dc783c70ab938298a0",
+  "Swift compatibility" => "e4711f638ae2267604fbc94477652c9e6aad1a318d1743ef29631311e3f16329",
   "Reusable Swift gate" => "ec002397616d67d80d56f78e16788cfcf7da1b4c4daaabbb1637b98aefc858cf",
 }
 [
@@ -230,6 +231,7 @@ expected_workflow_inventory = [
   "swift-generator.yml",
   "swift.yml",
   "sync-lexicons.yml",
+  "ts-interop.yml",
 ]
 claude_workflow_inventory = ["claude-code-review.yml", "claude.yml"]
 actual_workflow_inventory = workflow_paths.map { |path| File.basename(path) }
@@ -309,6 +311,7 @@ read_only_permissions = {"contents" => "read"}
   "supply-chain-guardrails.yml",
   "swift-generator.yml",
   "swift.yml",
+  "ts-interop.yml",
 ].each do |label|
   fail!("#{label} must use read-only default permissions") unless
     loaded_workflows.fetch(label)["permissions"] == read_only_permissions
@@ -385,7 +388,7 @@ fail!("claude-code-review.yml must define exactly the reviewed job") unless
   claude_review_workflow.fetch("jobs").keys == ["claude-review"]
 claude_review_job = claude_review_workflow.fetch("jobs").fetch("claude-review")
 fail!("claude-code-review.yml job topology must be exact") unless
-  claude_review_job.keys == ["if", "timeout-minutes", "runs-on", "permissions", "steps"]
+  claude_review_job.keys == ["if", "continue-on-error", "timeout-minutes", "runs-on", "permissions", "steps"]
 fail!("claude-code-review.yml job condition must be exact") unless
   claude_review_job["if"] == [
     "github.event.pull_request.head.repo.full_name == github.repository &&",
@@ -393,6 +396,8 @@ fail!("claude-code-review.yml job condition must be exact") unless
     "github.event.pull_request.user.type != 'Bot' &&",
     "!endsWith(github.actor, '[bot]')",
   ].join(" ")
+fail!("claude-code-review.yml job must be non-blocking") unless
+  claude_review_job["continue-on-error"] == true
 fail!("claude-code-review.yml runner must be exact") unless
   claude_review_job["runs-on"] == "ubuntu-24.04"
 fail!("claude-code-review.yml must use the exact reviewed job permissions") unless
@@ -641,11 +646,137 @@ end.join("\n")
 fail!("generator-gate must execute Scripts/verify-generator-determinism.sh") unless
   generator_gate_run_source.include?("Scripts/verify-generator-determinism.sh")
 
+expected_opt_in_pr_if = "${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci') }}"
+
+generator_events = generator_workflow["on"]
+fail!("generator.yml events must be a mapping") unless generator_events.is_a?(Hash)
+expected_generator_events = ["push", "pull_request", "merge_group", "workflow_dispatch"]
+fail!("generator.yml events or order differ from #{expected_generator_events.inspect}") unless
+  generator_events.keys == expected_generator_events
+fail!("generator.yml push trigger must target only main") unless
+  generator_events.dig("push", "branches") == ["main"]
+fail!("generator.yml pull_request trigger must require labeled activity") unless
+  generator_events.dig("pull_request", "types") == ["labeled"]
+fail!("generator.yml merge_group trigger must not restrict activity types") unless
+  generator_events["merge_group"].nil?
+fail!("generator.yml workflow_dispatch trigger must not define unexpected config") unless
+  generator_events["workflow_dispatch"].nil?
+fail!("generator.yml regen-diff must require opt-in run-ci label on pull_request") unless
+  generator_regen_diff["if"] == expected_opt_in_pr_if
+
 generator_regen_run_source = generator_regen_diff.fetch("steps").map do |step|
   step.is_a?(Hash) ? step.fetch("run", "") : ""
 end.join("\n")
 fail!("generator.yml regen-diff must execute Scripts/verify-generator-determinism.sh") unless
   generator_regen_run_source.include?("Scripts/verify-generator-determinism.sh")
+
+generator_push_paths = generator_workflow.dig("on", "push", "paths")
+generator_pr_paths = generator_workflow.dig("on", "pull_request", "paths")
+fail!("generator.yml push.paths must be a non-empty array of strings") unless
+  generator_push_paths.is_a?(Array) && !generator_push_paths.empty? && generator_push_paths.all? { |entry| entry.is_a?(String) }
+fail!("generator.yml pull_request.paths must be a non-empty array of strings") unless
+  generator_pr_paths.is_a?(Array) && !generator_pr_paths.empty? && generator_pr_paths.all? { |entry| entry.is_a?(String) }
+fail!("generator.yml push.paths and pull_request.paths must be identical") unless
+  generator_push_paths == generator_pr_paths
+fail!("generator.yml paths must not contain duplicate entries") unless
+  generator_push_paths.uniq == generator_push_paths
+
+forbidden_generator_paths = [
+  "kotlin/**",
+  "lexicons/**",
+  "rust/**",
+  "rust/petrel-api/**",
+  "rust/petrel-lexicon/**",
+  "rust/petrel-ozone/**",
+  "rust/petrel-groups/**",
+  "rust/petrel-lexicon-fixture/**",
+]
+forbidden_generator_paths.each do |forbidden|
+  fail!("generator.yml must not watch broad or nonexistent path #{forbidden.inspect}") if
+    generator_push_paths.include?(forbidden) || generator_pr_paths.include?(forbidden)
+end
+
+path_covers_file = lambda do |paths, file_path|
+  paths.include?(file_path) || paths.any? do |pattern|
+    pattern.end_with?("/**") && file_path.start_with?(pattern.delete_suffix("**"))
+  end
+end
+path_covers_directory = lambda do |paths, dir_path|
+  normalized = dir_path.chomp("/")
+  paths.include?("#{normalized}/**") || paths.any? do |pattern|
+    pattern.end_with?("/**") && "#{normalized}/".start_with?(pattern.delete_suffix("**"))
+  end
+end
+
+generator_manifests = [
+  "generator/manifests/petrel-core.json",
+  "generator/manifests/petrel-ozone.json",
+  "generator/manifests/petrel-groups.json",
+  "generator/manifests/petrel-groups-internal.json",
+  "Tests/LexiconFixture/lexgen.json",
+]
+derived_output_globs = []
+derived_input_dirs = []
+generator_manifests.each do |manifest_relative|
+  manifest_abs = File.join(repo_root, manifest_relative)
+  fail!("generator manifest is missing: #{manifest_relative}") unless File.file?(manifest_abs)
+  manifest = JSON.parse(File.binread(manifest_abs))
+  fail!("generator manifest must be a JSON object: #{manifest_relative}") unless manifest.is_a?(Hash)
+  fail!("generator.yml must cover manifest #{manifest_relative.inspect}") unless
+    path_covers_file.call(generator_push_paths, manifest_relative)
+
+  lexicons = manifest["lexicons"]
+  if lexicons.is_a?(Hash)
+    [lexicons["emit"], lexicons["reference"]].each do |entries|
+      next unless entries.is_a?(Array)
+      entries.each do |entry|
+        next unless entry.is_a?(String) && !entry.empty? && !entry.include?(":")
+        derived_input_dirs << entry.chomp("/")
+      end
+    end
+  end
+
+  [
+    manifest.dig("swift", "output"),
+    manifest.dig("swift", "lexicon_documents", "output"),
+    manifest.dig("kotlin", "output"),
+    manifest.dig("rust", "output"),
+    manifest.dig("rust", "lexicon_documents", "output"),
+  ].each do |output_dir|
+    next unless output_dir.is_a?(String) && !output_dir.empty?
+    derived_output_globs << "#{output_dir.chomp('/')}/**"
+  end
+end
+
+derived_input_dirs.uniq.each do |input_dir|
+  fail!("generator.yml must cover manifest lexicon input #{input_dir.inspect}") unless
+    path_covers_directory.call(generator_push_paths, input_dir)
+end
+
+derived_output_globs.uniq.each do |output_glob|
+  fail!("generator.yml must include manifest-derived generated output #{output_glob.inspect}") unless
+    generator_push_paths.include?(output_glob)
+end
+
+required_generator_support_paths = [
+  "generator/**",
+  "SwiftGenerator/**",
+  "run.py",
+  "Scripts/regenerate-generated.sh",
+  "Scripts/verify-generator-determinism.sh",
+  "Scripts/activate-release-toolchain.sh",
+  "Scripts/bootstrap-generator-environment.sh",
+  "Scripts/verify-generator-environment.sh",
+  "Scripts/bootstrap-release-tools.sh",
+  ".github/actions/setup-generator-tools/**",
+  ".github/workflows/generator.yml",
+  "Mintfile",
+  ".swiftformat",
+]
+required_generator_support_paths.each do |support_path|
+  fail!("generator.yml must include generator support path #{support_path.inspect}") unless
+    generator_push_paths.include?(support_path)
+end
 
 # Each projection must reject both changed tracked files and new untracked files.
 [
@@ -689,6 +820,7 @@ fail!("Swift workflow jobs must be a mapping") unless swift_jobs.is_a?(Hash)
 fail!("Swift workflow must call _swift-gate.yml in pull_request mode") unless
   swift_jobs == {
     "swift-gate" => {
+      "if" => expected_opt_in_pr_if,
       "uses" => "./.github/workflows/_swift-gate.yml",
       "with" => {
         "dependency-gate-mode" => "pull_request",
@@ -765,8 +897,10 @@ end
 
 docc_events = docc_workflow["on"]
 fail!("DocC events must be a mapping") unless docc_events.is_a?(Hash)
-expected_docc_events = ["pull_request", "workflow_dispatch"]
+expected_docc_events = ["push", "pull_request", "merge_group", "workflow_dispatch"]
 fail!("DocC events or order differ from #{expected_docc_events.inspect}") unless docc_events.keys == expected_docc_events
+fail!("DocC pull_request trigger must require labeled activity") unless
+  docc_events.dig("pull_request", "types") == ["labeled"]
 docc_jobs = docc_workflow["jobs"]
 fail!("DocC jobs must be a mapping") unless docc_jobs.is_a?(Hash)
 expected_docc_jobs = ["validate-docs"]
@@ -774,7 +908,8 @@ fail!("DocC jobs or order differ from #{expected_docc_jobs.inspect}") unless doc
 validate_docs = docc_jobs.fetch("validate-docs")
 fail!("DocC validation must run on xcode-27") unless validate_docs["runs-on"] == "xcode-27"
 fail!("DocC validation must inherit read-only permissions") if validate_docs.key?("permissions")
-fail!("DocC validation must run for every configured event") if validate_docs.key?("if")
+fail!("DocC validation must require opt-in run-ci label on pull_request") unless
+  validate_docs["if"] == expected_opt_in_pr_if
 
 docc_jobs.each do |job_name, job|
   steps = job["steps"]
@@ -1102,9 +1237,9 @@ end
 # workflow, job, and step control surface without depending on shell spellings.
 complete_workflow_fingerprints = {
   "release" => "c77ba799890a09985e49bc90b9cbd7bd13c3551e5ee3c82266982ba91a91e032",
-  "Swift compatibility" => "edcededa13c22781d77483aae2c4b7ab8176c01291a5eb73bde91aeda24d9fc5",
+  "Swift compatibility" => "d8dac432e0a7e0ffb61726f4b8abfd2c620e300503179f5f45f29da5db80385d",
   "Reusable Swift gate" => "6b2f5ea99ae647c2aa3155a24c24a3854d60657fdf9a0490d30bc34a7b7c4e14",
-  "DocC" => "61c8a2e355619d0d886d40580f34b37bfaea78154e85763e32bb3cbf295f7196",
+  "DocC" => "54396bab4700adb7d5e1ba3eb847c56c864f5384a7ad686bb6e1a0518cf70830",
 }
 [
   ["release", workflow],

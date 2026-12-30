@@ -24,13 +24,18 @@ require_absolute_path() {
 }
 
 require_executable PETREL_PYTHON
-require_executable RELEASE_MINT
 require_executable RELEASE_SWIFT
-require_executable RELEASE_XCODEBUILD
-require_executable RELEASE_XCRUN
-require_absolute_path DEVELOPER_DIR
-require_absolute_path MINT_PATH
-require_absolute_path MINT_LINK_PATH
+
+if [[ -n ${SWIFTFORMAT_BIN:-} ]]; then
+  require_executable SWIFTFORMAT_BIN
+else
+  require_executable RELEASE_MINT
+  require_executable RELEASE_XCODEBUILD
+  require_executable RELEASE_XCRUN
+  require_absolute_path DEVELOPER_DIR
+  require_absolute_path MINT_PATH
+  require_absolute_path MINT_LINK_PATH
+fi
 
 [[ $(command -v swift) == "$RELEASE_SWIFT" ]] || {
   echo "activated RELEASE_SWIFT is not first on PATH" >&2
@@ -69,5 +74,10 @@ fi
   --manifest generator/manifests/petrel-groups-internal.json
 ./SwiftGenerator/.build/release/petrel-gen-swift \
   --manifest Tests/LexiconFixture/lexgen.json
-"$RELEASE_MINT" run --executable swiftformat nicklockwood/SwiftFormat@0.61.1 \
-  Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Sources/PetrelGroups/Generated Sources/PetrelGroupsInternal/Generated Tests/LexiconFixture/Generated
+if [[ -n ${SWIFTFORMAT_BIN:-} ]]; then
+  "$SWIFTFORMAT_BIN" \
+    Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Sources/PetrelGroups/Generated Sources/PetrelGroupsInternal/Generated Tests/LexiconFixture/Generated
+else
+  "$RELEASE_MINT" run --executable swiftformat nicklockwood/SwiftFormat@0.61.1 \
+    Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Sources/PetrelGroups/Generated Sources/PetrelGroupsInternal/Generated Tests/LexiconFixture/Generated
+fi

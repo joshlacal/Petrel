@@ -1084,46 +1084,67 @@ final class LexiconFileGenerator {
             guard let value, value != .null else { return "nil" }
             return value.jsonEncoded(asciiOnly: false)
         }
+        func lexiconValueLiteral(_ value: JSONValue) -> String {
+            switch value {
+            case let .string(text):
+                return ".string(\(text.jsonEscaped(asciiOnly: false)))"
+            case let .bool(flag):
+                return ".bool(\(flag ? "true" : "false"))"
+            case let .number(text):
+                return ".number(\(text))"
+            case let .array(items):
+                return ".list([" + items.map(lexiconValueLiteral).joined(separator: ", ") + "])"
+            case .null, .object:
+                return ".unsupported"
+            }
+        }
         func localized(_ prefix: String) -> String {
-            let entries = mainDef.entries
-                .filter { $0.key.hasPrefix(prefix + ":") && $0.value.stringValue != nil }
-                .sorted { $0.key.utf8.lexicographicallyPrecedes($1.key.utf8) }
-            if entries.isEmpty { return "[:]" }
-            return "[" + entries.map { entry in
-                "\(literal(.string(String(entry.key.dropFirst(prefix.count + 1))))): \(literal(entry.value))"
+            var map: [String: String] = [:]
+            if let langObject = mainDef.object(prefix + ":lang") {
+                for entry in langObject.entries {
+                    if let text = entry.value.stringValue {
+                        map[entry.key] = text
+                    }
+                }
+            }
+            for entry in mainDef.entries where entry.key.hasPrefix(prefix + ":") && entry.key != prefix + ":lang" {
+                if let text = entry.value.stringValue {
+                    let lang = String(entry.key.dropFirst(prefix.count + 1))
+                    if map[lang] == nil {
+                        map[lang] = text
+                    }
+                }
+            }
+            if map.isEmpty { return "[:]" }
+            let sorted = map.sorted { $0.key.utf8.lexicographicallyPrecedes($1.key.utf8) }
+            return "[" + sorted.map { key, value in
+                "\(literal(.string(key))): \(literal(.string(value)))"
             }.joined(separator: ", ") + "]"
         }
         var permissions: [String] = []
         for permission in mainDef["permissions"]?.arrayValue ?? [] {
             guard let object = permission.objectValue, let resource = object.string("resource") else { continue }
-            var parameters: [(String, [String])] = []
-            for (key, value) in object.entries where !["type", "resource", "inheritAud"].contains(key) {
-                switch value {
-                case let .array(items): parameters.append((key, items.map(\.scalarDescription)))
-                case let .bool(flag): parameters.append((key, [flag ? "true" : "false"]))
-                case .string: parameters.append((key, [value.scalarDescription]))
-                case let .number(text) where text.isIntegerLiteral: parameters.append((key, [value.scalarDescription]))
-                default: break
-                }
+            var fields: [(String, String)] = []
+            for (key, value) in object.entries where !["type", "resource"].contains(key) {
+                fields.append((key, lexiconValueLiteral(value)))
             }
-            let parameterLiteral = parameters.isEmpty ? "[:]" : "[" + parameters.map { key, values in
-                "\(literal(.string(key))): [\(values.map { literal(.string($0)) }.joined(separator: ", "))]"
+            let fieldsLiteral = fields.isEmpty ? "[:]" : "[" + fields.map { key, valueLiteral in
+                "\(literal(.string(key))): \(valueLiteral)"
             }.joined(separator: ", ") + "]"
-            let inherit = object["inheritAud"] == .bool(true) ? "true" : "false"
-            permissions.append("            LexiconPermission(resource: \(literal(.string(resource))), parameters: \(parameterLiteral), inheritAud: \(inherit))")
+            permissions.append("            LexiconPermission(resource: \(literal(.string(resource))), fields: \(fieldsLiteral)),")
         }
-        let permissionsLiteral = permissions.isEmpty ? "[]" : "[\n" + permissions.joined(separator: ",\n") + "\n        ]"
+        let permissionsLiteral = permissions.isEmpty ? "[]" : "[\n" + permissions.joined(separator: "\n") + "\n        ]"
         return [
             "",
             "    /// The permission set this lexicon declares. Request it as an OAuth scope with",
             "    /// `permissionSet.includeScope(audience:)`.",
             "    public static let permissionSet = LexiconPermissionSet(",
             "        nsid: \(literal(.string(lexiconID))),",
+            "        permissions: \(permissionsLiteral),",
             "        title: \(literal(mainDef["title"])),",
-            "        titleLang: \(localized("title")),",
             "        detail: \(literal(mainDef["detail"])),",
-            "        detailLang: \(localized("detail")),",
-            "        permissions: \(permissionsLiteral)",
+            "        titleLang: \(localized("title")),",
+            "        detailLang: \(localized("detail"))",
             "    )",
             "",
         ].joined(separator: "\n")

@@ -3,6 +3,7 @@ import json
 import os
 import re
 import pathlib
+import shutil
 import sys
 import tomllib
 import unittest
@@ -709,11 +710,17 @@ class RustCodeGenerationTests(unittest.TestCase):
                     lockfile.read_text(encoding="utf-8"), encoding="utf-8"
                 )
 
+            cargo = shutil.which("cargo")
+            if not cargo:
+                if os.environ.get("PETREL_REQUIRE_CARGO_CODEGEN_CHECK") == "1":
+                    self.fail("cargo missing while PETREL_REQUIRE_CARGO_CODEGEN_CHECK=1")
+                return
+
             env = dict(os.environ)
             env["CARGO_TARGET_DIR"] = str(tmp_path / "target")
             manifest_path = str(crate_root / "Cargo.toml")
             metadata = subprocess.run(
-                ["cargo", "metadata", "--offline", "--format-version", "1", "--manifest-path", manifest_path],
+                [cargo, "metadata", "--offline", "--format-version", "1", "--manifest-path", manifest_path],
                 env=env,
                 capture_output=True,
                 text=True,
@@ -726,7 +733,7 @@ class RustCodeGenerationTests(unittest.TestCase):
                 return
 
             result = subprocess.run(
-                ["cargo", "check", "--offline", "--manifest-path", manifest_path],
+                [cargo, "check", "--offline", "--manifest-path", manifest_path],
                 env=env,
                 capture_output=True,
                 text=True,

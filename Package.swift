@@ -404,6 +404,7 @@ let package = Package(
             dependencies: [
                 "Petrel",
                 "PetrelCore",
+                "PetrelOAuthScopes",
                 "PetrelSyntaxCore",
             ],
             swiftSettings: [

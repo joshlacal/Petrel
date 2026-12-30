@@ -11,12 +11,12 @@ public enum AppBskyAuthManageLabelerService {
     /// `permissionSet.includeScope(audience:)`.
     public static let permissionSet = LexiconPermissionSet(
         nsid: "app.bsky.authManageLabelerService",
-        title: "Manage Hosted Labeling Service",
-        titleLang: [:],
-        detail: "Configure labeler declaration records.",
-        detailLang: [:],
         permissions: [
-            LexiconPermission(resource: "repo", parameters: ["action": ["create", "update", "delete"], "collection": ["app.bsky.labeler.service"]], inheritAud: false),
-        ]
+            LexiconPermission(resource: "repo", fields: ["action": .list([.string("create"), .string("update"), .string("delete")]), "collection": .list([.string("app.bsky.labeler.service")])]),
+        ],
+        title: "Manage Hosted Labeling Service",
+        detail: "Configure labeler declaration records.",
+        titleLang: [:],
+        detailLang: [:]
     )
 }

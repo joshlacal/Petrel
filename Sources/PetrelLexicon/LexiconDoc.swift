@@ -1,4 +1,5 @@
 import Foundation
+import PetrelOAuthScopes
 import PetrelSyntaxCore
 
 /// The NSID of the record type Lexicons are published as.
@@ -341,6 +342,10 @@ public struct LexXRPCSubscription: Sendable, Hashable {
 }
 
 /// A `permission-set` definition.
+///
+/// Preserves the original `LexValue` permission declarations losslessly for
+/// reading and writing, while exposing ``permissionSet`` to bridge directly to
+/// `PetrelOAuthScopes.LexiconPermissionSet`.
 public struct LexPermissionSet: Sendable, Hashable {
     /// Short description.
     public var description: String?
@@ -370,6 +375,17 @@ public struct LexPermissionSet: Sendable, Hashable {
         self.detail = detail
         self.detailLang = detailLang
         self.permissions = permissions
+    }
+
+    /// The canonical `PetrelOAuthScopes.LexiconPermissionSet` representation of this set.
+    public var permissionSet: LexiconPermissionSet {
+        LexiconPermissionSet(
+            permissions: permissions.map(\.permission),
+            title: title,
+            detail: detail,
+            titleLang: titleLang ?? [:],
+            detailLang: detailLang ?? [:]
+        )
     }
 }
 
@@ -420,7 +436,8 @@ public extension LexPermissionSet {
 /// The set of resources and their parameters is expected to grow, so the
 /// declaration is kept as written: ``resource`` plus the raw ``parameters``.
 /// ``grant`` interprets it under the rules that apply inside a permission set
-/// and returns `nil` for anything a service must ignore.
+/// and returns `nil` for anything a service must ignore. ``permission`` bridges
+/// directly to `PetrelOAuthScopes.LexiconPermission`.
 public struct LexPermission: Sendable, Hashable {
     /// The resource type: `repo`, `rpc`, or any other (possibly future) name.
     public var resource: String
@@ -431,6 +448,15 @@ public struct LexPermission: Sendable, Hashable {
     public init(resource: String, parameters: [String: LexValue] = [:]) {
         self.resource = resource
         self.parameters = parameters
+    }
+
+    /// The canonical `PetrelOAuthScopes.LexiconPermission` representation of this declaration.
+    public var permission: LexiconPermission {
+        LexiconPermission(
+            type: "permission",
+            resource: resource,
+            fields: parameters.mapValues(LexiconValue.init(lexValue:))
+        )
     }
 
     /// What a permission grants once interpreted.
@@ -497,6 +523,23 @@ public struct LexPermission: Sendable, Hashable {
             return inherit ? .rpc(methods: methods, inheritAudience: true) : nil
         default:
             return nil
+        }
+    }
+}
+
+private extension LexiconValue {
+    init(lexValue: LexValue) {
+        switch lexValue {
+        case let .string(value):
+            self = .string(value)
+        case let .integer(value):
+            self = .number(Double(value))
+        case let .boolean(value):
+            self = .bool(value)
+        case let .array(items):
+            self = .list(items.map(LexiconValue.init(lexValue:)))
+        case .null, .bytes, .cidLink, .object:
+            self = .unsupported
         }
     }
 }

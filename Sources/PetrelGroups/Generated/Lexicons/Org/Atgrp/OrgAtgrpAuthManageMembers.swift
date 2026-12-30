@@ -13,14 +13,14 @@ public enum OrgAtgrpAuthManageMembers {
     /// `permissionSet.includeScope(audience:)`.
     public static let permissionSet = LexiconPermissionSet(
         nsid: "org.atgrp.authManageMembers",
-        title: "Group members",
-        titleLang: [:],
-        detail: "Manage the group's members, their roles, and invites.",
-        detailLang: [:],
         permissions: [
-            LexiconPermission(resource: "space", parameters: ["spaceType": ["org.atgrp.members"], "authority": ["self"], "skey": ["self"], "collection": ["org.atgrp.membership"], "action": ["read", "create", "update", "delete"]], inheritAud: false),
-            LexiconPermission(resource: "space", parameters: ["spaceType": ["org.atgrp.inbox"], "authority": ["*"], "skey": ["self"], "collection": ["org.atgrp.invite"], "action": ["read_self", "create", "update", "delete"]], inheritAud: false),
-            LexiconPermission(resource: "rpc", parameters: ["aud": ["*"], "lxm": ["org.atgrp.listJoinRequests", "org.atgrp.denyJoinRequest", "org.atgrp.internal.listInvites"]], inheritAud: false),
-        ]
+            LexiconPermission(resource: "space", fields: ["spaceType": .string("org.atgrp.members"), "authority": .string("self"), "skey": .string("self"), "collection": .list([.string("org.atgrp.membership")]), "action": .list([.string("read"), .string("create"), .string("update"), .string("delete")])]),
+            LexiconPermission(resource: "space", fields: ["spaceType": .string("org.atgrp.inbox"), "authority": .string("*"), "skey": .string("self"), "collection": .list([.string("org.atgrp.invite")]), "action": .list([.string("read_self"), .string("create"), .string("update"), .string("delete")])]),
+            LexiconPermission(resource: "rpc", fields: ["aud": .string("*"), "lxm": .list([.string("org.atgrp.listJoinRequests"), .string("org.atgrp.denyJoinRequest"), .string("org.atgrp.internal.listInvites")])]),
+        ],
+        title: "Group members",
+        detail: "Manage the group's members, their roles, and invites.",
+        titleLang: [:],
+        detailLang: [:]
     )
 }

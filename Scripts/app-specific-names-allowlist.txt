@@ -6,9 +6,6 @@
 Sources/Petrel/Storage/KeychainStorage.swift|static let legacyGlobalGatewaySessionNamespace = "catbird.gateway"|persisted keychain namespace of pre-multi-account gateway sessions, read once for migration
 Sources/PetrelRepo/PublicRepositoryReferenceImport.swift|static let requestDigestDomain = "swan.repo.import.v1"|domain-separation prefix inside stored import request digests
 
-# Deprecated source-compatibility shims.
-Sources/PetrelFirehose/RelaySemanticVerifier.swift|swan|deprecated verify(relay:swan:) forwarder to verify(relay:reference:)
-
 # Kotlin port: published package id blue.catbird.petrel (renaming it is a Kotlin-port break, tracked separately).
 generator/templates/kotlin/|blue.catbird.petrel|Kotlin package id
 generator/main.py|blue.catbird.petrel|Kotlin package id in overlay namespace output

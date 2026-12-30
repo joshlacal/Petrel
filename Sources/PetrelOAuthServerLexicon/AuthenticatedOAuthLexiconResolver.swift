@@ -371,17 +371,12 @@ public struct AuthenticatedOAuthLexiconResolver: OAuthLexiconResolving {
         guard document.id == nsid else {
             throw OAuthLexiconResolverFailure.documentIDMismatch
         }
-        guard case .permissionSet = document.main, let main = record["defs"]?["main"] else {
+        guard case let .permissionSet(parsed) = document.main else {
             // Authentic and valid, but not a permission set: a success that
             // grants nothing (`lexicon-manager.ts:69-72` decides what it means).
             return .other
         }
-        do {
-            let set = try JSONDecoder().decode(LexiconPermissionSet.self, from: main.jsonData())
-            return .permissionSet(set)
-        } catch {
-            try classify(error, as: .documentSchemaInvalid)
-        }
+        return .permissionSet(parsed.permissionSet)
     }
 }
 

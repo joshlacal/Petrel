@@ -217,10 +217,17 @@ struct ClientAssertionResponse: Decodable {
 /// A confidential client whose assertions are minted by a Client Assertion
 /// Backend, which holds the signing key and binds each assertion to the DPoP
 /// key that requested it.
-struct CABClientAuthenticator: OAuthClientAuthenticating {
-    let backendURL: URL
-    let urlSession: URLSession
-    let method = OAuthClientAuthenticationMethod.privateKeyJWT
+actor CABClientAuthenticator: OAuthClientAuthenticating {
+    nonisolated let backendURL: URL
+    nonisolated let urlSession: URLSession
+    nonisolated let method = OAuthClientAuthenticationMethod.privateKeyJWT
+
+    private var cachedNonce: String?
+
+    init(backendURL: URL, urlSession: URLSession) {
+        self.backendURL = backendURL
+        self.urlSession = urlSession
+    }
 
     func parameters(forIssuer issuer: String, key: DPoPKeySource, core: OAuthCore) async throws -> [String: String] {
         let response = try await fetchAssertion(audience: issuer, key: key, core: core)
@@ -231,13 +238,14 @@ struct CABClientAuthenticator: OAuthClientAuthenticating {
         ]
     }
 
-    /// Fetches a DPoP-bound client assertion for `audience`. Retries exactly once
-    /// when the backend answers 400 `use_dpop_nonce` with a `DPoP-Nonce` header.
+    /// Fetches a DPoP-bound client assertion for `audience`. Reuses and rotates
+    /// the backend's cached `DPoP-Nonce`, and retries exactly once when the
+    /// backend answers 400 `use_dpop_nonce` with a `DPoP-Nonce` header.
     ///
     /// The authorization server's nonces are deliberately never sent to the
-    /// backend: backend nonces come only from the backend's own challenge.
+    /// backend: backend nonces come only from the backend's own responses.
     func fetchAssertion(audience: String, key: DPoPKeySource, core: OAuthCore) async throws -> ClientAssertionResponse {
-        try await fetchAssertionAttempt(audience: audience, key: key, core: core, nonce: nil, isRetry: false)
+        try await fetchAssertionAttempt(audience: audience, key: key, core: core, nonce: cachedNonce, isRetry: false)
     }
 
     private func fetchAssertionAttempt(
@@ -248,28 +256,7 @@ struct CABClientAuthenticator: OAuthClientAuthenticating {
         isRetry: Bool
     ) async throws -> ClientAssertionResponse {
         let assertionURL = backendURL.appendingPathComponent("oauth/client-assertion")
-
-        let dpopProof: String
-        switch key {
-        case let .flow(rawRepresentation):
-            dpopProof = try await core.createDPoPProof(
-                for: "POST",
-                url: assertionURL.absoluteString,
-                type: .tokenRequest,
-                ephemeralKeyRawRepresentation: rawRepresentation,
-                nonce: nonce,
-                usesStoredNonce: false
-            )
-        case let .account(did):
-            dpopProof = try await core.createDPoPProof(
-                for: "POST",
-                url: assertionURL.absoluteString,
-                type: .tokenRefresh,
-                did: did,
-                nonce: nonce,
-                usesStoredNonce: false
-            )
-        }
+        let dpopProof = try await createDPoPProof(for: assertionURL, key: key, core: core, nonce: nonce)
 
         var request = URLRequest(url: assertionURL)
         request.httpMethod = "POST"
@@ -284,22 +271,57 @@ struct CABClientAuthenticator: OAuthClientAuthenticating {
         }
 
         if (200 ..< 300).contains(httpResponse.statusCode) {
+            if let serverNonce = httpResponse.value(forHTTPHeaderField: "DPoP-Nonce"), !serverNonce.isEmpty {
+                cachedNonce = serverNonce
+            }
             return try JSONCoders.decode(ClientAssertionResponse.self, from: data)
         }
 
         let oauthError = try? JSONCoders.decode(OAuthErrorResponse.self, from: data)
-        if !isRetry,
-           oauthError?.error == "use_dpop_nonce",
-           let serverNonce = httpResponse.value(forHTTPHeaderField: "DPoP-Nonce")
-        {
-            return try await fetchAssertionAttempt(
-                audience: audience, key: key, core: core, nonce: serverNonce, isRetry: true
-            )
+        if oauthError?.error == "use_dpop_nonce" {
+            if let serverNonce = httpResponse.value(forHTTPHeaderField: "DPoP-Nonce"), !serverNonce.isEmpty {
+                cachedNonce = serverNonce
+                if !isRetry {
+                    return try await fetchAssertionAttempt(
+                        audience: audience, key: key, core: core, nonce: serverNonce, isRetry: true
+                    )
+                }
+            } else {
+                cachedNonce = nil
+            }
         }
 
         throw ClientAssertionBackendError(
             statusCode: httpResponse.statusCode,
             code: oauthError?.error
         )
+    }
+
+    private func createDPoPProof(
+        for assertionURL: URL,
+        key: DPoPKeySource,
+        core: OAuthCore,
+        nonce: String?
+    ) async throws -> String {
+        switch key {
+        case let .flow(rawRepresentation):
+            return try await core.createDPoPProof(
+                for: "POST",
+                url: assertionURL.absoluteString,
+                type: .tokenRequest,
+                ephemeralKeyRawRepresentation: rawRepresentation,
+                nonce: nonce,
+                usesStoredNonce: false
+            )
+        case let .account(did):
+            return try await core.createDPoPProof(
+                for: "POST",
+                url: assertionURL.absoluteString,
+                type: .tokenRefresh,
+                did: did,
+                nonce: nonce,
+                usesStoredNonce: false
+            )
+        }
     }
 }

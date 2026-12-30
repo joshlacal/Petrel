@@ -191,7 +191,8 @@ func loadTimelineWithScopedOptions(client: ATProtoClient) async throws {
 }
 ```
 
-Client-wide defaults are set with `client.setAcceptLabelers(_:)`,
+Client-wide defaults are set with ``ATProtoClient/configureLabelers(_:)``
+(and removed with ``ATProtoClient/clearLabelers()``),
 ``NetworkService/setServiceDID(_:for:)`` and ``NetworkService/setHeader(name:value:)``.
 Petrel adds no request-identifier header of its own. To correlate a server's logs
 with the client's, call ``NetworkService/setRequestIDHeader(name:)`` with the
