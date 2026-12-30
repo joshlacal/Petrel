@@ -1796,10 +1796,14 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
                 self.assertNotIn("uses: ./.github/actions/setup-generator-tools", text)
                 self.assertTrue(has_one_isolated_setup_python_action(text))
                 self.assertNotRegex(text.lower(), r"xcode[-_]?beta|local-validation")
+                # Trigger path filters also name the scripts. Only job steps
+                # establish when those scripts actually run.
+                _, jobs_key, jobs = text.partition("\njobs:\n")
+                self.assertTrue(jobs_key)
                 linux_positions = []
                 for fragment in linux_generator_ordered_fragments:
-                    self.assertIn(fragment, text)
-                    linux_positions.append(text.index(fragment))
+                    self.assertIn(fragment, jobs)
+                    linux_positions.append(jobs.index(fragment))
                 self.assertEqual(linux_positions, sorted(linux_positions))
 
         action_text = self.setup_action_text
@@ -2028,22 +2032,46 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
     def test_lint_uses_only_the_checksum_pinned_linux_formatter(self):
         text = self.text["lint.yml"]
         self.assertNotIn("xcode-27", text)
-        self.assertIn("SWIFTFORMAT_VERSION: '0.61.1'", text)
         self.assertIn("PETREL_PYTHON: /usr/bin/python3\n", text)
-        self.assertEqual(text.count("SWIFTFORMAT_BIN="), 1)
-        self.assertRegex(text, r"SWIFTFORMAT_LINUX_SHA256: '[0-9a-f]{64}'")
-        ordered_fragments = (
-            'echo "${SWIFTFORMAT_LINUX_SHA256}  ${archive}" | sha256sum -c -',
-            'unzip -qq "$archive"',
-            'test "$actual_version" = "$SWIFTFORMAT_VERSION"',
-            'echo "SWIFTFORMAT_BIN=${sf_dir}/swiftformat_linux" >> "$GITHUB_ENV"',
-            '"$SWIFTFORMAT_BIN" Sources Tests --lint',
-        )
-        for fragment in ordered_fragments:
-            self.assertEqual(text.count(fragment), 1, fragment)
-        positions = [text.index(fragment) for fragment in ordered_fragments]
-        self.assertEqual(positions, sorted(positions))
-        self.assertIn("Scripts/run-swiftlint.sh", text)
+        self.assertIn("runs-on: ubuntu-24.04", text)
+        self.assertIn("run: Scripts/run-swiftlint.sh\n", text)
+        self.assertEqual(text.count("run: Scripts/run-swiftformat.sh\n"), 1)
+        self.assertNotIn("SWIFTFORMAT_BIN=", text)
+
+        # The same entry point now runs in CI and in the local hooks. Follow
+        # it through the verified installer and the no-argument lint path.
+        scripts = REPOSITORY_ROOT / "Scripts"
+        runner = (scripts / "run-swiftformat.sh").read_text(encoding="utf-8")
+        installer = (scripts / "install-swiftformat.sh").read_text(encoding="utf-8")
+
+        def assert_ordered(source, fragments):
+            for fragment in fragments:
+                self.assertEqual(source.count(fragment), 1, fragment)
+            positions = [source.index(fragment) for fragment in fragments]
+            self.assertEqual(positions, sorted(positions))
+
+        assert_ordered(runner, (
+            "FIX_MODE=0",
+            'SWIFTFORMAT_DIR="$("$ROOT/Scripts/install-swiftformat.sh" --print-dir)"',
+            'SWIFTFORMAT_BIN="$SWIFTFORMAT_DIR/swiftformat"',
+            'else\n  if [[ $# -eq 0 ]]; then\n    exec "$SWIFTFORMAT_BIN" Sources Tests --lint',
+        ))
+        assert_ordered(installer, (
+            'SWIFTFORMAT_VERSION="0.61.1"',
+            'SWIFTFORMAT_COMMIT="a5fa7a6a57abeb834df1b3fa43ea9133137d5ade"',
+            'Linux:x86_64 | Linux:amd64)',
+            'SWIFTFORMAT_ASSET="swiftformat_linux.zip"',
+            'SWIFTFORMAT_EXTRACTED_BIN="swiftformat_linux"',
+            'SWIFTFORMAT_SHA256="7bc8706e3fd51963f1f29eb99098ebdf482f3497fa527c68e6cf75cbee29c77a"',
+            'resolve_tag "$SWIFTFORMAT_REPOSITORY" "$SWIFTFORMAT_TAG" "$SWIFTFORMAT_COMMIT"',
+            'actual_archive_sha="$(sha256_file "$SWIFTFORMAT_ARCHIVE")"',
+            'if [[ "$actual_archive_sha" != "$SWIFTFORMAT_SHA256" ]]; then',
+            'unzip -qq "$SWIFTFORMAT_ARCHIVE"',
+            'mv "$extraction/$SWIFTFORMAT_EXTRACTED_BIN" "$SWIFTFORMAT_BIN"',
+            'actual_version="$("$SWIFTFORMAT_BIN" --version',
+            'if [[ "$actual_version" != "$SWIFTFORMAT_VERSION" ]]; then',
+            'printf \'%s\\n\' "$SWIFTFORMAT_DIR"',
+        ))
         swiftformat_config = (REPOSITORY_ROOT / ".swiftformat").read_text(encoding="utf-8")
         for generated_tree in (
             "Sources/Petrel/Generated",
