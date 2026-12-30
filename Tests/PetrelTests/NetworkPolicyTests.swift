@@ -61,6 +61,29 @@ struct NetworkPolicyTests {
         #expect(IPAddress.isPrivateOrReservedAddress("93.184.216.34") == false)
     }
 
+    @Test("Client IPAddress policy closes drifted IANA ranges while preserving transition behavior")
+    func clientIPAddressPolicyHardening() {
+        // Newly closed IANA special-purpose ranges & non-canonical literals via PetrelNetGuard
+        #expect(IPAddress.isPrivateOrReservedAddress("192.88.99.1") == true)
+        #expect(IPAddress.isPrivateOrReservedAddress("3fff::1") == true)
+        #expect(IPAddress.isPrivateOrReservedAddress("::ffff:0:8.8.8.8") == true)
+        #expect(IPAddress.isPrivateOrReservedAddress("::ffff:0:10.0.0.1") == true)
+        #expect(IPAddress.isPrivateOrReservedAddress("0177.0.0.1") == true)
+        #expect(IPAddress.isPrivateOrReservedAddress("0x7f.1") == true)
+        #expect(IPAddress.isPrivateOrReservedAddress("127.1") == true)
+        #expect(IPAddress.isPrivateOrReservedAddress("not-an-ip") == true)
+
+        // Preserved client transition policy (.allowEmbeddedIPv4Transitions) & bracketed public IPv6
+        #expect(IPAddress.isPrivateOrReservedAddress("::ffff:8.8.8.8") == false)
+        #expect(IPAddress.isPrivateOrReservedAddress("64:ff9b::808:808") == false)
+        #expect(IPAddress.isPrivateOrReservedAddress("2002:808:808::1") == false)
+        #expect(IPAddress.isPrivateOrReservedAddress("64:ff9b::a00:1") == true)
+        #expect(IPAddress.isPrivateOrReservedAddress("2002:c0a8:101::1") == true)
+        #expect(IPAddress.isPrivateOrReservedAddress("2002:c058:6301::1") == true)
+        #expect(IPAddress.isPrivateOrReservedAddress("[2606:4700:4700::1111]") == false)
+        #expect(IPAddress.isPrivateOrReservedAddress("[fe80::1%en0]") == true)
+    }
+
 #if DEBUG
     @Test("Step 2 & 4: Redirect credential stripping, DNS validation and cross-origin refusal")
     func redirectCredentialStripping() async throws {

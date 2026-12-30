@@ -99,9 +99,7 @@ public enum NetGuardAddressPolicy {
             return nil
         }
         // NAT64 well-known prefix (64:ff9b::/96)
-        if bytes[0] == 0x00, bytes[1] == 0x64, bytes[2] == 0xFF, bytes[3] == 0x9B,
-           bytes[4 ..< 12].allSatisfy({ $0 == 0 })
-        {
+        if hasPrefix(bytes, prefix: [0x00, 0x64, 0xFF, 0x9B, 0, 0, 0, 0, 0, 0, 0, 0], bitCount: 96) {
             return NetGuardIPv4Address(bytes: Array(bytes[12 ..< 16]))
         }
         // 6to4 (2002::/16) embeds IPv4 in bytes 2..<6
@@ -133,9 +131,7 @@ public enum NetGuardAddressPolicy {
         if trimmed.hasPrefix("["), let closeBracket = trimmed.firstIndex(of: "]") {
             return String(trimmed[trimmed.index(after: trimmed.startIndex) ..< closeBracket])
         }
-        if let firstColon = trimmed.firstIndex(of: ":"),
-           firstColon == trimmed.lastIndex(of: ":")
-        {
+        if let firstColon = trimmed.firstIndex(of: ":"), firstColon == trimmed.lastIndex(of: ":") {
             return String(trimmed[..<firstColon])
         }
         return trimmed
@@ -198,37 +194,42 @@ public enum NetGuardAddressPolicy {
         let first = bytes[0]
         let second = bytes[1]
         let third = bytes[2]
-        if first == 0 || first == 10 || first == 127 || first >= 224 {
+        if isPrivateOrScopedIPv4(first: first, second: second) {
             return false
+        }
+        return !isSpecialPurposeIPv4(first: first, second: second, third: third)
+    }
+
+    private static func isPrivateOrScopedIPv4(first: UInt8, second: UInt8) -> Bool {
+        if first == 0 || first == 10 || first == 127 || first >= 224 {
+            return true
         }
         if first == 100, (64 ... 127).contains(second) {
-            return false
+            return true
         }
         if first == 169, second == 254 {
-            return false
+            return true
         }
         if first == 172, (16 ... 31).contains(second) {
-            return false
+            return true
         }
+        return first == 192 && second == 168
+    }
+
+    private static func isSpecialPurposeIPv4(first: UInt8, second: UInt8, third: UInt8) -> Bool {
         if first == 192, second == 0, third == 0 || third == 2 {
-            return false
+            return true
         }
         if first == 192, second == 88, third == 99 {
-            return false
-        }
-        if first == 192, second == 168 {
-            return false
+            return true
         }
         if first == 198, second == 18 || second == 19 {
-            return false
+            return true
         }
         if first == 198, second == 51, third == 100 {
-            return false
+            return true
         }
-        if first == 203, second == 0, third == 113 {
-            return false
-        }
-        return true
+        return first == 203 && second == 0 && third == 113
     }
 
     /// True for a public unicast IPv6 address (16 network-order bytes) under `policy`

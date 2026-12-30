@@ -80,12 +80,7 @@ public struct NetGuardIPv4Address: Equatable, Hashable, Sendable, CustomStringCo
     }
 
     private static func parseBSDIPv4(_ input: String) -> UInt32? {
-        guard input.allSatisfy({
-            ($0 >= "0" && $0 <= "9")
-                || ($0 >= "a" && $0 <= "f")
-                || ($0 >= "A" && $0 <= "F")
-                || $0 == "." || $0 == "x" || $0 == "X"
-        }) else {
+        guard input.allSatisfy(isValidBSDIPv4Character) else {
             return nil
         }
 
@@ -103,26 +98,29 @@ public struct NetGuardIPv4Address: Equatable, Hashable, Sendable, CustomStringCo
             values.append(parsed)
         }
 
+        return assembleBSDIPv4(values)
+    }
+
+    private static func isValidBSDIPv4Character(_ char: Character) -> Bool {
+        (char >= "0" && char <= "9")
+            || (char >= "a" && char <= "f")
+            || (char >= "A" && char <= "F")
+            || char == "." || char == "x" || char == "X"
+    }
+
+    private static func assembleBSDIPv4(_ values: [UInt64]) -> UInt32? {
         switch values.count {
         case 1:
-            guard values[0] <= 0xFFFF_FFFF else {
-                return nil
-            }
+            guard values[0] <= 0xFFFF_FFFF else { return nil }
             return UInt32(values[0])
         case 2:
-            guard values[0] <= 0xFF, values[1] <= 0x00FF_FFFF else {
-                return nil
-            }
+            guard values[0] <= 0xFF, values[1] <= 0x00FF_FFFF else { return nil }
             return UInt32((values[0] << 24) | values[1])
         case 3:
-            guard values[0] <= 0xFF, values[1] <= 0xFF, values[2] <= 0xFFFF else {
-                return nil
-            }
+            guard values[0] <= 0xFF, values[1] <= 0xFF, values[2] <= 0xFFFF else { return nil }
             return UInt32((values[0] << 24) | (values[1] << 16) | values[2])
         case 4:
-            guard values[0] <= 0xFF, values[1] <= 0xFF, values[2] <= 0xFF, values[3] <= 0xFF else {
-                return nil
-            }
+            guard values.allSatisfy({ $0 <= 0xFF }) else { return nil }
             return UInt32((values[0] << 24) | (values[1] << 16) | (values[2] << 8) | values[3])
         default:
             return nil
@@ -182,9 +180,9 @@ public struct NetGuardIPv6Address: Equatable, Hashable, Sendable, CustomStringCo
             return "[invalid IPv6]"
         }
         return String(
-            decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) },
-            as: UTF8.self
-        )
+            bytes: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) },
+            encoding: .utf8
+        ) ?? "[invalid IPv6]"
     }
 
     /// Parses an IPv6 literal, stripping optional `[...]` brackets and `%zone` suffixes.
@@ -220,9 +218,7 @@ public struct NetGuardIPv6Address: Equatable, Hashable, Sendable, CustomStringCo
 
 /// A resolved IPv4 or IPv6 address returned by DNS or parsed from a literal.
 public enum NetGuardResolvedAddress: Equatable, Hashable, Sendable, CustomStringConvertible {
-    // swiftlint:disable:next identifier_name
     case v4(NetGuardIPv4Address)
-    // swiftlint:disable:next identifier_name
     case v6(NetGuardIPv6Address)
 
     /// Parses a textual IPv4 or IPv6 literal (stripping optional `[...]` brackets and `%zone` suffixes).

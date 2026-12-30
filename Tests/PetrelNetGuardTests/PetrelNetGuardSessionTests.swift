@@ -182,7 +182,7 @@ private final class LockedFlag: @unchecked Sendable {
 
 #if canImport(Darwin)
     private final class StubProtocol: URLProtocol, @unchecked Sendable {
-        enum Route: Sendable {
+        enum Route {
             case body(mime: String, chunks: [Data])
             case redirect(destination: String)
         }

@@ -142,7 +142,8 @@ struct PetrelNetGuardAddressPolicyTests {
         let loopback = try #require(NetGuardResolvedAddress(literal: "127.0.0.1"))
         let allowlist = NetGuardAddressAllowlist(addresses: [loopback])
         #expect(allowlist.contains(loopback))
-        #expect(!allowlist.contains(try #require(NetGuardResolvedAddress(literal: "10.0.0.1"))))
+        let blocked = try #require(NetGuardResolvedAddress(literal: "10.0.0.1"))
+        #expect(!allowlist.contains(blocked))
     }
 
     @Test("Peer observations require at least one connection and all non-proxy peers public")
