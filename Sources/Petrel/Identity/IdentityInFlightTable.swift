@@ -62,12 +62,15 @@ struct IdentityInFlightTable<Value: Sendable> {
 
     private struct Flight {
         let id: UInt64
+        let lane: LaneKey
         let startGeneration: UInt64
         let task: Task<Void, Never>
         var waiters: [UInt64: IdentityInFlightWaiter<Value>]
     }
 
-    private var flights: [LaneKey: Flight] = [:]
+    private var flights: [UInt64: Flight] = [:]
+    private var activeLanes: [LaneKey: UInt64] = [:]
+    private var liveFlightCounts: [String: Int] = [:]
     private var keyGenerations: [String: UInt64] = [:]
     private var generationCounter: UInt64 = 0
     private var clearGeneration: UInt64 = 0
@@ -75,13 +78,14 @@ struct IdentityInFlightTable<Value: Sendable> {
     private(set) var cacheWriteGeneration: UInt64 = 0
 
     func activeLane(for key: String, forceRefresh: Bool) -> LaneKey? {
+        let generation = currentGeneration(for: key)
         let refreshLane = LaneKey(key: key, forceRefresh: true)
-        if flights[refreshLane] != nil {
+        if isJoinable(lane: refreshLane, generation: generation) {
             return refreshLane
         }
         if !forceRefresh {
             let standardLane = LaneKey(key: key, forceRefresh: false)
-            if flights[standardLane] != nil {
+            if isJoinable(lane: standardLane, generation: generation) {
                 return standardLane
             }
         }
@@ -89,11 +93,14 @@ struct IdentityInFlightTable<Value: Sendable> {
     }
 
     mutating func joinExisting(lane: LaneKey) -> Registration? {
-        guard var flight = flights[lane] else { return nil }
+        guard let flightID = activeLanes[lane],
+              var flight = flights[flightID],
+              flight.startGeneration == currentGeneration(for: lane.key)
+        else { return nil }
         let waiterID = allocateID()
         let waiter = IdentityInFlightWaiter<Value>()
         flight.waiters[waiterID] = waiter
-        flights[lane] = flight
+        flights[flightID] = flight
         return Registration(lane: lane, flightID: flight.id, waiterID: waiterID, waiter: waiter)
     }
 
@@ -108,12 +115,15 @@ struct IdentityInFlightTable<Value: Sendable> {
         let waiter = IdentityInFlightWaiter<Value>()
         let startGeneration = currentGeneration(for: key)
         let task = makeTask(lane, flightID)
-        flights[lane] = Flight(
+        flights[flightID] = Flight(
             id: flightID,
+            lane: lane,
             startGeneration: startGeneration,
             task: task,
             waiters: [waiterID: waiter]
         )
+        activeLanes[lane] = flightID
+        liveFlightCounts[key, default: 0] += 1
         return Registration(lane: lane, flightID: flightID, waiterID: waiterID, waiter: waiter)
     }
 
@@ -122,14 +132,17 @@ struct IdentityInFlightTable<Value: Sendable> {
         flightID: UInt64,
         in lane: LaneKey
     ) -> Task<Void, Never>? {
-        guard var flight = flights[lane], flight.id == flightID else { return nil }
+        guard var flight = flights[flightID], flight.lane == lane else { return nil }
         flight.waiters.removeValue(forKey: waiterID)
         if flight.waiters.isEmpty {
-            flights.removeValue(forKey: lane)
-            pruneGenerationIfIdle(for: lane.key)
+            flights.removeValue(forKey: flightID)
+            if activeLanes[lane] == flightID {
+                activeLanes.removeValue(forKey: lane)
+            }
+            decrementLiveFlightCount(for: lane.key)
             return flight.task
         }
-        flights[lane] = flight
+        flights[flightID] = flight
         return nil
     }
 
@@ -138,13 +151,17 @@ struct IdentityInFlightTable<Value: Sendable> {
         flightID: UInt64,
         succeeded: Bool
     ) -> CompletedFlight? {
-        guard let flight = flights[lane], flight.id == flightID else { return nil }
-        flights.removeValue(forKey: lane)
+        guard let flight = flights[flightID], flight.lane == lane else { return nil }
+        flights.removeValue(forKey: flightID)
+        if activeLanes[lane] == flightID {
+            activeLanes.removeValue(forKey: lane)
+        }
         let shouldUpdateCache = flight.startGeneration == currentGeneration(for: lane.key)
         if shouldUpdateCache, succeeded, lane.forceRefresh {
             bumpGeneration(for: lane.key)
+            detachActiveLanes(for: lane.key)
         }
-        pruneGenerationIfIdle(for: lane.key)
+        decrementLiveFlightCount(for: lane.key)
         return CompletedFlight(
             shouldUpdateCache: shouldUpdateCache,
             waiters: Array(flight.waiters.values)
@@ -152,7 +169,8 @@ struct IdentityInFlightTable<Value: Sendable> {
     }
 
     mutating func invalidate(key: String) {
-        if hasActiveFlight(for: key) {
+        detachActiveLanes(for: key)
+        if liveFlightCounts[key, default: 0] > 0 {
             bumpGeneration(for: key)
         }
     }
@@ -161,6 +179,7 @@ struct IdentityInFlightTable<Value: Sendable> {
         generationCounter &+= 1
         clearGeneration = generationCounter
         keyGenerations.removeAll()
+        activeLanes.removeAll()
     }
 
     mutating func recordCacheWrite() {
@@ -189,6 +208,11 @@ struct IdentityInFlightTable<Value: Sendable> {
         return nextID
     }
 
+    private func isJoinable(lane: LaneKey, generation: UInt64) -> Bool {
+        guard let flightID = activeLanes[lane], let flight = flights[flightID] else { return false }
+        return flight.startGeneration == generation
+    }
+
     private func currentGeneration(for key: String) -> UInt64 {
         max(clearGeneration, keyGenerations[key] ?? 0)
     }
@@ -198,13 +222,17 @@ struct IdentityInFlightTable<Value: Sendable> {
         keyGenerations[key] = generationCounter
     }
 
-    private func hasActiveFlight(for key: String) -> Bool {
-        flights[LaneKey(key: key, forceRefresh: false)] != nil
-            || flights[LaneKey(key: key, forceRefresh: true)] != nil
+    private mutating func detachActiveLanes(for key: String) {
+        activeLanes.removeValue(forKey: LaneKey(key: key, forceRefresh: false))
+        activeLanes.removeValue(forKey: LaneKey(key: key, forceRefresh: true))
     }
 
-    private mutating func pruneGenerationIfIdle(for key: String) {
-        if !hasActiveFlight(for: key) {
+    private mutating func decrementLiveFlightCount(for key: String) {
+        let remaining = (liveFlightCounts[key] ?? 1) - 1
+        if remaining > 0 {
+            liveFlightCounts[key] = remaining
+        } else {
+            liveFlightCounts.removeValue(forKey: key)
             keyGenerations.removeValue(forKey: key)
         }
     }
@@ -259,11 +287,7 @@ extension IdentityResolver {
         }
     }
 
-    func cancelDIDWaiter(
-        _ waiterID: UInt64,
-        flightID: UInt64,
-        in lane: IdentityInFlightTable<DIDDocument>.LaneKey
-    ) {
+    func cancelDIDWaiter(_ waiterID: UInt64, flightID: UInt64, in lane: IdentityInFlightTable<DIDDocument>.LaneKey) {
         didFlights.cancelWaiter(waiterID, flightID: flightID, in: lane)?.cancel()
     }
 
@@ -272,12 +296,7 @@ extension IdentityResolver {
         flightID: UInt64,
         result: Result<DIDDocument, any Error>
     ) async {
-        let succeeded: Bool
-        if case .success = result {
-            succeeded = true
-        } else {
-            succeeded = false
-        }
+        let succeeded = if case .success = result { true } else { false }
         guard let completed = didFlights.completeFlight(in: lane, flightID: flightID, succeeded: succeeded) else {
             return
         }
@@ -297,10 +316,7 @@ extension IdentityResolver {
         }
     }
 
-    func registerHandleFlight(
-        for handle: Handle,
-        forceRefresh: Bool
-    ) -> IdentityInFlightTable<String>.Registration {
+    func registerHandleFlight(for handle: Handle, forceRefresh: Bool) -> IdentityInFlightTable<String>.Registration {
         let key = handle.value
         if let lane = handleFlights.activeLane(for: key, forceRefresh: forceRefresh), let existing = handleFlights.joinExisting(lane: lane) {
             return existing
@@ -310,8 +326,7 @@ extension IdentityResolver {
                 guard let self else { return }
                 let result: Result<String, any Error>
                 do {
-                    let did = try await self.lookUpHandleUncached(handle)
-                    result = .success(did)
+                    result = try await .success(self.lookUpHandleUncached(handle))
                 } catch {
                     result = .failure(error)
                 }
@@ -343,11 +358,7 @@ extension IdentityResolver {
         }
     }
 
-    func cancelHandleWaiter(
-        _ waiterID: UInt64,
-        flightID: UInt64,
-        in lane: IdentityInFlightTable<String>.LaneKey
-    ) {
+    func cancelHandleWaiter(_ waiterID: UInt64, flightID: UInt64, in lane: IdentityInFlightTable<String>.LaneKey) {
         handleFlights.cancelWaiter(waiterID, flightID: flightID, in: lane)?.cancel()
     }
 
@@ -356,12 +367,7 @@ extension IdentityResolver {
         flightID: UInt64,
         result: Result<String, any Error>
     ) async {
-        let succeeded: Bool
-        if case .success = result {
-            succeeded = true
-        } else {
-            succeeded = false
-        }
+        let succeeded = if case .success = result { true } else { false }
         guard let completed = handleFlights.completeFlight(in: lane, flightID: flightID, succeeded: succeeded) else {
             return
         }
