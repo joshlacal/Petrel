@@ -644,6 +644,24 @@ end.join("\n")
 fail!("generator-gate must execute Scripts/verify-generator-determinism.sh") unless
   generator_gate_run_source.include?("Scripts/verify-generator-determinism.sh")
 
+expected_opt_in_pr_if = "${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci') }}"
+
+generator_events = generator_workflow["on"]
+fail!("generator.yml events must be a mapping") unless generator_events.is_a?(Hash)
+expected_generator_events = ["push", "pull_request", "merge_group", "workflow_dispatch"]
+fail!("generator.yml events or order differ from #{expected_generator_events.inspect}") unless
+  generator_events.keys == expected_generator_events
+fail!("generator.yml push trigger must target only main") unless
+  generator_events.dig("push", "branches") == ["main"]
+fail!("generator.yml pull_request trigger must require labeled activity") unless
+  generator_events.dig("pull_request", "types") == ["labeled"]
+fail!("generator.yml merge_group trigger must not restrict activity types") unless
+  generator_events["merge_group"].nil?
+fail!("generator.yml workflow_dispatch trigger must not define unexpected config") unless
+  generator_events["workflow_dispatch"].nil?
+fail!("generator.yml regen-diff must require opt-in run-ci label on pull_request") unless
+  generator_regen_diff["if"] == expected_opt_in_pr_if
+
 generator_regen_run_source = generator_regen_diff.fetch("steps").map do |step|
   step.is_a?(Hash) ? step.fetch("run", "") : ""
 end.join("\n")
@@ -795,7 +813,6 @@ expected_api_compatibility_step = {
 fail!("release API compatibility must run exactly once in release-checks") unless
   api_compatibility_steps == [expected_api_compatibility_step]
 
-expected_opt_in_pr_if = "${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci') }}"
 swift_jobs = swift_workflow["jobs"]
 fail!("Swift workflow jobs must be a mapping") unless swift_jobs.is_a?(Hash)
 fail!("Swift workflow must call _swift-gate.yml in pull_request mode") unless

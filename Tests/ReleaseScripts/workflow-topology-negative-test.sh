@@ -1072,6 +1072,52 @@ File.binwrite(path, source.sub(reviewed, reviewed.sub("ubuntu-24.04", "xcode-27"
 RUBY
 expect_failure "$fixture" 'lint swiftformat runner must be ubuntu-24.04'
 
+fixture=$TMP/generator-push-extra-branch
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/generator.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "  push:\n    branches: [main]\n"
+abort "generator push branch fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "  push:\n    branches: [main, restructure]\n"))
+RUBY
+expect_failure "$fixture" 'generator.yml push trigger must target only main'
+
+fixture=$TMP/generator-unfiltered-pull-request-trigger
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/generator.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "  pull_request:\n    types: [labeled]\n"
+abort "generator pull_request trigger fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "  pull_request:\n"))
+RUBY
+expect_failure "$fixture" 'generator.yml pull_request trigger must require labeled activity'
+
+for missing_event in merge_group workflow_dispatch; do
+  fixture=$TMP/generator-missing-$missing_event
+  make_fixture "$fixture"
+  /usr/bin/ruby - "$fixture/.github/workflows/generator.yml" "$missing_event" <<'RUBY'
+path, event_name = ARGV
+source = File.binread(path)
+line = "  #{event_name}:\n"
+abort "generator missing event fixture did not match #{event_name.inspect}" unless source.scan(line).length == 1
+File.binwrite(path, source.sub(line, ""))
+RUBY
+  expect_failure "$fixture" 'generator.yml events or order differ from ["push", "pull_request", "merge_group", "workflow_dispatch"]'
+done
+
+fixture=$TMP/generator-missing-run-ci-gate
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/generator.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "    if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci') }}\n"
+abort "generator run-ci gate fixture did not match" unless source.scan(reviewed).length == 1
+File.binwrite(path, source.sub(reviewed, ""))
+RUBY
+expect_failure "$fixture" 'generator.yml regen-diff must require opt-in run-ci label on pull_request'
+
 for omitted_output in \
   'Sources/PetrelOzone/Generated/**' \
   'kotlin/ozone/src/main/kotlin/blue/catbird/petrel/generated/**' \
