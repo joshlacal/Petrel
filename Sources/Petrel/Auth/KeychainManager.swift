@@ -213,8 +213,13 @@ enum KeychainManager {
         var clearVersion: UInt64 = 0
     }
 
-    private enum CacheLookup {
-        case hit(Data)
+    struct CacheVersion: Equatable, Sendable {
+        let clearVersion: UInt64
+        let writeVersion: UInt64
+    }
+
+    enum CacheLookup {
+        case hit(Data, CacheVersion)
         case negativeHit
         case miss(writeVersion: UInt64, clearVersion: UInt64)
     }
@@ -239,20 +244,43 @@ enum KeychainManager {
         key.hasPrefix("pendingGatewayUpgrade.")
     }
 
+    private static func isTransientTempOrBackupKey(_ key: String) -> Bool {
+        key.hasPrefix("session.temp.")
+            || key.hasPrefix("account.temp.")
+            || key.hasPrefix("session.backup.")
+            || key.hasPrefix("account.backup.")
+    }
+
     private static func isSessionOrTempNegativeCacheableKey(_ key: String) -> Bool {
         key.hasPrefix("session.")
             || key.hasPrefix("session.pending.")
-            || key.hasPrefix("session.temp.")
-            || key.hasPrefix("session.backup.")
             || key.hasPrefix("gatewaySession.")
-            || key.hasPrefix("account.temp.")
-            || key.hasPrefix("account.backup.")
+            || isTransientTempOrBackupKey(key)
     }
 
     private static func isNegativeCacheableKey(_ key: String) -> Bool {
         isHotNonceKey(key)
             || isPendingGatewayUpgradeKey(key)
             || isSessionOrTempNegativeCacheableKey(key)
+    }
+
+    /// Returns the current cache version for `key` if its bytes are currently resident
+    /// in `dataCache`, or `nil` when absent, negatively cached, or invalidated.
+    static func cachedKeyVersion(
+        key: String,
+        namespace: String,
+        accessGroup: String? = nil
+    ) -> CacheVersion? {
+        let cKey = cacheKey(key: key, namespace: namespace, accessGroup: accessGroup)
+        return cacheState.withLock { state in
+            guard dataCache.object(forKey: cKey as NSString) != nil else {
+                return nil
+            }
+            return CacheVersion(
+                clearVersion: state.clearVersion,
+                writeVersion: state.writeVersions[cKey] ?? 0
+            )
+        }
     }
 
     /// Returns true when `key` is currently recorded as absent in the in-memory negative cache.
@@ -266,7 +294,7 @@ enum KeychainManager {
         return cacheState.withLock { $0.negativeKeys.contains(cKey) }
     }
 
-    private static func cacheKey(key: String, namespace: String, accessGroup: String?) -> String {
+    static func cacheKey(key: String, namespace: String, accessGroup: String?) -> String {
         "\(namespace)|\(accessGroup ?? "")|\(key)"
     }
 
@@ -366,6 +394,22 @@ enum KeychainManager {
         namespace: String,
         accessGroup: String? = nil
     ) throws {
+        _ = try storeWithCacheVersion(
+            key: key,
+            value: value,
+            namespace: namespace,
+            accessGroup: accessGroup
+        )
+    }
+
+    /// Stores data in the keychain and returns the cache version captured atomically
+    /// with the stored bytes in `dataCache`.
+    static func storeWithCacheVersion(
+        key: String,
+        value: Data,
+        namespace: String,
+        accessGroup: String? = nil
+    ) throws -> CacheVersion {
         try storage.store(
             key: key,
             value: value,
@@ -377,18 +421,23 @@ enum KeychainManager {
         // concurrent retrieve that observed a pre-store miss cannot poison the
         // negative cache or evict this value.
         let cKey = cacheKey(key: key, namespace: namespace, accessGroup: accessGroup)
-        cacheState.withLock { state in
+        let version = cacheState.withLock { state -> CacheVersion in
             bumpWriteVersion(cKey, in: &state)
             dataCache.setObject(value as NSData, forKey: cKey as NSString)
             _ = state.cachedKeys.insert(cKey)
             if isNegativeCacheableKey(key) {
                 _ = state.negativeKeys.remove(cKey)
             }
+            return CacheVersion(
+                clearVersion: state.clearVersion,
+                writeVersion: state.writeVersions[cKey] ?? 0
+            )
         }
         LogManager.logDebug("KeychainManager - Successfully stored item for key \(namespace).\(key).")
+        return version
     }
 
-    private static func lookupCache(
+    static func lookupCache(
         cKey: String,
         key: String,
         bypassCache: Bool
@@ -396,7 +445,11 @@ enum KeychainManager {
         cacheState.withLock { state in
             if !bypassCache {
                 if let cachedData = dataCache.object(forKey: cKey as NSString) {
-                    return .hit(cachedData as Data)
+                    let version = CacheVersion(
+                        clearVersion: state.clearVersion,
+                        writeVersion: state.writeVersions[cKey] ?? 0
+                    )
+                    return .hit(cachedData as Data, version)
                 }
                 if isNegativeCacheableKey(key), state.negativeKeys.contains(cKey) {
                     return .negativeHit
@@ -413,12 +466,16 @@ enum KeychainManager {
         cKey: String,
         key: String,
         startWriteVersion: UInt64,
-        startClearVersion: UInt64
+        startClearVersion: UInt64,
+        bumpVersionOnUpdate: Bool = false
     ) {
         cacheState.withLock { state in
             guard (state.writeVersions[cKey] ?? 0) == startWriteVersion,
                   state.clearVersion == startClearVersion else {
                 return
+            }
+            if bumpVersionOnUpdate {
+                bumpWriteVersion(cKey, in: &state)
             }
             dataCache.removeObject(forKey: cKey as NSString)
             _ = state.cachedKeys.remove(cKey)
@@ -431,23 +488,32 @@ enum KeychainManager {
         }
     }
 
+    @discardableResult
     private static func recordRetrievedCacheEntry(
         cKey: String,
         key: String,
         data: Data,
         startWriteVersion: UInt64,
-        startClearVersion: UInt64
-    ) {
+        startClearVersion: UInt64,
+        bumpVersionOnUpdate: Bool = false
+    ) -> CacheVersion? {
         cacheState.withLock { state in
             guard (state.writeVersions[cKey] ?? 0) == startWriteVersion,
                   state.clearVersion == startClearVersion else {
-                return
+                return nil
+            }
+            if bumpVersionOnUpdate {
+                bumpWriteVersion(cKey, in: &state)
             }
             dataCache.setObject(data as NSData, forKey: cKey as NSString)
             _ = state.cachedKeys.insert(cKey)
             if isNegativeCacheableKey(key) {
                 _ = state.negativeKeys.remove(cKey)
             }
+            return CacheVersion(
+                clearVersion: state.clearVersion,
+                writeVersion: state.writeVersions[cKey] ?? 0
+            )
         }
     }
 
@@ -462,14 +528,28 @@ enum KeychainManager {
         accessGroup: String? = nil,
         bypassCache: Bool = false
     ) throws -> Data {
+        try retrieveWithCacheVersion(
+            key: key,
+            namespace: namespace,
+            accessGroup: accessGroup,
+            bypassCache: bypassCache
+        ).data
+    }
+
+    static func retrieveWithCacheVersion(
+        key: String,
+        namespace: String,
+        accessGroup: String? = nil,
+        bypassCache: Bool = false
+    ) throws -> (data: Data, cacheVersion: CacheVersion?) {
         let cKey = cacheKey(key: key, namespace: namespace, accessGroup: accessGroup)
         let startWriteVersion: UInt64
         let startClearVersion: UInt64
 
         switch lookupCache(cKey: cKey, key: key, bypassCache: bypassCache) {
-        case let .hit(cachedData):
+        case let .hit(cachedData, version):
             LogManager.logDebug("KeychainManager - Retrieved item from cache for key \(cKey).")
-            return cachedData
+            return (cachedData, version)
         case .negativeHit:
             LogManager.logDebug("KeychainManager - Negative cache hit for key \(cKey).")
             throw KeychainError.itemRetrievalError(status: itemNotFoundStatus)
@@ -491,21 +571,23 @@ enum KeychainManager {
                     cKey: cKey,
                     key: key,
                     startWriteVersion: startWriteVersion,
-                    startClearVersion: startClearVersion
+                    startClearVersion: startClearVersion,
+                    bumpVersionOnUpdate: bypassCache
                 )
             }
             throw error
         }
 
-        recordRetrievedCacheEntry(
+        let version = recordRetrievedCacheEntry(
             cKey: cKey,
             key: key,
             data: data,
             startWriteVersion: startWriteVersion,
-            startClearVersion: startClearVersion
+            startClearVersion: startClearVersion,
+            bumpVersionOnUpdate: bypassCache
         )
         LogManager.logDebug("KeychainManager - Successfully retrieved item for key \(cKey).")
-        return data
+        return (data, version)
     }
 
     static func storeObject<T: Encodable>(
@@ -535,13 +617,14 @@ enum KeychainManager {
     ) throws {
         let cKey = cacheKey(key: key, namespace: namespace, accessGroup: accessGroup)
 
-        cacheState.withLock { state in
+        let (startWriteVersion, startClearVersion): (UInt64, UInt64) = cacheState.withLock { state in
             bumpWriteVersion(cKey, in: &state)
             dataCache.removeObject(forKey: cKey as NSString)
             _ = state.cachedKeys.remove(cKey)
             if isNegativeCacheableKey(key) {
                 _ = state.negativeKeys.remove(cKey)
             }
+            return (state.writeVersions[cKey] ?? 0, state.clearVersion)
         }
         do {
             try storage.delete(key: key, namespace: namespace, accessGroup: accessGroup)
@@ -551,11 +634,15 @@ enum KeychainManager {
         }
 
         cacheState.withLock { state in
+            guard (state.writeVersions[cKey] ?? 0) == startWriteVersion,
+                  state.clearVersion == startClearVersion else {
+                return
+            }
             bumpWriteVersion(cKey, in: &state)
             dataCache.removeObject(forKey: cKey as NSString)
             _ = state.cachedKeys.remove(cKey)
-            if isHotNonceKey(key) {
-                if state.negativeKeys.count >= maxNegativeCacheSize {
+            if isHotNonceKey(key) || isTransientTempOrBackupKey(key) {
+                if state.negativeKeys.count >= maxNegativeCacheSize, !state.negativeKeys.contains(cKey) {
                     state.negativeKeys.removeAll()
                 }
                 _ = state.negativeKeys.insert(cKey)
@@ -711,127 +798,4 @@ enum KeychainManager {
     static func initialize() {
         configureCaches()
     }
-
-    // MARK: - Async Wrappers for CLI/Actor Safety
-
-    /// Async wrapper for retrieve that offloads the blocking Security framework call to a background thread.
-    /// This prevents blocking actor executors when called from within actors.
-    static func retrieveAsync(
-        key: String,
-        namespace: String,
-        accessGroup: String? = nil,
-        bypassCache: Bool = false
-    ) async throws -> Data {
-        try await withCheckedThrowingContinuation { continuation in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    let data = try retrieve(
-                        key: key, namespace: namespace, accessGroup: accessGroup, bypassCache: bypassCache
-                    )
-                    continuation.resume(returning: data)
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
-        }
-    }
-
-    /// Async wrapper for store that offloads the blocking Security framework call to a background thread.
-    static func storeAsync(
-        key: String,
-        value: Data,
-        namespace: String,
-        accessGroup: String? = nil
-    ) async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    try store(key: key, value: value, namespace: namespace, accessGroup: accessGroup)
-                    continuation.resume()
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
-        }
-    }
-
-    /// Async wrapper for delete that offloads the blocking Security framework call to a background thread.
-    static func deleteAsync(
-        key: String,
-        namespace: String,
-        accessGroup: String? = nil
-    ) async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    try delete(key: key, namespace: namespace, accessGroup: accessGroup)
-                    continuation.resume()
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
-        }
-    }
-
-    /// Async wrapper that moves only a serialized key representation across the
-    /// continuation boundary.
-    static func retrieveDPoPKeyRepresentationAsync(
-        keyTag: String,
-        accessGroup: String? = nil
-    ) async throws -> Data {
-        try await withCheckedThrowingContinuation { continuation in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    let representation = try retrieveDPoPKeyRepresentation(
-                        keyTag: keyTag,
-                        accessGroup: accessGroup
-                    )
-                    continuation.resume(returning: representation)
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
-        }
-    }
-
-    /// Async wrapper that reconstructs key material inside the storage closure.
-    static func storeDPoPKeyRepresentationAsync(
-        _ representation: Data,
-        keyTag: String,
-        accessGroup: String? = nil
-    ) async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    let isolatedKey = try P256.Signing.PrivateKey(x963Representation: representation)
-                    try storeDPoPKeyRepresentation(
-                        isolatedKey.x963Representation,
-                        keyTag: keyTag,
-                        accessGroup: accessGroup
-                    )
-                    continuation.resume()
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
-        }
-    }
-
-    /// Async wrapper for deleteDPoPKey that offloads the blocking Security framework call to a background thread.
-    static func deleteDPoPKeyAsync(
-        keyTag: String,
-        accessGroup: String? = nil
-    ) async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            DispatchQueue.global(qos: .userInitiated).async {
-                do {
-                    try deleteDPoPKey(keyTag: keyTag, accessGroup: accessGroup)
-                    continuation.resume()
-                } catch {
-                    continuation.resume(throwing: error)
-                }
-            }
-        }
-    }
 }
-

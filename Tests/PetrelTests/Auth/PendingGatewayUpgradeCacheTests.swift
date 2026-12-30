@@ -138,7 +138,7 @@ struct PendingGatewayUpgradeCacheTests {
             #expect(backend.retrievals(key: key, namespace: namespace) == 2)
 
             // AccountMutationHub generation bump invalidates KeychainStorage cache
-            let scopeDID = await storage.accountScopeDID(for: did)
+            let scopeDID = storage.accountScopeDID(for: did)
             let updatedPayload = Data("{\"external\":2}".utf8)
             backend.plant(key: key, namespace: namespace, data: updatedPayload)
             KeychainManager.clearCache(forNamespace: namespace)
@@ -240,11 +240,16 @@ struct PendingGatewayUpgradeCacheTests {
             #expect(readGroup1 == valGroup1)
 
             // delete clears both positive and negative cache entries for pendingGatewayUpgrade.
+            // Other suites call `KeychainManager.clearCache()`, which also drops the entry
+            // stored above, so only the read that follows the delete can be counted exactly.
             try KeychainManager.delete(key: key, namespace: nsA, accessGroup: group1)
+            let beforeDeletedRead = backend.retrievalCount(key: key, namespace: nsA, accessGroup: group1)
             #expect(throws: (any Error).self) {
                 try KeychainManager.retrieve(key: key, namespace: nsA, accessGroup: group1)
             }
-            #expect(backend.retrievalCount(key: key, namespace: nsA, accessGroup: group1) == 3)
+            #expect(
+                backend.retrievalCount(key: key, namespace: nsA, accessGroup: group1)
+                    == beforeDeletedRead + 1)
         }
     }
 }

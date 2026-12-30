@@ -36,7 +36,6 @@ let package = Package(
             ],
             resources: [
                 .embedInCode("Resources/ATProtoClientGeneratedMain.swift.txt"),
-                .embedInCode("Resources/Petrel020Compatibility.swift.txt"),
                 .copy("Resources/Templates"),
             ],
             swiftSettings: [.swiftLanguageMode(.v6)]
