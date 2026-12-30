@@ -1,4 +1,5 @@
 import Foundation
+import PetrelSyntaxCore
 
 // MARK: - Reading
 
@@ -192,7 +193,7 @@ struct LexiconDocReader {
         guard case let .integer(version)? = fields.value("lexicon"), version == 1 else {
             throw LexiconSchemaError(.unsupportedLexiconVersion, path: "/lexicon", "\"lexicon\" must be the integer 1")
         }
-        guard case let .string(id)? = fields.value("id"), LexSyntax.isNSID(id) else {
+        guard case let .string(id)? = fields.value("id"), ATProtoSyntax.isValidNSID(id) else {
             throw LexiconSchemaError(.invalidNSID, path: "/id", "\"id\" must be a valid NSID")
         }
         do {

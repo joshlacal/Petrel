@@ -1606,41 +1606,11 @@ public struct DID: ATProtocolValue, CustomStringConvertible, QueryParameterConve
     }
 
     private static func atprotoMethod(of did: String, allowLocalhost: Bool) -> AtprotoMethod? {
-        guard ATProtoSyntax.isValidDID(did) else { return nil }
-
-        if did.hasPrefix("did:plc:") {
-            let identifier = did.utf8.dropFirst(8)
-            let isBase32 = identifier.allSatisfy { SyntaxByte.isLower($0) || (0x32 ... 0x37).contains($0) }
-            return identifier.count == 24 && isBase32 ? .plc : nil
+        switch BlessedDIDSyntax.atprotoDIDMethod(did, webPolicy: .atprotoAccount(allowLocalhost: allowLocalhost)) {
+        case .plc: return .plc
+        case .web: return .web
+        case nil: return nil
         }
-
-        guard did.hasPrefix("did:web:") else { return nil }
-        let identifier = String(did.utf8.dropFirst(8)) ?? ""
-        // A colon after the prefix separates path segments, which atproto does not allow.
-        guard !identifier.contains(":") else { return nil }
-
-        var host = identifier
-        var hasPort = false
-        if let escape = identifier.range(of: "%3A", options: .caseInsensitive) {
-            let portText = identifier[escape.upperBound...]
-            guard !portText.isEmpty, portText.utf8.allSatisfy(SyntaxByte.isDigit),
-                  let port = Int(portText), (1 ... 65535).contains(port)
-            else {
-                return nil
-            }
-            host = String(identifier[..<escape.lowerBound])
-            hasPort = true
-        }
-
-        if host.lowercased() == "localhost" {
-            return allowLocalhost ? .web : nil
-        }
-        // A port is only allowed on localhost; the hostname itself follows the
-        // handle rules, including the reserved top-level domains.
-        guard !hasPort, ATProtoSyntax.isValidHandle(host), Handle.isValidTLD(host.lowercased()) else {
-            return nil
-        }
-        return .web
     }
 
     public var description: String {
@@ -1717,9 +1687,7 @@ public struct Handle: ATProtocolValue, CustomStringConvertible, QueryParameterCo
 
     /// Registration-time restricted TLD suffixes (per upstream @atproto/syntax handle.ts: DISALLOWED_TLDS).
     /// Note: .test is explicitly allowed for testing/development.
-    public static let disallowedTLDs: Set<String> = [
-        ".alt", ".arpa", ".example", ".internal", ".invalid", ".local", ".localhost", ".onion",
-    ]
+    public static let disallowedTLDs: Set<String> = BlessedDIDSyntax.disallowedTLDs
 
     /// Registration-time policy check for TLD validity (mirrors upstream @atproto/syntax isValidTld exactly).
     ///
@@ -1738,9 +1706,7 @@ public struct Handle: ATProtocolValue, CustomStringConvertible, QueryParameterCo
     /// DISALLOWED_TLDS without lowercasing the input (e.g. `isValidTld("SRI-NIC.ARPA")` returns `true`).
     /// This is an upstream quirk preserved for exact interop fidelity.
     public static func isValidTLD(_ handle: String) -> Bool {
-        !disallowedTLDs.contains { suffix in
-            handle.hasSuffix(suffix)
-        }
+        BlessedDIDSyntax.isValidTLD(handle, caseInsensitive: false)
     }
 
     /// Registration-time policy check for TLD validity (alias matching upstream naming).

@@ -181,6 +181,7 @@ let package = Package(
             name: "PetrelCrypto",
             dependencies: [
                 "CPetrelBLAKE3",
+                "PetrelSyntaxCore",
                 .product(name: "Crypto", package: "swift-crypto"),
                 .product(name: "P256K", package: "swift-secp256k1"),
             ],
@@ -283,6 +284,7 @@ let package = Package(
             dependencies: [
                 "PetrelCore",
                 "PetrelCrypto",
+                "PetrelSyntaxCore",
                 .product(name: "Crypto", package: "swift-crypto"),
             ],
             swiftSettings: [
@@ -291,6 +293,9 @@ let package = Package(
         ),
         .target(
             name: "PetrelOAuthScopes",
+            dependencies: [
+                "PetrelSyntaxCore",
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
             ]
@@ -400,6 +405,7 @@ let package = Package(
                 "Petrel",
                 "PetrelCore",
                 "PetrelOAuthScopes",
+                "PetrelSyntaxCore",
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
@@ -480,6 +486,10 @@ let package = Package(
             dependencies: [
                 "Petrel",
                 "PetrelCrypto",
+                "PetrelLexicon",
+                "PetrelOAuthScopes",
+                "PetrelPLC",
+                "PetrelSyntaxCore",
                 .product(name: "Logging", package: "swift-log"),
                 .product(name: "SIMDSerialization", package: "swift-serialization-simd"),
             ],

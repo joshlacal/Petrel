@@ -1,5 +1,6 @@
 import Foundation
 import PetrelCore
+import PetrelSyntaxCore
 #if canImport(FoundationNetworking)
     import FoundationNetworking
 #endif
@@ -150,7 +151,7 @@ public enum LexiconAuthority {
     ///
     /// - Throws: ``LexiconResolutionError/invalidNSID(_:)``.
     public static func domain(for nsid: String) throws -> String {
-        guard LexSyntax.isNSID(nsid) else {
+        guard ATProtoSyntax.isValidNSID(nsid) else {
             throw LexiconResolutionError.invalidNSID(nsid)
         }
         let segments = nsid.split(separator: ".")
@@ -188,7 +189,7 @@ public enum LexiconAuthority {
         guard values.count == 1 else {
             throw LexiconResolutionError.conflictingAuthorityRecords(name: name, values: values)
         }
-        guard LexSyntax.isDID(value) else {
+        guard ATProtoSyntax.isValidDID(value) else {
             throw LexiconResolutionError.invalidAuthorityDID(name: name, value: value)
         }
         return value
@@ -352,7 +353,7 @@ public struct DefaultLexiconResolver: LexiconResolver {
     ///
     /// - Throws: ``LexiconResolutionError``.
     public func resolve(_ nsid: String, authority did: String) async throws -> ResolvedLexicon {
-        guard LexSyntax.isNSID(nsid) else {
+        guard ATProtoSyntax.isValidNSID(nsid) else {
             throw LexiconResolutionError.invalidNSID(nsid)
         }
         let uri = LexiconAuthority.recordURI(did: did, nsid: nsid)
