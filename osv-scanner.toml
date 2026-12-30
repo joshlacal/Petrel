@@ -6,8 +6,3 @@
 id = "GHSA-mrhx-c7xc-m3w5"
 effectiveUntil = 2027-06-30
 reason = "Transitive zod@3.25.76 via @atproto/* in CI-only interop test harnesses (Server/Scripts/ts-client-interop and Tests/PetrelRepoTests/Vectors/repo-ts-interop); fixed in zod >= 4.6.6, pending upstream @atproto/* zod v4 migration."
-
-[[IgnoredVulns]]
-id = "RUSTSEC-2026-0543"
-effectiveUntil = 2027-06-30
-reason = "Informational unmaintained-crate advisory for chrono@0.4.45 in rust/Cargo.lock (used by petrel-core); no security vulnerability, tracked for migration to jiff or time."
