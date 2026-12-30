@@ -254,6 +254,98 @@ final class PLCOperationTests: XCTestCase {
         }
     }
 
+    func testStrictJSONMapsDuplicateKeysAndRejectsInvalidNumbersAndSurrogateEscapes() throws {
+        XCTAssertThrowsError(
+            try PetrelPLC.StrictJSON.validate(Data(#"{"a":1,"a":2}"#.utf8))
+        ) { error in
+            XCTAssertEqual(
+                error as? PetrelPLCError,
+                .malformed("PLC JSON contains a duplicate map key")
+            )
+        }
+
+        for invalidNumberJSON in [
+            #"{"n":1..2}"#,
+            #"{"n":--1}"#,
+            #"{"n":01}"#,
+            #"{"n":1.}"#,
+            #"{"n":1e}"#,
+        ] {
+            XCTAssertThrowsError(
+                try PetrelPLC.StrictJSON.validate(Data(invalidNumberJSON.utf8)),
+                invalidNumberJSON
+            ) { error in
+                XCTAssertEqual(
+                    error as? PetrelPLCError,
+                    .malformed("PLC JSON is malformed"),
+                    invalidNumberJSON
+                )
+            }
+        }
+
+        for invalidEscapeJSON in [
+            #"{"s":"\uD800"}"#,
+            #"{"s":"\uDC00"}"#,
+            #"{"s":"\uD800\u0041"}"#,
+            #"{"s":"\u12"}"#,
+            #"{"\uD800":1}"#,
+        ] {
+            XCTAssertThrowsError(
+                try PetrelPLC.StrictJSON.validate(Data(invalidEscapeJSON.utf8)),
+                invalidEscapeJSON
+            ) { error in
+                XCTAssertEqual(
+                    error as? PetrelPLCError,
+                    .malformed("PLC JSON is malformed"),
+                    invalidEscapeJSON
+                )
+            }
+        }
+    }
+
+    func testDecodeCanonicalSignatureRejectsNonCanonicalTrailingBitsAndWrongLength() throws {
+        let signed = try PLCOperationCodec.sign(.regular(try profileUnsigned()), using: rotationKey)
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: signed.canonicalJSON) as? [String: Any])
+        let canonicalSig = try XCTUnwrap(object["sig"] as? String)
+        XCTAssertEqual(canonicalSig.count, 86)
+
+        // Flip a non-zero unused trailing bit in the final base64url character (64 bytes -> rem 2 -> 4 unused low bits).
+        let alphabet = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
+        let lastChar = try XCTUnwrap(canonicalSig.last)
+        let lastIndex = try XCTUnwrap(alphabet.firstIndex(of: lastChar))
+        XCTAssertEqual(lastIndex & 0x0F, 0)
+        let nonCanonicalSig = String(canonicalSig.dropLast()) + String(alphabet[lastIndex | 0x01])
+
+        XCTAssertThrowsError(try PLCOperationCodec.decodeCanonicalSignature(nonCanonicalSig)) { error in
+            XCTAssertEqual(
+                error as? PetrelPLCError,
+                .malformed("PLC operation signature encoding is invalid")
+            )
+        }
+
+        object["sig"] = nonCanonicalSig
+        let nonCanonicalJSON = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
+        XCTAssertThrowsError(try PLCOperationCodec.decodeSignedJSON(nonCanonicalJSON)) { error in
+            XCTAssertEqual(
+                error as? PetrelPLCError,
+                .malformed("PLC operation signature encoding is invalid")
+            )
+        }
+
+        // Wrong-length signatures (63 bytes and 65 bytes) must also be rejected.
+        for wrongLength in [
+            JWTBase64URL.encode(Data(repeating: 1, count: ATProtoSignature.compactByteCount - 1)),
+            JWTBase64URL.encode(Data(repeating: 1, count: ATProtoSignature.compactByteCount + 1)),
+        ] {
+            XCTAssertThrowsError(try PLCOperationCodec.decodeCanonicalSignature(wrongLength)) { error in
+                XCTAssertEqual(
+                    error as? PetrelPLCError,
+                    .malformed("PLC operation signature encoding is invalid")
+                )
+            }
+        }
+    }
+
     private func profileUnsigned() throws -> PLCUnsignedRegularOperation {
         try PLCATProfile.regularOperation(
             handle: "alice.example.com",
