@@ -665,7 +665,8 @@ expect_failure "$fixture" 'workflow inventory differs'
 
 for extra_input in \
   "allowed_non_write_users: '*'" \
-  'show_full_output: true'; do
+  'show_full_output: true' \
+  "allowed_tools: 'Bash'"; do
   fixture=$TMP/claude-interactive-extra-input-$(printf '%s' "$extra_input" | tr -cd 'a-z_')
   make_fixture "$fixture"
   /usr/bin/ruby - "$fixture/.github/workflows/claude.yml" "$extra_input" <<'RUBY'
@@ -678,6 +679,45 @@ File.binwrite(path, source.sub(token, token + "          #{extra_input}\n"))
 RUBY
   expect_failure "$fixture" 'claude.yml action inputs must be the exact reviewed allowlist'
 done
+
+fixture=$TMP/claude-interactive-claude-args-drift
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/claude.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "            --permission-mode acceptEdits\n"
+abort "Claude interactive claude_args fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "            --permission-mode auto\n"))
+RUBY
+expect_failure "$fixture" 'claude.yml action inputs must be the exact reviewed allowlist'
+
+for extra_input in \
+  "allowed_non_write_users: '*'" \
+  'show_full_output: true' \
+  "allowed_tools: 'Bash'"; do
+  fixture=$TMP/claude-review-extra-input-$(printf '%s' "$extra_input" | tr -cd 'a-z_')
+  make_fixture "$fixture"
+  /usr/bin/ruby - "$fixture/.github/workflows/claude-code-review.yml" "$extra_input" <<'RUBY'
+path = ARGV.fetch(0)
+extra_input = ARGV.fetch(1)
+source = File.binread(path)
+token = '          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}' + "\n"
+abort "Claude review extra input fixture did not match" unless source.include?(token)
+File.binwrite(path, source.sub(token, token + "          #{extra_input}\n"))
+RUBY
+  expect_failure "$fixture" 'claude-code-review.yml action inputs must be the exact reviewed allowlist'
+done
+
+fixture=$TMP/claude-review-claude-args-drift
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/claude-code-review.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "            --permission-mode default\n"
+abort "Claude review claude_args fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "            --permission-mode acceptEdits\n"))
+RUBY
+expect_failure "$fixture" 'claude-code-review.yml action inputs must be the exact reviewed allowlist'
 
 fixture=$TMP/claude-review-attacker-marketplace
 make_fixture "$fixture"
