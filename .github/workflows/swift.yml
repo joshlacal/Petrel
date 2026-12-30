@@ -11,6 +11,7 @@ name: Swift compatibility
       - '.github/workflows/swift.yml'
       - '.github/workflows/_swift-gate.yml'
   pull_request:
+    types: [labeled]
     paths:
       - 'Sources/**'
       - 'Tests/**'
@@ -18,16 +19,19 @@ name: Swift compatibility
       - 'Package.resolved'
       - '.github/workflows/swift.yml'
       - '.github/workflows/_swift-gate.yml'
+  merge_group:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: swift-${{ github.ref }}
+  group: swift-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   swift-gate:
+    if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci') }}
     uses: ./.github/workflows/_swift-gate.yml
     with:
       dependency-gate-mode: pull_request

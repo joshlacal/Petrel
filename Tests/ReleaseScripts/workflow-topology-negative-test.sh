@@ -1039,16 +1039,27 @@ File.binwrite(path, source.sub(reviewed, "      macos-lane-set: pr\n"))
 RUBY
 expect_failure "$fixture" 'release swift-gate must call _swift-gate.yml in full tag mode'
 
-fixture=$TMP/docc-duplicate-push-trigger
+fixture=$TMP/docc-unfiltered-pull-request-trigger
 make_fixture "$fixture"
 /usr/bin/ruby - "$fixture/.github/workflows/docc.yml" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
-reviewed = "  pull_request:\n"
+reviewed = "  pull_request:\n    types: [labeled]\n"
 abort "docc pull_request trigger fixture did not match" unless source.include?(reviewed)
-File.binwrite(path, source.sub(reviewed, "  push:\n    branches: [main]\n"))
+File.binwrite(path, source.sub(reviewed, "  pull_request:\n"))
 RUBY
-expect_failure "$fixture" 'DocC events or order differ from ["pull_request", "workflow_dispatch"]'
+expect_failure "$fixture" 'DocC pull_request trigger must require labeled activity'
+
+fixture=$TMP/claude-review-blocking
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/claude-code-review.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "    continue-on-error: true\n"
+abort "claude-review continue-on-error fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "    continue-on-error: false\n"))
+RUBY
+expect_failure "$fixture" 'claude-code-review.yml job must be non-blocking'
 
 fixture=$TMP/lint-swiftformat-macos-runner
 make_fixture "$fixture"
