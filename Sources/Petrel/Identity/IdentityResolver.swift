@@ -296,16 +296,21 @@ public actor IdentityResolver: DIDResolving {
             return try await awaitDIDFlight(registration, cached: nil, forceRefresh: true)
         }
 
+        var hasRecheckedCache = false
         while true {
-            let readGeneration = didFlights.cacheWriteGeneration
+            try Task.checkCancellation()
+            let readToken = didFlights.beginCacheRead(for: did)
             let cached = await cache.didDocument(for: did)
+            let cacheUpdatedForKey = didFlights.endCacheRead(for: did, token: readToken)
+            try Task.checkCancellation()
             if let cached, age(of: cached.storedAt) < options.cachePolicy.freshFor {
                 return cached.value
             }
             if let lane = didFlights.activeLane(for: did, forceRefresh: false), let registration = didFlights.joinExisting(lane: lane) {
                 return try await awaitDIDFlight(registration, cached: cached, forceRefresh: false)
             }
-            if options.cachePolicy.freshFor > 0, didFlights.cacheWriteGeneration != readGeneration {
+            if !hasRecheckedCache, options.cachePolicy.freshFor > 0, cacheUpdatedForKey {
+                hasRecheckedCache = true
                 continue
             }
             let registration = registerDIDFlight(for: did, source: source, forceRefresh: false)
@@ -484,16 +489,21 @@ public actor IdentityResolver: DIDResolving {
             return try await awaitHandleFlight(registration, cached: nil, forceRefresh: true)
         }
 
+        var hasRecheckedCache = false
         while true {
-            let readGeneration = handleFlights.cacheWriteGeneration
+            try Task.checkCancellation()
+            let readToken = handleFlights.beginCacheRead(for: key)
             let cached = await cache.did(forHandle: key)
+            let cacheUpdatedForKey = handleFlights.endCacheRead(for: key, token: readToken)
+            try Task.checkCancellation()
             if let cached, age(of: cached.storedAt) < options.cachePolicy.freshFor {
                 return cached.value
             }
             if let lane = handleFlights.activeLane(for: key, forceRefresh: false), let registration = handleFlights.joinExisting(lane: lane) {
                 return try await awaitHandleFlight(registration, cached: cached, forceRefresh: false)
             }
-            if options.cachePolicy.freshFor > 0, handleFlights.cacheWriteGeneration != readGeneration {
+            if !hasRecheckedCache, options.cachePolicy.freshFor > 0, cacheUpdatedForKey {
+                hasRecheckedCache = true
                 continue
             }
             let registration = registerHandleFlight(for: handle, forceRefresh: false)
