@@ -48,7 +48,9 @@ jobs:
     env:
       RELEASE_SWIFT: /usr/bin/swift
       SWIFTFORMAT_VERSION: '0.61.1'
-      SWIFTFORMAT_LINUX_SHA256: '7bc8706e3fd51963f1f29eb99098ebdf482f3497fa527c68e6cf75cbee29c77a'
+      SWIFTFORMAT_COMMIT: 'a5fa7a6a57abeb834df1b3fa43ea9133137d5ade'
+      SWIFTFORMAT_SOURCE_SHA256: '9e7d51e1eea0257060665eb710834fed769a8213cfac1184cbe4cf3cf4c0119f'
+      SWIFTFORMAT_PRODUCT: 'swiftformat'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -111,22 +113,36 @@ jobs:
           PETREL_PYTHON="$GITHUB_WORKSPACE/.build/release-generator-venv/bin/python"
           test -x "$PETREL_PYTHON"
           printf 'PETREL_PYTHON=%s\n' "$PETREL_PYTHON" >> "$GITHUB_ENV"
-      - name: Install checksum-pinned SwiftFormat 0.61.1
+      - name: Cache native SwiftFormat 0.61.1 binary
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/petrel-swiftformat
+          key: ${{ runner.os }}-swiftformat-6.4.2-noble-0.61.1-a5fa7a6a57abeb834df1b3fa43ea9133137d5ade
+      - name: Build checksum-pinned native SwiftFormat 0.61.1
         shell: bash
         run: |
           set -euo pipefail
-          sf_dir="${RUNNER_TEMP}/swiftformat-${SWIFTFORMAT_VERSION}"
-          mkdir -p "$sf_dir"
-          archive="${sf_dir}/swiftformat_linux.zip"
-          curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-all-errors \
-            -o "$archive" \
-            "https://github.com/nicklockwood/SwiftFormat/releases/download/${SWIFTFORMAT_VERSION}/swiftformat_linux.zip"
-          echo "${SWIFTFORMAT_LINUX_SHA256}  ${archive}" | sha256sum -c -
-          unzip -qq "$archive" -d "$sf_dir"
-          chmod +x "${sf_dir}/swiftformat_linux"
-          actual_version="$("${sf_dir}/swiftformat_linux" --version | tr -d '\r\n')"
+          sf_cache_dir="${HOME}/.cache/petrel-swiftformat/${SWIFTFORMAT_VERSION}-${SWIFTFORMAT_COMMIT}"
+          SWIFTFORMAT_BIN="${sf_cache_dir}/swiftformat_linux"
+          if [ ! -x "$SWIFTFORMAT_BIN" ]; then
+            sf_tmp="${RUNNER_TEMP}/swiftformat-${SWIFTFORMAT_VERSION}"
+            rm -rf "$sf_tmp"
+            mkdir -p "$sf_tmp" "$sf_cache_dir"
+            archive="${sf_tmp}/SwiftFormat-${SWIFTFORMAT_COMMIT}.tar.gz"
+            archive_url="https://github.com/nicklockwood/SwiftFormat/archive/${SWIFTFORMAT_COMMIT}.tar.gz"
+            curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --retry-all-errors \
+              -o "$archive" "$archive_url"
+            echo "${SWIFTFORMAT_SOURCE_SHA256}  ${archive}" | sha256sum -c -
+            tar -xzf "$archive" -C "$sf_tmp"
+            sf_src="${sf_tmp}/SwiftFormat-${SWIFTFORMAT_COMMIT}"
+            "$RELEASE_SWIFT" build --package-path "$sf_src" -c release --product "$SWIFTFORMAT_PRODUCT"
+            cp "${sf_src}/.build/release/${SWIFTFORMAT_PRODUCT}" "$SWIFTFORMAT_BIN"
+            chmod +x "$SWIFTFORMAT_BIN"
+            rm -rf "$sf_tmp"
+          fi
+          actual_version="$("$SWIFTFORMAT_BIN" --version | tr -d '\r\n')"
           test "$actual_version" = "$SWIFTFORMAT_VERSION"
-          echo "SWIFTFORMAT_BIN=${sf_dir}/swiftformat_linux" >> "$GITHUB_ENV"
+          echo "SWIFTFORMAT_BIN=${SWIFTFORMAT_BIN}" >> "$GITHUB_ENV"
       - name: Run generator tests and verify deterministic projection
         shell: bash
         run: Scripts/verify-generator-determinism.sh

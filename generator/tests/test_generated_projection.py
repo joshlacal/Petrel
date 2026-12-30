@@ -1773,7 +1773,9 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
             "container: swift:6.4.2-noble@sha256:97b9d09f1e922ee794067ea8eec4874083c97d2d5027a6a409e398d82ebca016",
             "RELEASE_SWIFT: /usr/bin/swift",
             "SWIFTFORMAT_VERSION: '0.61.1'",
-            "SWIFTFORMAT_LINUX_SHA256: '7bc8706e3fd51963f1f29eb99098ebdf482f3497fa527c68e6cf75cbee29c77a'",
+            "SWIFTFORMAT_COMMIT: 'a5fa7a6a57abeb834df1b3fa43ea9133137d5ade'",
+            "SWIFTFORMAT_SOURCE_SHA256: '9e7d51e1eea0257060665eb710834fed769a8213cfac1184cbe4cf3cf4c0119f'",
+            "SWIFTFORMAT_PRODUCT: 'swiftformat'",
             _PINNED_SETUP_PYTHON_ACTION,
             "apt-get install -y curl unzip rsync",
             "steps.release-python.outputs.python-path",
@@ -1781,9 +1783,11 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
             'printf \'LD_LIBRARY_PATH=%s\\n\' "$LD_LIBRARY_PATH" >> "$GITHUB_ENV"',
             "Scripts/bootstrap-generator-environment.sh",
             "Scripts/verify-generator-environment.sh",
-            'echo "${SWIFTFORMAT_LINUX_SHA256}  ${archive}" | sha256sum -c -',
+            "path: ~/.cache/petrel-swiftformat",
+            'echo "${SWIFTFORMAT_SOURCE_SHA256}  ${archive}" | sha256sum -c -',
+            '"$RELEASE_SWIFT" build --package-path "$sf_src" -c release --product "$SWIFTFORMAT_PRODUCT"',
             'test "$actual_version" = "$SWIFTFORMAT_VERSION"',
-            'echo "SWIFTFORMAT_BIN=${sf_dir}/swiftformat_linux" >> "$GITHUB_ENV"',
+            'echo "SWIFTFORMAT_BIN=${SWIFTFORMAT_BIN}" >> "$GITHUB_ENV"',
         )
         for name in ("generator.yml", "sync-lexicons.yml"):
             text = self.text[name]
@@ -2123,7 +2127,7 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
             text.index("Scripts/sync-standard-lexicons.sh \\"),
         )
         self.assertLess(
-            text.index('echo "SWIFTFORMAT_BIN=${sf_dir}/swiftformat_linux" >> "$GITHUB_ENV"'),
+            text.index('echo "SWIFTFORMAT_BIN=${SWIFTFORMAT_BIN}" >> "$GITHUB_ENV"'),
             text.index('"$SWIFTFORMAT_BIN" \\'),
         )
         lines = text.splitlines()
