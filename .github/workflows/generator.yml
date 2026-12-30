@@ -2,7 +2,7 @@ name: Generator determinism
 
 'on':
   push:
-    branches: [main, restructure]
+    branches: [main]
     paths:
       - 'generator/**'
       - 'SwiftGenerator/**'
@@ -17,6 +17,7 @@ name: Generator determinism
       - 'Scripts/verify-generator-determinism.sh'
       - '.github/workflows/generator.yml'
   pull_request:
+    types: [labeled]
     paths:
       - 'generator/**'
       - 'SwiftGenerator/**'
@@ -30,17 +31,20 @@ name: Generator determinism
       - 'rust/petrel-groups/**'
       - 'Scripts/verify-generator-determinism.sh'
       - '.github/workflows/generator.yml'
+  merge_group:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: generator-${{ github.ref }}
+  group: generator-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   regen-diff:
     name: Regenerate and diff
+    if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci') }}
     # Cold setup and tests take ~10 minutes, then each Swift pass can take ~18 minutes.
     timeout-minutes: 75
     runs-on: xcode-27

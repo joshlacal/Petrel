@@ -5,6 +5,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-29
+
+The [4.0.0 tag](https://github.com/joshlacal/Petrel/releases/tag/4.0.0) is available
+through Swift Package Manager. Kotlin and Rust changes below describe the tagged
+source. Maven Central and crates.io releases follow their own schedules.
+
+### Added
+
+- Moderation adds `Moderation.moderateAccount(_:options:)` and
+  `Moderation.moderateQuotedPost(_:options:)`, label expiry/negation/deduplication, and
+  configurable evaluation time via `ModerationOptions.now`.
+- `SpaceHostResolver` pools `URLSession` instances per host and `SpaceCredentialManager`
+  caches KEM keys.
+- macOS enables Data Protection Keychain with transparent lazy migration, an in-memory
+  legacy absence cache, gated async Keychain offloading, single-pass authentication
+  preparation with version-bound session caching, and mode-aware startup recovery.
+- `PetrelOAuthServer` / CAB server adds layered rate limits, scoped replay budgets, and
+  hardened defaults.
+
 ### Changed
 
 - Swift Lexicon code generation now runs exclusively through `petrel-gen-swift`
@@ -16,6 +35,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 - `petrel-gen-swift` now supports `lexicons.include_ids`, `lexicons.exclude_emit_ids`,
   and `swift.extra_imports` (used by `PetrelGroups` and `PetrelGroupsInternal`), and
   rejects unknown manifest keys instead of silently ignoring them.
+- Release builds now block loopback hosts by default (`allowsLoopback` / `allowLoopback`
+  opt-in parameters across client, gateway, Space host, Firehose, and Jetstream
+  configuration) and enforce task-level TLS certificate checks.
+- `Moderation.moderatePost(_:options:now:)` accepts `now: Date? = nil` (defaulting to
+  `options.now`), and `KeychainStorage.accountScopeDID(for:)` is now `nonisolated`.
+- Local Kotlin builds now default to `4.0.0`. Maven Central publication is separate.
 
 ### Removed
 

@@ -73,8 +73,8 @@ deterministic, so the diff shows exactly what changed.
 - `petrel-gen` is the standalone CLI for scaffolding overlays and generating
   Kotlin, Rust, and App Intents, with the core Lexicons bundled so it needs no
   Petrel checkout. Install it with
-  `pipx install "git+https://github.com/joshlacal/Petrel.git@3.5.0"`.
-  `petrel-gen init --namespace com.example.pins --name Pins --petrel-version 3.5.0` scaffolds a
+  `pipx install "git+https://github.com/joshlacal/Petrel.git@4.0.0"`.
+  `petrel-gen init --namespace com.example.pins --name Pins --petrel-version 4.0.0` scaffolds a
   package with a `petrel-manifest.json`, and
   `petrel-gen generate --manifest petrel-manifest.json --language kotlin` (or
   `--language rust`) emits Kotlin or Rust bindings. `--check` verifies that the
@@ -109,7 +109,7 @@ let package = Package(
     dependencies: [
         .package(
             url: "https://github.com/joshlacal/Petrel.git",
-            .upToNextMinor(from: "3.5.0")
+            .upToNextMinor(from: "4.0.0")
         ),
     ],
     targets: [
