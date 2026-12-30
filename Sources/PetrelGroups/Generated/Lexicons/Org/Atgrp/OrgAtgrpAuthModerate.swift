@@ -13,15 +13,15 @@ public enum OrgAtgrpAuthModerate {
     /// `permissionSet.includeScope(audience:)`.
     public static let permissionSet = LexiconPermissionSet(
         nsid: "org.atgrp.authModerate",
-        title: "Group moderation",
-        titleLang: [:],
-        detail: "Label content, remove members, and review reports.",
-        detailLang: [:],
         permissions: [
-            LexiconPermission(resource: "space", parameters: ["spaceType": ["org.atgrp.meta"], "authority": ["self"], "skey": ["self"], "collection": ["com.atproto.label.record"], "action": ["read", "create", "update", "delete"]], inheritAud: false),
-            LexiconPermission(resource: "space", parameters: ["spaceType": ["org.atgrp.members"], "authority": ["self"], "skey": ["self"], "collection": ["com.atproto.label.record"], "action": ["read", "create", "update", "delete"]], inheritAud: false),
-            LexiconPermission(resource: "space", parameters: ["spaceType": ["org.atgrp.members"], "authority": ["self"], "skey": ["self"], "collection": ["org.atgrp.membership"], "action": ["read", "delete"]], inheritAud: false),
-            LexiconPermission(resource: "rpc", parameters: ["aud": ["*"], "lxm": ["org.atgrp.mod.querySubjects", "org.atgrp.mod.querySubjectHistory", "org.atgrp.internal.getModSubjectBlob", "org.atgrp.mod.updateSubject"]], inheritAud: false),
-        ]
+            LexiconPermission(resource: "space", fields: ["spaceType": .string("org.atgrp.meta"), "authority": .string("self"), "skey": .string("self"), "collection": .list([.string("com.atproto.label.record")]), "action": .list([.string("read"), .string("create"), .string("update"), .string("delete")])]),
+            LexiconPermission(resource: "space", fields: ["spaceType": .string("org.atgrp.members"), "authority": .string("self"), "skey": .string("self"), "collection": .list([.string("com.atproto.label.record")]), "action": .list([.string("read"), .string("create"), .string("update"), .string("delete")])]),
+            LexiconPermission(resource: "space", fields: ["spaceType": .string("org.atgrp.members"), "authority": .string("self"), "skey": .string("self"), "collection": .list([.string("org.atgrp.membership")]), "action": .list([.string("read"), .string("delete")])]),
+            LexiconPermission(resource: "rpc", fields: ["aud": .string("*"), "lxm": .list([.string("org.atgrp.mod.querySubjects"), .string("org.atgrp.mod.querySubjectHistory"), .string("org.atgrp.internal.getModSubjectBlob"), .string("org.atgrp.mod.updateSubject")])]),
+        ],
+        title: "Group moderation",
+        detail: "Label content, remove members, and review reports.",
+        titleLang: [:],
+        detailLang: [:]
     )
 }

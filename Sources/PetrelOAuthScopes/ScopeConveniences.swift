@@ -4,12 +4,12 @@ import Foundation
 // does: typed builders, set construction, coverage checks, and an expansion
 // that says why an entry was dropped.
 
-/// The name an OAuth client knows a Lexicon permission set by.
-public typealias ATProtoPermissionSet = LexiconPermissionSet
 /// The error every scope parse failure is reported as.
 public typealias ATProtoScopeError = ScopeParseError
 /// `RpcPermission`, spelled the way the rest of Petrel spells RPC.
 public typealias RPCPermission = RpcPermission
+/// `LexiconPermissionSet`, named without `Lexicon` so it reads beside `ATProtoScope`.
+public typealias ATProtoPermissionSet = LexiconPermissionSet
 
 // MARK: - Building scopes
 

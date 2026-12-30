@@ -13,15 +13,15 @@ public enum OrgAtgrpAuthParticipate {
     /// `permissionSet.includeScope(audience:)`.
     public static let permissionSet = LexiconPermissionSet(
         nsid: "org.atgrp.authParticipate",
-        title: "Groups",
-        titleLang: [:],
-        detail: "View and interact with your groups.",
-        detailLang: [:],
         permissions: [
-            LexiconPermission(resource: "space", parameters: ["spaceType": ["org.atgrp.meta"], "authority": ["*"], "skey": ["self"], "action": ["read"]], inheritAud: false),
-            LexiconPermission(resource: "space", parameters: ["spaceType": ["org.atgrp.members"], "authority": ["*"], "skey": ["self"], "collection": ["org.atgrp.confirmation"], "action": ["read", "create", "update", "delete"]], inheritAud: false),
-            LexiconPermission(resource: "space", parameters: ["spaceType": ["org.atgrp.inbox"], "authority": ["self"], "skey": ["self"], "action": ["read"], "manage": ["create"]], inheritAud: false),
-            LexiconPermission(resource: "rpc", parameters: ["aud": ["*"], "lxm": ["org.atgrp.requestJoin", "org.atgrp.cancelJoinRequest", "org.atgrp.internal.getJoinRequest", "org.atgrp.leaveGroup", "org.atgrp.internal.getActorInvites", "org.atgrp.internal.declineInvite", "org.atgrp.mod.submitReport", "org.atgrp.mod.submitAppeal", "org.atgrp.mod.querySelfHistory"]], inheritAud: false),
-        ]
+            LexiconPermission(resource: "space", fields: ["spaceType": .string("org.atgrp.meta"), "authority": .string("*"), "skey": .string("self"), "action": .list([.string("read")])]),
+            LexiconPermission(resource: "space", fields: ["spaceType": .string("org.atgrp.members"), "authority": .string("*"), "skey": .string("self"), "collection": .list([.string("org.atgrp.confirmation")]), "action": .list([.string("read"), .string("create"), .string("update"), .string("delete")])]),
+            LexiconPermission(resource: "space", fields: ["spaceType": .string("org.atgrp.inbox"), "authority": .string("self"), "skey": .string("self"), "action": .list([.string("read")]), "manage": .list([.string("create")])]),
+            LexiconPermission(resource: "rpc", fields: ["aud": .string("*"), "lxm": .list([.string("org.atgrp.requestJoin"), .string("org.atgrp.cancelJoinRequest"), .string("org.atgrp.internal.getJoinRequest"), .string("org.atgrp.leaveGroup"), .string("org.atgrp.internal.getActorInvites"), .string("org.atgrp.internal.declineInvite"), .string("org.atgrp.mod.submitReport"), .string("org.atgrp.mod.submitAppeal"), .string("org.atgrp.mod.querySelfHistory")])]),
+        ],
+        title: "Groups",
+        detail: "View and interact with your groups.",
+        titleLang: [:],
+        detailLang: [:]
     )
 }

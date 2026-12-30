@@ -13,15 +13,15 @@ public enum OrgAtgrpAuthManageAdmin {
     /// `permissionSet.includeScope(audience:)`.
     public static let permissionSet = LexiconPermissionSet(
         nsid: "org.atgrp.authManageAdmin",
-        title: "Group administration",
-        titleLang: [:],
-        detail: "Manage everything in the group's info and member list, including its roles and what each role can do.",
-        detailLang: [:],
         permissions: [
-            LexiconPermission(resource: "space", parameters: ["spaceType": ["org.atgrp.meta"], "authority": ["self"], "skey": ["self"], "collection": ["org.atgrp.about", "org.atgrp.config", "com.atproto.label.record"], "action": ["read", "create", "update", "delete"], "manage": ["update"]], inheritAud: false),
-            LexiconPermission(resource: "space", parameters: ["spaceType": ["org.atgrp.members"], "authority": ["self"], "skey": ["self"], "collection": ["org.atgrp.rule", "org.atgrp.labeler", "org.atgrp.role", "org.atgrp.membership", "com.atproto.label.record"], "action": ["read", "create", "update", "delete"], "manage": ["update"]], inheritAud: false),
-            LexiconPermission(resource: "space", parameters: ["spaceType": ["org.atgrp.inbox"], "authority": ["*"], "skey": ["self"], "collection": ["org.atgrp.invite"], "action": ["read_self", "create", "update", "delete"]], inheritAud: false),
-            LexiconPermission(resource: "rpc", parameters: ["aud": ["*"], "lxm": ["org.atgrp.listJoinRequests", "org.atgrp.denyJoinRequest", "org.atgrp.internal.listInvites", "org.atgrp.mod.querySubjects", "org.atgrp.mod.querySubjectHistory", "org.atgrp.internal.getModSubjectBlob", "org.atgrp.mod.updateSubject"]], inheritAud: false),
-        ]
+            LexiconPermission(resource: "space", fields: ["spaceType": .string("org.atgrp.meta"), "authority": .string("self"), "skey": .string("self"), "collection": .list([.string("org.atgrp.about"), .string("org.atgrp.config"), .string("com.atproto.label.record")]), "action": .list([.string("read"), .string("create"), .string("update"), .string("delete")]), "manage": .list([.string("update")])]),
+            LexiconPermission(resource: "space", fields: ["spaceType": .string("org.atgrp.members"), "authority": .string("self"), "skey": .string("self"), "collection": .list([.string("org.atgrp.rule"), .string("org.atgrp.labeler"), .string("org.atgrp.role"), .string("org.atgrp.membership"), .string("com.atproto.label.record")]), "action": .list([.string("read"), .string("create"), .string("update"), .string("delete")]), "manage": .list([.string("update")])]),
+            LexiconPermission(resource: "space", fields: ["spaceType": .string("org.atgrp.inbox"), "authority": .string("*"), "skey": .string("self"), "collection": .list([.string("org.atgrp.invite")]), "action": .list([.string("read_self"), .string("create"), .string("update"), .string("delete")])]),
+            LexiconPermission(resource: "rpc", fields: ["aud": .string("*"), "lxm": .list([.string("org.atgrp.listJoinRequests"), .string("org.atgrp.denyJoinRequest"), .string("org.atgrp.internal.listInvites"), .string("org.atgrp.mod.querySubjects"), .string("org.atgrp.mod.querySubjectHistory"), .string("org.atgrp.internal.getModSubjectBlob"), .string("org.atgrp.mod.updateSubject")])]),
+        ],
+        title: "Group administration",
+        detail: "Manage everything in the group's info and member list, including its roles and what each role can do.",
+        titleLang: [:],
+        detailLang: [:]
     )
 }

@@ -399,6 +399,7 @@ let package = Package(
             dependencies: [
                 "Petrel",
                 "PetrelCore",
+                "PetrelOAuthScopes",
             ],
             swiftSettings: [
                 .swiftLanguageMode(.v6),

@@ -11,13 +11,13 @@ public enum AppBskyAuthManageModeration {
     /// `permissionSet.includeScope(audience:)`.
     public static let permissionSet = LexiconPermissionSet(
         nsid: "app.bsky.authManageModeration",
-        title: "Manage Personal Moderation",
-        titleLang: [:],
-        detail: "Control over blocks, mutes, mod lists, mod services, and preferences.",
-        detailLang: [:],
         permissions: [
-            LexiconPermission(resource: "rpc", parameters: ["lxm": ["app.bsky.actor.getPreferences", "app.bsky.actor.putPreferences", "app.bsky.graph.muteActor", "app.bsky.graph.muteActorList", "app.bsky.graph.muteThread", "app.bsky.graph.unmuteActor", "app.bsky.graph.unmuteActorList", "app.bsky.graph.unmuteThread"]], inheritAud: true),
-            LexiconPermission(resource: "repo", parameters: ["action": ["create", "update", "delete"], "collection": ["app.bsky.graph.block", "app.bsky.graph.listblock"]], inheritAud: false),
-        ]
+            LexiconPermission(resource: "rpc", fields: ["inheritAud": .bool(true), "lxm": .list([.string("app.bsky.actor.getPreferences"), .string("app.bsky.actor.putPreferences"), .string("app.bsky.graph.muteActor"), .string("app.bsky.graph.muteActorList"), .string("app.bsky.graph.muteThread"), .string("app.bsky.graph.unmuteActor"), .string("app.bsky.graph.unmuteActorList"), .string("app.bsky.graph.unmuteThread")])]),
+            LexiconPermission(resource: "repo", fields: ["action": .list([.string("create"), .string("update"), .string("delete")]), "collection": .list([.string("app.bsky.graph.block"), .string("app.bsky.graph.listblock")])]),
+        ],
+        title: "Manage Personal Moderation",
+        detail: "Control over blocks, mutes, mod lists, mod services, and preferences.",
+        titleLang: [:],
+        detailLang: [:]
     )
 }

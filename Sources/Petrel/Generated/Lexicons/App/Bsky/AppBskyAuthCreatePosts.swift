@@ -11,13 +11,13 @@ public enum AppBskyAuthCreatePosts {
     /// `permissionSet.includeScope(audience:)`.
     public static let permissionSet = LexiconPermissionSet(
         nsid: "app.bsky.authCreatePosts",
-        title: "Create Bluesky Posts",
-        titleLang: [:],
-        detail: "Can not update or delete posts.",
-        detailLang: [:],
         permissions: [
-            LexiconPermission(resource: "rpc", parameters: ["lxm": ["app.bsky.video.uploadVideo", "app.bsky.video.getJobStatus", "app.bsky.video.getUploadLimits", "app.bsky.video.startUpload", "app.bsky.video.uploadPart", "app.bsky.video.finishUpload", "app.bsky.video.abortUpload", "app.bsky.video.getUploadStatus"]], inheritAud: true),
-            LexiconPermission(resource: "repo", parameters: ["action": ["create"], "collection": ["app.bsky.feed.post", "app.bsky.feed.postgate", "app.bsky.feed.threadgate"]], inheritAud: false),
-        ]
+            LexiconPermission(resource: "rpc", fields: ["inheritAud": .bool(true), "lxm": .list([.string("app.bsky.video.uploadVideo"), .string("app.bsky.video.getJobStatus"), .string("app.bsky.video.getUploadLimits"), .string("app.bsky.video.startUpload"), .string("app.bsky.video.uploadPart"), .string("app.bsky.video.finishUpload"), .string("app.bsky.video.abortUpload"), .string("app.bsky.video.getUploadStatus")])]),
+            LexiconPermission(resource: "repo", fields: ["action": .list([.string("create")]), "collection": .list([.string("app.bsky.feed.post"), .string("app.bsky.feed.postgate"), .string("app.bsky.feed.threadgate")])]),
+        ],
+        title: "Create Bluesky Posts",
+        detail: "Can not update or delete posts.",
+        titleLang: [:],
+        detailLang: [:]
     )
 }

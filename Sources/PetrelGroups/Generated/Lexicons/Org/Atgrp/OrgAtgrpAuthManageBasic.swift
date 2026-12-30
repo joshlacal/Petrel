@@ -13,13 +13,13 @@ public enum OrgAtgrpAuthManageBasic {
     /// `permissionSet.includeScope(audience:)`.
     public static let permissionSet = LexiconPermissionSet(
         nsid: "org.atgrp.authManageBasic",
-        title: "Group profile",
-        titleLang: [:],
-        detail: "Edit the group's profile and rules.",
-        detailLang: [:],
         permissions: [
-            LexiconPermission(resource: "space", parameters: ["spaceType": ["org.atgrp.meta"], "authority": ["self"], "skey": ["self"], "collection": ["org.atgrp.about"], "action": ["read", "create", "update", "delete"]], inheritAud: false),
-            LexiconPermission(resource: "space", parameters: ["spaceType": ["org.atgrp.members"], "authority": ["self"], "skey": ["self"], "collection": ["org.atgrp.rule"], "action": ["read", "create", "update", "delete"]], inheritAud: false),
-        ]
+            LexiconPermission(resource: "space", fields: ["spaceType": .string("org.atgrp.meta"), "authority": .string("self"), "skey": .string("self"), "collection": .list([.string("org.atgrp.about")]), "action": .list([.string("read"), .string("create"), .string("update"), .string("delete")])]),
+            LexiconPermission(resource: "space", fields: ["spaceType": .string("org.atgrp.members"), "authority": .string("self"), "skey": .string("self"), "collection": .list([.string("org.atgrp.rule")]), "action": .list([.string("read"), .string("create"), .string("update"), .string("delete")])]),
+        ],
+        title: "Group profile",
+        detail: "Edit the group's profile and rules.",
+        titleLang: [:],
+        detailLang: [:]
     )
 }

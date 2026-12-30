@@ -11,12 +11,12 @@ public enum AppBskyAuthDeleteContent {
     /// `permissionSet.includeScope(audience:)`.
     public static let permissionSet = LexiconPermissionSet(
         nsid: "app.bsky.authDeleteContent",
-        title: "Delete Bluesky Content",
-        titleLang: [:],
-        detail: "Clean up public account history: posts, reposts, and likes.",
-        detailLang: [:],
         permissions: [
-            LexiconPermission(resource: "repo", parameters: ["action": ["delete"], "collection": ["app.bsky.feed.like", "app.bsky.feed.post", "app.bsky.feed.postgate", "app.bsky.feed.repost", "app.bsky.feed.threadgate"]], inheritAud: false),
-        ]
+            LexiconPermission(resource: "repo", fields: ["action": .list([.string("delete")]), "collection": .list([.string("app.bsky.feed.like"), .string("app.bsky.feed.post"), .string("app.bsky.feed.postgate"), .string("app.bsky.feed.repost"), .string("app.bsky.feed.threadgate")])]),
+        ],
+        title: "Delete Bluesky Content",
+        detail: "Clean up public account history: posts, reposts, and likes.",
+        titleLang: [:],
+        detailLang: [:]
     )
 }
