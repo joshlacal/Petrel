@@ -1,3 +1,5 @@
+@file:OptIn(blue.catbird.petrel.network.InternalPetrelApi::class)
+
 package blue.catbird.petrel.auth.dpop
 
 import blue.catbird.petrel.auth.service.JwtBase64Url

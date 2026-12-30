@@ -43,6 +43,10 @@ import blue.catbird.petrel.generated.OrgAtgrpListJoinRequestsOutput
 import blue.catbird.petrel.generated.OrgAtgrpRequestJoinInput
 import blue.catbird.petrel.generated.OrgAtgrpRequestJoinOutput
 import blue.catbird.petrel.identity.DidResolver
+import blue.catbird.petrel.network.InternalPetrelApi
+import blue.catbird.petrel.network.NetworkOrigin
+import blue.catbird.petrel.network.PublicNetworkHttpClient
+import blue.catbird.petrel.network.SsrfHostPolicy
 import blue.catbird.petrel.oauth.scopes.ScopeSet
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
@@ -167,18 +171,23 @@ data class GroupHostGroupAuthOutput(
  * - [createFounderAdmission]: minting founder admission JWTs for `org.atgrp.internal.redeemAdmission`
  * - `#atgrp` service-proxy helpers for group host queries and public `org.atgrp.*` endpoints
  */
+@OptIn(InternalPetrelApi::class)
 class GroupHostClient(
     val hostDid: DID,
     hostUrl: String,
     private val didResolver: DidResolver = DidResolver(),
-    private val httpClient: HttpClient? = null,
+    httpClient: HttpClient? = null,
     private val allowDevelopmentHosts: Boolean = false,
     private val pdsVerificationBackoffMillis: LongArray = DEFAULT_PDS_VERIFICATION_BACKOFF_MILLIS,
     private val delayMillis: suspend (Long) -> Unit = { ms -> if (ms > 0L) delay(ms) },
     private val clockEpochSeconds: () -> Long = { Instant.now().epochSecond },
 ) {
+    private val configuredHttpClient: HttpClient? = httpClient?.let(PublicNetworkHttpClient::withoutRedirects)
     private val defaultHttpClient: HttpClient by lazy {
-        HttpClient { followRedirects = false }
+        PublicNetworkHttpClient.create(
+            allowDevelopmentLoopback = allowDevelopmentHosts,
+            followRedirects = false,
+        )
     }
     val hostOrigin: String = DpopProof.canonicalOrigin(hostUrl, allowFragment = false)
         ?: throw GroupHostException.InvalidConfiguration("Invalid group-host origin URL: $hostUrl")
@@ -187,8 +196,14 @@ class GroupHostClient(
     val atgrpProxyRef: String = "${hostDid.value}#$ATGRP_SERVICE_FRAGMENT"
 
     init {
-        if (!allowDevelopmentHosts && hostOrigin.startsWith("http://")) {
+        val parsedOrigin = NetworkOrigin.parse(hostOrigin)
+            ?: throw GroupHostException.InvalidConfiguration("Invalid group-host origin URL: $hostUrl")
+        val allowLoopback = allowDevelopmentHosts && parsedOrigin.isLoopback
+        if (!parsedOrigin.isSecure && !allowLoopback) {
             throw GroupHostException.InvalidConfiguration("Group host URL must use HTTPS unless allowDevelopmentHosts=true")
+        }
+        if (SsrfHostPolicy.isBlockedTargetHost(parsedOrigin.host, allowLoopback = allowLoopback)) {
+            throw GroupHostException.InvalidConfiguration("Group host URL targets a disallowed network address: $hostOrigin")
         }
     }
 
@@ -537,70 +552,75 @@ class GroupHostClient(
             WireGetGroupAuthInput.serializer(),
             WireGetGroupAuthInput(group = groupDid, space = space),
         )
-        val transport = httpClient ?: this.httpClient ?: defaultHttpClient
+        val perCallTransport = httpClient?.let(PublicNetworkHttpClient::withoutRedirects)
+        val transport = perCallTransport ?: configuredHttpClient ?: defaultHttpClient
 
-        var nonce: String? = null
-        for (attempt in 0..1) {
-            val serviceAuth = memberClient.getServiceAuthToken(
-                audience = atgrpProxyRef,
-                lexiconMethod = GET_GROUP_AUTH_NSID,
-                nowEpochSeconds = clockEpochSeconds(),
-            )
-            val dpopProof = DpopProof.create(
-                signer = dpopSigner,
-                method = "POST",
-                targetUrl = targetUrl,
-                nowEpochSeconds = clockEpochSeconds(),
-                accessToken = null,
-                nonce = nonce,
-            )
-
-            val (resp, bodyBytes) = try {
-                transport.preparePost(targetUrl) {
-                    header(HttpHeaders.ContentType, "application/json")
-                    header(HttpHeaders.Accept, "application/json")
-                    header(HttpHeaders.Authorization, serviceAuth.bearerAuthorizationHeader())
-                    header("DPoP", dpopProof)
-                    setBody(bodyJson)
-                }.execute { it to readBoundedBytes(it, MAX_GROUP_AUTH_RESPONSE_BYTES) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (t: Throwable) {
-                throw GroupHostException.MalformedResponse("getGroupAuth transport failed: ${t.message}", t)
-            }
-
-            if (resp.status.value in 300..399) {
-                throw GroupHostException.MalformedResponse("Unexpected redirect HTTP ${resp.status.value} from $GET_GROUP_AUTH_NSID")
-            }
-
-            val updatedNonce = runCatching {
-                DpopProof.extractNonceHeader(resp.headers.getAll("DPoP-Nonce").orEmpty())
-            }.getOrNull()
-            if (attempt == 0 && updatedNonce != null && isUseDpopNonceChallenge(resp, bodyBytes)) {
-                nonce = updatedNonce
-                continue
-            }
-
-            if (resp.status.value !in 200..299) {
-                throw GroupHostException.classifyHttpError(
-                    statusCode = resp.status.value,
-                    body = runCatching { bodyBytes.decodeToString() }.getOrNull(),
+        try {
+            var nonce: String? = null
+            for (attempt in 0..1) {
+                val serviceAuth = memberClient.getServiceAuthToken(
+                    audience = atgrpProxyRef,
+                    lexiconMethod = GET_GROUP_AUTH_NSID,
+                    nowEpochSeconds = clockEpochSeconds(),
                 )
-            }
-
-            val output = try {
-                StrictJson.decode(bodyBytes, GroupHostGroupAuthOutput.serializer()).first
-            } catch (e: Exception) {
-                throw GroupHostException.MalformedResponse("Invalid $GET_GROUP_AUTH_NSID response: ${e.message}", e)
-            }
-            if (output.did != groupDid) {
-                throw GroupHostException.MalformedResponse(
-                    "$GET_GROUP_AUTH_NSID returned DID '${output.did}' != requested '$groupDid'",
+                val dpopProof = DpopProof.create(
+                    signer = dpopSigner,
+                    method = "POST",
+                    targetUrl = targetUrl,
+                    nowEpochSeconds = clockEpochSeconds(),
+                    accessToken = null,
+                    nonce = nonce,
                 )
+
+                val (resp, bodyBytes) = try {
+                    transport.preparePost(targetUrl) {
+                        header(HttpHeaders.ContentType, "application/json")
+                        header(HttpHeaders.Accept, "application/json")
+                        header(HttpHeaders.Authorization, serviceAuth.bearerAuthorizationHeader())
+                        header("DPoP", dpopProof)
+                        setBody(bodyJson)
+                    }.execute { it to readBoundedBytes(it, MAX_GROUP_AUTH_RESPONSE_BYTES) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    throw GroupHostException.MalformedResponse("getGroupAuth transport failed: ${t.message}", t)
+                }
+
+                if (resp.status.value in 300..399) {
+                    throw GroupHostException.MalformedResponse("Unexpected redirect HTTP ${resp.status.value} from $GET_GROUP_AUTH_NSID")
+                }
+
+                val updatedNonce = runCatching {
+                    DpopProof.extractNonceHeader(resp.headers.getAll("DPoP-Nonce").orEmpty())
+                }.getOrNull()
+                if (attempt == 0 && updatedNonce != null && isUseDpopNonceChallenge(resp, bodyBytes)) {
+                    nonce = updatedNonce
+                    continue
+                }
+
+                if (resp.status.value !in 200..299) {
+                    throw GroupHostException.classifyHttpError(
+                        statusCode = resp.status.value,
+                        body = runCatching { bodyBytes.decodeToString() }.getOrNull(),
+                    )
+                }
+
+                val output = try {
+                    StrictJson.decode(bodyBytes, GroupHostGroupAuthOutput.serializer()).first
+                } catch (e: Exception) {
+                    throw GroupHostException.MalformedResponse("Invalid $GET_GROUP_AUTH_NSID response: ${e.message}", e)
+                }
+                if (output.did != groupDid) {
+                    throw GroupHostException.MalformedResponse(
+                        "$GET_GROUP_AUTH_NSID returned DID '${output.did}' != requested '$groupDid'",
+                    )
+                }
+                return output
             }
-            return output
+            error("unreachable")
+        } finally {
+            perCallTransport?.close()
         }
-        error("unreachable")
     }
 
     // Public `org.atgrp.*` endpoints routed through per-request `#atgrp` proxy (no global client mutation):

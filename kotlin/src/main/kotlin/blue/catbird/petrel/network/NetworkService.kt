@@ -3,14 +3,10 @@ package blue.catbird.petrel.network
 import blue.catbird.petrel.auth.oauth.OAuthClient
 import io.ktor.client.*
 import io.ktor.client.call.*
-import io.ktor.client.engine.cio.*
-import io.ktor.client.plugins.HttpRedirect
-import io.ktor.client.plugins.contentnegotiation.*
 import io.ktor.client.plugins.logging.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
-import io.ktor.serialization.kotlinx.json.*
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.jvm.javaio.toInputStream
 import io.ktor.utils.io.readAvailable
@@ -43,6 +39,7 @@ data class NetworkOrigin(
 ) {
     val isSecure: Boolean get() = scheme == "https" || scheme == "wss"
 
+    @OptIn(InternalPetrelApi::class)
     val isLoopback: Boolean get() = SsrfHostPolicy.isLoopbackHost(host)
 
     fun matches(url: Url): Boolean = this == fromUrl(url)
@@ -94,7 +91,8 @@ class InvalidEndpointPathException(message: String) : NetworkSecurityException(m
 /**
  * Pure-Kotlin SSRF & endpoint path validation (zero DNS lookups, safe with offline `MockEngine` tests).
  */
-internal object SsrfHostPolicy {
+@InternalPetrelApi
+object SsrfHostPolicy {
 
     fun isSensitiveCredentialHeader(headerName: String): Boolean =
         headerName.equals(HttpHeaders.Authorization, ignoreCase = true) ||
@@ -149,7 +147,7 @@ internal object SsrfHostPolicy {
         return false
     }
 
-    internal fun isBlockedAddress(bytes: ByteArray, allowLoopback: Boolean): Boolean = when (bytes.size) {
+    fun isBlockedAddress(bytes: ByteArray, allowLoopback: Boolean): Boolean = when (bytes.size) {
         4 -> isBlockedIpv4Bytes(bytes, allowLoopback)
         16 -> isBlockedIpv6Bytes(bytes, allowLoopback)
         else -> true
@@ -505,36 +503,43 @@ internal fun configureSafeHttpLogging(
     }
 }
 
-private fun createDefaultHttpClient(logLevel: LogLevel, json: Json = DEFAULT_JSON): HttpClient = HttpClient(CIO) {
-    install(ContentNegotiation) {
-        json(json)
-    }
-    if (logLevel != LogLevel.NONE) {
-        install(Logging) {
-            configureSafeHttpLogging(this, logLevel)
-        }
-    }
-    install(HttpRedirect) {
-        checkHttpMethod = true
-        allowHttpsDowngrade = false
-    }
-}
+@OptIn(InternalPetrelApi::class)
+private fun createDefaultHttpClient(
+    logLevel: LogLevel,
+    json: Json = DEFAULT_JSON,
+    allowDevelopmentLoopback: Boolean = false,
+    allowPrivateNetworks: Boolean = false,
+): HttpClient = PublicNetworkHttpClient.create(
+    allowDevelopmentLoopback = allowDevelopmentLoopback,
+    allowPrivateNetworks = allowPrivateNetworks,
+    followRedirects = true,
+    callTimeoutMillis = null,
+    json = json,
+    logLevel = logLevel,
+)
 
 private val NETWORK_SERVICE_OWNER_KEY =
     io.ktor.util.AttributeKey<NetworkService>("PetrelNetworkServiceOwner")
 
 internal data class DirectOAuthSession(val client: OAuthClient, val did: String, val pds: String)
 
+@OptIn(InternalPetrelApi::class)
 open class NetworkService(
     private val baseUrl: String = "https://bsky.social",
     private val logLevel: LogLevel = LogLevel.NONE,
-    @PublishedApi
-    internal val client: HttpClient = createDefaultHttpClient(logLevel),
+    client: HttpClient? = null,
     val responseLimits: NetworkResponseLimits = NetworkResponseLimits(),
     @PublishedApi
     internal val json: Json = DEFAULT_JSON,
     val allowPrivateNetworks: Boolean = false,
 ) {
+    @PublishedApi
+    internal val client: HttpClient = client ?: createDefaultHttpClient(
+        logLevel = logLevel,
+        json = json,
+        allowDevelopmentLoopback = NetworkOrigin.parse(baseUrl)?.isLoopback == true,
+        allowPrivateNetworks = allowPrivateNetworks,
+    )
     @PublishedApi
     internal val serviceDIDs: MutableMap<String, String> = java.util.concurrent.ConcurrentHashMap()
     var authenticatedDID: String? = null
@@ -544,7 +549,7 @@ open class NetworkService(
     var authorizedOrigin: NetworkOrigin? = NetworkOrigin.parse(baseUrl)
 
     init {
-        client.sendPipeline.intercept(HttpSendPipeline.State) {
+        this.client.sendPipeline.intercept(HttpSendPipeline.State) {
             val owner = context.attributes.getOrNull(NETWORK_SERVICE_OWNER_KEY)
             if (owner != null && owner !== this@NetworkService) {
                 return@intercept

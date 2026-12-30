@@ -1,3 +1,5 @@
+@file:OptIn(blue.catbird.petrel.network.InternalPetrelApi::class)
+
 package blue.catbird.petrel.runtime.subscription
 
 import blue.catbird.petrel.client.ATProtoClient
