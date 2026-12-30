@@ -64,7 +64,8 @@ func withRunningServer(
       "host": "127.0.0.1",
       "port": \(port),
       "keys": [{ "kid": "integration-key", "pem_base64": "\(pemBase64)" }],
-      "active_kid": "integration-key"
+      "active_kid": "integration-key",
+      "allow_any_https_aud": true
     }
     """
   var config = try JSONDecoder().decode(ServerConfig.self, from: Data(json.utf8))
@@ -166,6 +167,36 @@ struct ClientServerIntegrationTests {
         aud: "https://auth.example", ephemeralKey: P256.Signing.PrivateKey()
       )
       #expect(!response.clientAssertion.isEmpty)
+    }
+  }
+
+  @Test("Consecutive fetches reuse cached CAB nonce without extra 400 round-trips")
+  func consecutiveFetchesReuseCachedNonce() async throws {
+    try await withRunningServer(mutateConfig: {
+      $0.requireNonce = true
+      // 3 consecutive fetches require 4 HTTP requests when warm (1 challenge + 3 successes)
+      // vs 6 HTTP requests without nonce caching, which would trigger 429.
+      $0.rateLimit = RateLimitConfig(
+        requestsPerMinute: 10,
+        ipRequestsPerMinute: 4,
+        globalRequestsPerMinute: 10
+      )
+    }) { port, _ in
+      let strategy = makeStrategy(port: port, namespace: "integration.nonce.consecutive")
+      let deviceKey = P256.Signing.PrivateKey()
+
+      let first = try await strategy.fetchClientAssertion(
+        aud: "https://auth.example", ephemeralKey: deviceKey
+      )
+      let second = try await strategy.fetchClientAssertion(
+        aud: "https://auth.example", ephemeralKey: deviceKey
+      )
+      let third = try await strategy.fetchClientAssertion(
+        aud: "https://auth.example", ephemeralKey: deviceKey
+      )
+      #expect(!first.clientAssertion.isEmpty)
+      #expect(!second.clientAssertion.isEmpty)
+      #expect(!third.clientAssertion.isEmpty)
     }
   }
 

@@ -7,12 +7,19 @@
   "active_kid": "cab-key-1",
   "allowed_origins": [],
   "require_origin": false,
-  "aud_allowlist": null,
+  "aud_allowlist": ["https://bsky.social"],
+  "allow_any_https_aud": false,
+  "allow_loopback_aud": false,
   "assertion_ttl_seconds": 60,
   "iat_window_seconds": 300,
-  "require_nonce": false,
+  "require_nonce": true,
   "denied_jkts": [],
-  "rate_limit": { "requests_per_minute": 60 },
+  "trusted_proxy_hops": 0,
+  "rate_limit": {
+    "requests_per_minute": 60,
+    "ip_requests_per_minute": 300,
+    "global_requests_per_minute": 6000
+  },
   "client_metadata": {
     "client_id": "https://cab.example.com/oauth-client-metadata.json",
     "client_name": "My App",

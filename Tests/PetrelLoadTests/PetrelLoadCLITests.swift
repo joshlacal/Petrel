@@ -807,25 +807,17 @@ struct PetrelLoadCLITests {
             throw CocoaError(.fileNoSuchFile)
         }
 
-        let standardOutput = Pipe()
-        let standardError = Pipe()
-        let process = Process()
-        process.executableURL = executableURL
-        process.arguments = arguments
-        process.standardOutput = standardOutput
-        process.standardError = standardError
-        try process.run()
-        process.waitUntilExit()
+        let run = try CapturedRun(executableURL: executableURL, arguments: arguments)
 
         return ProcessResult(
-            terminationReason: process.terminationReason,
-            terminationStatus: process.terminationStatus,
+            terminationReason: run.terminationReason,
+            terminationStatus: run.terminationStatus,
             standardOutput: String(
-                decoding: standardOutput.fileHandleForReading.readDataToEndOfFile(),
+                decoding: run.standardOutput,
                 as: UTF8.self
             ),
             standardError: String(
-                decoding: standardError.fileHandleForReading.readDataToEndOfFile(),
+                decoding: run.standardError,
                 as: UTF8.self
             )
         )

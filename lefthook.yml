@@ -1,9 +1,12 @@
 # Local Git hooks for Petrel (https://github.com/evilmartians/lefthook)
 #
 # Install once:
-#   brew install lefthook mint
-#   mint bootstrap   # installs pinned SwiftFormat 0.61.1 from Mintfile
+#   brew install lefthook
 #   lefthook install
+#
+# SwiftLint 0.65.1 and SwiftFormat 0.61.1 are downloaded and checksum-verified
+# automatically into .build/release-tools by Scripts/run-swiftlint.sh and
+# Scripts/run-swiftformat.sh (reused offline after the initial install).
 #
 # Note for Jujutsu (jj) users: jj does not invoke git hooks automatically.
 # Run `lefthook run pre-commit` and `lefthook run pre-push` manually before pushing or opening a PR.
@@ -20,31 +23,23 @@ pre-commit:
     swiftformat:
       glob: "{Sources,Tests}/**/*.swift"
       exclude: "(^|/)\\.build/"
-      run: |
-        set -euo pipefail
-        REQUIRED_VERSION="0.61.1"
-        if [[ -x ".build/release-tools/mint" ]]; then
-          MINT_PATH=".build/release-tools/mint-packages" \
-          MINT_LINK_PATH=".build/release-tools/mint-links" \
-            .build/release-tools/mint run --executable swiftformat "nicklockwood/SwiftFormat@${REQUIRED_VERSION}" \
-            --lint {staged_files}
-        elif command -v mint >/dev/null 2>&1; then
-          mint run --executable swiftformat "nicklockwood/SwiftFormat@${REQUIRED_VERSION}" \
-            --lint {staged_files}
-        elif command -v swiftformat >/dev/null 2>&1; then
-          actual_version="$(swiftformat --version | tr -d '\r\n')"
-          if [[ "$actual_version" != "$REQUIRED_VERSION" ]]; then
-            echo "ERROR: Petrel pins SwiftFormat ${REQUIRED_VERSION} (found ${actual_version})." >&2
-            echo "Install with: brew install mint && mint bootstrap (or Scripts/bootstrap-release-tools.sh)" >&2
-            exit 1
-          fi
-          swiftformat --lint {staged_files}
-        else
-          echo "ERROR: SwiftFormat ${REQUIRED_VERSION} not found." >&2
-          echo "Install with: brew install mint && mint bootstrap (or Scripts/bootstrap-release-tools.sh)" >&2
-          exit 1
-        fi
-      fail_text: "SwiftFormat check failed (pinned 0.61.1). Fix with: mint run swiftformat <file.swift>"
+      run: Scripts/run-swiftformat.sh {staged_files}
+      fail_text: "SwiftFormat check failed (pinned 0.61.1). Fix with: Scripts/run-swiftformat.sh --fix <file.swift>"
+
+    swiftlint-budget:
+      glob: ".swiftlint-budget.json"
+      run: Scripts/check-swiftlint-budget-ratchet.sh --staged
+      fail_text: "SwiftLint budget ratchet failed. Fix violations in code instead of raising ceilings in .swiftlint-budget.json."
+
+    workflow-sha-pins:
+      glob: "{.github/workflows/*.yml,.github/actions/*/action.yml}"
+      run: Scripts/check-workflow-sha-pins.sh
+      fail_text: "Workflow SHA-pin check failed. Pin every third-party GitHub Action to a full 40-character commit SHA."
+
+    release-workflow-topology:
+      glob: "{.github/workflows/**,.github/actions/**,Scripts/**,Tests/ReleaseScripts/**}"
+      run: Scripts/verify-release-workflow-topology.sh
+      fail_text: "Release workflow topology check failed. Run `Scripts/verify-release-workflow-topology.sh` to inspect the violation."
 
     no-print:
       glob: "Sources/**/*.swift"

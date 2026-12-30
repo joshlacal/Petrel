@@ -26,7 +26,7 @@ dependencies {
 
 The optional Ozone module provides typed moderation-service endpoints such as `client.tools.ozone.inbox.listNotifications(...)`. With the composite build above, add `implementation("blue.catbird:petrel-ozone-kotlin")` and import the namespace and endpoint from `blue.catbird.petrel.generated`. Both modules use the same client, session and transport. [Ozone schema manifest](../generator/manifests/petrel-ozone.json)
 
-For integration testing with a local Maven repository, run `./gradlew publishToMavenLocal` from `kotlin/`. Add `mavenLocal()`, `mavenCentral()`, and `google()` to the consuming build’s dependency repositories and use `implementation("blue.catbird:petrel-kotlin:3.5.0")`. The version comes from `petrelVersion` in `kotlin/gradle.properties`. Composite builds compile the local checkout directly. Maven Central publication is a separate step. The publication includes Kotlin sources and the HTML API reference in the `javadoc` archive.
+For integration testing with a local Maven repository, run `./gradlew publishToMavenLocal` from `kotlin/`. Add `mavenLocal()`, `mavenCentral()`, and `google()` to the consuming build’s dependency repositories and use `implementation("blue.catbird:petrel-kotlin:4.0.0")`. The version comes from `petrelVersion` in `kotlin/gradle.properties`. Composite builds compile the local checkout directly. Maven Central publication is a separate step. The publication includes Kotlin sources and the HTML API reference in the `javadoc` archive.
 
 ### secp256k1 native library
 
@@ -35,7 +35,7 @@ Petrel signs with K-256 (secp256k1) keys through bitcoin-core libsecp256k1, usin
 ```kotlin
 // build.gradle.kts in an Android application module
 dependencies {
-    implementation("blue.catbird:petrel-kotlin:3.5.0") {
+    implementation("blue.catbird:petrel-kotlin:4.0.0") {
         exclude(group = "fr.acinq.secp256k1", module = "secp256k1-kmp-jni-jvm-linux")
         exclude(group = "fr.acinq.secp256k1", module = "secp256k1-kmp-jni-jvm-darwin")
         exclude(group = "fr.acinq.secp256k1", module = "secp256k1-kmp-jni-jvm-mingw")

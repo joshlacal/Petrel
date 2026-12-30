@@ -3,7 +3,7 @@ import Foundation
 
 // lexicon: 1, id: chat.bsky.moderation.subscribeModEvents
 
-/// Subscribe to stream of chat events targeted to moderation. Private endpoint.
+/// [DEPRECATION NOTICE: This has been deprecated, use internal.bsky.moderation.subscribeModEvents instead] Subscribe to stream of chat events targeted to moderation. Private endpoint.
 public struct ChatBskyModerationSubscribeModEvents {
     public static let typeIdentifier = "chat.bsky.moderation.subscribeModEvents"
     public static let typeNSID = NSID(_validatedNSID: "chat.bsky.moderation.subscribeModEvents", authority: "chat.bsky.moderation", name: "subscribeModEvents")
@@ -8682,7 +8682,7 @@ public struct ChatBskyModerationSubscribeModEvents {
     }
 }
 
-// Subscribe to stream of chat events targeted to moderation. Private endpoint.
+// [DEPRECATION NOTICE: This has been deprecated, use internal.bsky.moderation.subscribeModEvents instead] Subscribe to stream of chat events targeted to moderation. Private endpoint.
 
 public extension ATProtoClient.Chat.Bsky.Moderation {
     func subscribeModEvents(
