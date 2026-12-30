@@ -665,14 +665,14 @@ expect_failure "$fixture" 'workflow inventory differs'
 
 for extra_input in \
   "allowed_non_write_users: '*'" \
-  'show_full_output: true'; do
+  'claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}'; do
   fixture=$TMP/claude-interactive-extra-input-$(printf '%s' "$extra_input" | tr -cd 'a-z_')
   make_fixture "$fixture"
   /usr/bin/ruby - "$fixture/.github/workflows/claude.yml" "$extra_input" <<'RUBY'
 path = ARGV.fetch(0)
 extra_input = ARGV.fetch(1)
 source = File.binread(path)
-token = '          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}' + "\n"
+token = '          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}' + "\n"
 abort "Claude interactive input fixture did not match" unless source.include?(token)
 File.binwrite(path, source.sub(token, token + "          #{extra_input}\n"))
 RUBY
@@ -687,11 +687,44 @@ source = File.binread(path)
 source = source.lines.reject do |line|
   line.match?(/^          (plugin_marketplaces|plugins|prompt):/)
 end.join
-token = '          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}' + "\n"
+token = '          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}' + "\n"
 abort "Claude review marketplace fixture did not match" unless source.include?(token)
 malicious = "          plugin_marketplaces: 'https://attacker.invalid/plugins.git'\n" \
   "          plugins: 'code-review@claude-code-plugins'\n"
 File.binwrite(path, source.sub(token, token + malicious))
+RUBY
+expect_failure "$fixture" 'claude-code-review.yml action inputs must be the exact reviewed allowlist'
+
+fixture=$TMP/claude-review-continue-on-error-job
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/claude-code-review.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+anchor = "    timeout-minutes: 30\n"
+abort "Claude review job continue-on-error fixture did not match" unless source.include?(anchor)
+File.binwrite(path, source.sub(anchor, "    continue-on-error: true\n" + anchor))
+RUBY
+expect_failure "$fixture" 'claude-code-review.yml must not set continue-on-error on claude-review'
+
+fixture=$TMP/claude-review-continue-on-error-step
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/claude-code-review.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+anchor = "        id: claude-review\n"
+abort "Claude review step continue-on-error fixture did not match" unless source.include?(anchor)
+File.binwrite(path, source.sub(anchor, anchor + "        continue-on-error: true\n"))
+RUBY
+expect_failure "$fixture" 'claude-code-review.yml must not set continue-on-error on claude-review steps'
+
+fixture=$TMP/claude-review-missing-show-full-output
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/claude-code-review.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+flag = "          show_full_output: true\n"
+abort "Claude review show_full_output fixture did not match" unless source.include?(flag)
+File.binwrite(path, source.sub(flag, ""))
 RUBY
 expect_failure "$fixture" 'claude-code-review.yml action inputs must be the exact reviewed allowlist'
 

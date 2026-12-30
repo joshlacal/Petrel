@@ -384,6 +384,8 @@ fail!("claude-code-review.yml must deny permissions by default") unless
 fail!("claude-code-review.yml must define exactly the reviewed job") unless
   claude_review_workflow.fetch("jobs").keys == ["claude-review"]
 claude_review_job = claude_review_workflow.fetch("jobs").fetch("claude-review")
+fail!("claude-code-review.yml must not set continue-on-error on claude-review") if
+  claude_review_job.key?("continue-on-error")
 fail!("claude-code-review.yml job topology must be exact") unless
   claude_review_job.keys == ["if", "timeout-minutes", "runs-on", "permissions", "steps"]
 fail!("claude-code-review.yml job condition must be exact") unless
@@ -402,22 +404,66 @@ expected_checkout_step = {
   "uses" => "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
   "with" => {"fetch-depth" => 1, "persist-credentials" => false},
 }
+expected_claude_review_preflight_step = {
+  "name" => "Verify ANTHROPIC_API_KEY secret",
+  "env" => {"ANTHROPIC_API_KEY" => "${{ secrets.ANTHROPIC_API_KEY }}"},
+  "run" => <<~'BASH',
+    set -euo pipefail
+    if [ -z "${ANTHROPIC_API_KEY}" ]; then
+      if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+        {
+          echo "### Claude Code Review configuration error"
+          echo ""
+          echo "Repository secret \`ANTHROPIC_API_KEY\` is missing or empty."
+          echo "Configure \`ANTHROPIC_API_KEY\` in repository Actions secrets to enable automated Claude reviews."
+        } >> "${GITHUB_STEP_SUMMARY}"
+      fi
+      echo "::error::Repository secret ANTHROPIC_API_KEY is not configured or is empty."
+      exit 1
+    fi
+  BASH
+}
+expected_claude_review_failure_summary_step = {
+  "name" => "Report Claude failure summary",
+  "if" => "failure() && !cancelled() && steps.claude-review.outcome == 'failure'",
+  "run" => <<~'BASH',
+    set -euo pipefail
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+      {
+        echo "### Claude Code Review failed"
+        echo ""
+        echo "The \`claude-review\` step exited with a failure. Inspect the full action output in the **Run Claude Code Review** step log above (enabled via \`show_full_output: true\`) for API authentication, billing/quota, rate-limit, or budget/turn cap details."
+      } >> "${GITHUB_STEP_SUMMARY}"
+    fi
+  BASH
+}
 claude_review_steps = claude_review_job.fetch("steps")
+fail!("claude-code-review.yml must not set continue-on-error on claude-review steps") if
+  claude_review_steps.any? { |step| step.is_a?(Hash) && step.key?("continue-on-error") }
 fail!("claude-code-review.yml step inventory must be exact") unless
-  claude_review_steps.length == 2 &&
+  claude_review_steps.length == 4 &&
     claude_review_steps.fetch(0) == expected_checkout_step &&
-    claude_review_steps.fetch(1).keys == ["name", "id", "uses", "with"] &&
-    claude_review_steps.fetch(1).slice("name", "id", "uses") == {
+    claude_review_steps.fetch(1) == expected_claude_review_preflight_step &&
+    claude_review_steps.fetch(2).keys == ["name", "id", "uses", "with"] &&
+    claude_review_steps.fetch(2).slice("name", "id", "uses") == {
       "name" => "Run Claude Code Review",
       "id" => "claude-review",
       "uses" => "anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23",
-    }
+    } &&
+    claude_review_steps.fetch(3) == expected_claude_review_failure_summary_step
 expected_claude_review_inputs = {
-  "claude_code_oauth_token" => "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}",
+  "anthropic_api_key" => "${{ secrets.ANTHROPIC_API_KEY }}",
+  "show_full_output" => true,
+  "claude_args" => [
+    "--model claude-sonnet-4-6",
+    "--max-turns 15",
+    "--max-budget-usd 1.50",
+    '--allowedTools "Read,Glob,Grep,Bash(git status),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(gh pr view:*),Bash(gh pr diff:*),Bash(gh pr comment:*)"',
+  ].join("\n") + "\n",
   "prompt" => "Review this pull request for correctness and security. Report actionable findings with severity and file/line evidence.",
 }
 fail!("claude-code-review.yml action inputs must be the exact reviewed allowlist") unless
-  claude_review_steps.fetch(1)["with"] == expected_claude_review_inputs
+  claude_review_steps.fetch(2)["with"] == expected_claude_review_inputs
 
 expected_interactive_claude_permissions = expected_claude_permissions.merge("actions" => "read")
 interactive_claude_workflow = loaded_workflows.fetch("claude.yml")
@@ -459,22 +505,58 @@ fail!("claude.yml runner must be exact") unless
   interactive_claude_job["runs-on"] == "ubuntu-24.04"
 fail!("claude.yml must use the exact reviewed job permissions") unless
   interactive_claude_job["permissions"] == expected_interactive_claude_permissions
+expected_interactive_claude_preflight_step = {
+  "name" => "Verify ANTHROPIC_API_KEY secret",
+  "env" => {"ANTHROPIC_API_KEY" => "${{ secrets.ANTHROPIC_API_KEY }}"},
+  "run" => <<~'BASH',
+    set -euo pipefail
+    if [ -z "${ANTHROPIC_API_KEY}" ]; then
+      if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+        {
+          echo "### Claude Code configuration error"
+          echo ""
+          echo "Repository secret \`ANTHROPIC_API_KEY\` is missing or empty."
+          echo "Configure \`ANTHROPIC_API_KEY\` in repository Actions secrets to enable interactive Claude runs."
+        } >> "${GITHUB_STEP_SUMMARY}"
+      fi
+      echo "::error::Repository secret ANTHROPIC_API_KEY is not configured or is empty."
+      exit 1
+    fi
+  BASH
+}
+expected_interactive_claude_failure_summary_step = {
+  "name" => "Report Claude failure summary",
+  "if" => "failure() && !cancelled() && steps.claude.outcome == 'failure'",
+  "run" => <<~'BASH',
+    set -euo pipefail
+    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+      {
+        echo "### Claude Code failed"
+        echo ""
+        echo "The \`claude\` step exited with a failure. Inspect the full action output in the **Run Claude Code** step log above (enabled via \`show_full_output: true\`) for API authentication, billing/quota, or rate-limit details."
+      } >> "${GITHUB_STEP_SUMMARY}"
+    fi
+  BASH
+}
 interactive_claude_steps = interactive_claude_job.fetch("steps")
 fail!("claude.yml step inventory must be exact") unless
-  interactive_claude_steps.length == 2 &&
+  interactive_claude_steps.length == 4 &&
     interactive_claude_steps.fetch(0) == expected_checkout_step &&
-    interactive_claude_steps.fetch(1).keys == ["name", "id", "uses", "with"] &&
-    interactive_claude_steps.fetch(1).slice("name", "id", "uses") == {
+    interactive_claude_steps.fetch(1) == expected_interactive_claude_preflight_step &&
+    interactive_claude_steps.fetch(2).keys == ["name", "id", "uses", "with"] &&
+    interactive_claude_steps.fetch(2).slice("name", "id", "uses") == {
       "name" => "Run Claude Code",
       "id" => "claude",
       "uses" => "anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23",
-    }
+    } &&
+    interactive_claude_steps.fetch(3) == expected_interactive_claude_failure_summary_step
 expected_interactive_claude_inputs = {
-  "claude_code_oauth_token" => "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}",
+  "anthropic_api_key" => "${{ secrets.ANTHROPIC_API_KEY }}",
+  "show_full_output" => true,
   "additional_permissions" => "actions: read\n",
 }
 fail!("claude.yml action inputs must be the exact reviewed allowlist") unless
-  interactive_claude_steps.fetch(1)["with"] == expected_interactive_claude_inputs
+  interactive_claude_steps.fetch(2)["with"] == expected_interactive_claude_inputs
 
 expected_sync_permissions = {"contents" => "write", "pull-requests" => "write"}
 sync_workflow = loaded_workflows.fetch("sync-lexicons.yml")
