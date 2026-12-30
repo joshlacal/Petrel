@@ -19,7 +19,7 @@ struct PLCSignedPayloadTests {
             handle: "alice.example.com",
             signingPublicKey: signingKey.publicKey,
             rotationPublicKeys: [rotationKey.publicKey],
-            pdsOrigin: try #require(URL(string: "https://pds.example.com")),
+            pdsOrigin: #require(URL(string: "https://pds.example.com")),
             prev: nil
         )
         return try PLCOperationCodec.sign(.regular(unsigned), using: rotationKey)
@@ -88,7 +88,7 @@ struct PLCSignedPayloadTests {
         let signed = try makeSignedGenesis()
         let did = try PLCOperationCodec.genesisDID(for: signed)
         let cid = try signed.cid.string
-        let canonicalText = try #require(String(bytes: try signed.canonicalJSON, encoding: .utf8))
+        let canonicalText = try #require(try String(bytes: signed.canonicalJSON, encoding: .utf8))
         let escapedDuplicateSig = canonicalText.replacingOccurrences(
             of: #""sig":""#,
             with: #""si\u0067":"placeholder","sig":""#
