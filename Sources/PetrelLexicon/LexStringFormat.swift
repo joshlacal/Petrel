@@ -58,7 +58,7 @@ public struct LexStringFormat: RawRepresentable, Sendable, Hashable, CustomStrin
     /// Checks a string against this format.
     ///
     /// Per the specification the check is syntactic and as permissive as the
-    /// identifier syntax allows: any DID method passes `did`, any valid BCP 47
+    /// identifier syntax allows: any DID method passes `did`, any well-formed
     /// tag passes `language`. A format that is not ``isStandard`` places no
     /// constraint on the string and always returns `true`.
     public func isValid(_ string: String) -> Bool {
@@ -68,9 +68,9 @@ public struct LexStringFormat: RawRepresentable, Sendable, Hashable, CustomStrin
         case .atURI:
             return ATURISyntax.isValidATURI(string, grammar: .restricted)
         case .cid:
-            return ATProtoSyntax.isValidCID(string)
+            return ATProtoSyntax.isValidCID(string, policy: .lexicon)
         case .datetime:
-            return DatetimeSyntax.isValidDatetime(string)
+            return DatetimeSyntax.isValidDatetime(string, policy: .lexicon)
         case .did:
             return ATProtoSyntax.isValidDID(string)
         case .handle:
@@ -82,9 +82,9 @@ public struct LexStringFormat: RawRepresentable, Sendable, Hashable, CustomStrin
         case .recordKey:
             return ATProtoSyntax.isValidRecordKey(string)
         case .uri:
-            return ATProtoSyntax.isValidURI(string)
+            return ATProtoSyntax.isValidURI(string, policy: .lexicon)
         case .language:
-            return LanguageTagSyntax.isValid(string)
+            return LanguageTagSyntax.isValid(string, policy: .lexicon)
         default:
             return true
         }

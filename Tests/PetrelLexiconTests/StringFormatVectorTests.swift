@@ -59,52 +59,90 @@ struct StringFormatVectorTests {
         }
     }
 
-    @Test("language_parse_invalid.txt: duplicate variants and extension singletons are rejected")
-    func duplicateVariantOrExtensionLanguageTagsAreRejected() throws {
-        // PetrelLexicon delegates to PetrelSyntaxCore's LanguageTagSyntax.isValid,
-        // matching Petrel's LanguageTag.isValid and rejecting repeated variants or
-        // extension singletons.
+    @Test("language_parse_invalid.txt: well-formed tags pass the Lexicon format")
+    func wellFormedButNotValidLanguageTagsPass() throws {
+        // These repeat a variant or an extension singleton. RFC 5646 calls
+        // them "well-formed" but not "valid"; the Lexicon specification only
+        // requires well-formedness, and @atproto/syntax's isValidLanguage
+        // accepts them for the same reason.
         let lines = try Vectors.lines("syntax/language_parse_invalid.txt")
         #expect(lines.count == 4)
         for line in lines {
-            #expect(!LexStringFormat.language.isValid(line), "language_parse_invalid.txt: accepted \"\(line)\"")
+            #expect(LexStringFormat.language.isValid(line), "language_parse_invalid.txt: rejected well-formed \"\(line)\"")
+            #expect(!LanguageTag.isValid(line), "stricter LanguageTag.isValid unexpectedly accepted \"\(line)\"")
         }
     }
 
-    @Test("PetrelSyntaxCore parity: all five previously-divergent Lexicon formats match PetrelSyntaxCore")
-    func petrelSyntaxCoreDivergenceRegressions() {
-        // 1. Datetime: leap second 60 is rejected (second capped at 59).
-        #expect(!LexStringFormat.datetime.isValid("2024-06-30T23:59:60Z"))
-        #expect(!LexStringFormat.datetime.isValid("2023-12-31T23:59:60.000Z"))
+    @Test("Lexicon compatibility mode (datetime, cid, at-uri) preserves original behavior and contrasts with stricter consumer types")
+    func lexiconCompatibilityDatetimeCIDAndATURI() {
+        // 1. Datetime: Lexicon mode accepts leap second 60 and checks UTC 0000–9999 at minute resolution;
+        //    stricter ATProtocolDate rejects leap seconds.
+        #expect(LexStringFormat.datetime.isValid("2024-06-30T23:59:60Z"))
+        #expect(LexStringFormat.datetime.isValid("2023-12-31T23:59:60.000Z"))
+        #expect(LexStringFormat.datetime.isValid("9999-12-31T23:59:60Z"))
+        #expect(!LexStringFormat.datetime.isValid("0000-01-01T00:59:60+01:00"))
         #expect(LexStringFormat.datetime.isValid("2024-06-30T23:59:59Z"))
+        #expect(ATProtocolDate(iso8601String: "2024-06-30T23:59:60Z") == nil)
+        #expect(ATProtocolDate(iso8601String: "2023-12-31T23:59:60.000Z") == nil)
+        #expect(ATProtocolDate(iso8601String: "2024-06-30T23:59:59Z") != nil)
 
-        // 2. CID string: Qm prefix is rejected only at length 46 (CIDv0).
+        // 2. CID string: Lexicon mode rejects any "Qm" prefix regardless of length;
+        //    stricter CIDSyntax rejects "Qm" only at the 46-byte CIDv0 length.
         #expect(!LexStringFormat.cid.isValid("QmbWqxBEKC3P8tqsKc98xmWNzrzDtRLMiMPL8wBuTGsMnR")) // 46 bytes
-        #expect(LexStringFormat.cid.isValid("Qm123456")) // 8 bytes
-        #expect(LexStringFormat.cid.isValid("Qm" + String(repeating: "a", count: 43))) // 45 bytes
-        #expect(LexStringFormat.cid.isValid("Qm" + String(repeating: "a", count: 45))) // 47 bytes
+        #expect(!LexStringFormat.cid.isValid("Qm123456")) // 8 bytes
+        #expect(!LexStringFormat.cid.isValid("Qm" + String(repeating: "a", count: 43))) // 45 bytes
+        #expect(!LexStringFormat.cid.isValid("Qm" + String(repeating: "a", count: 45))) // 47 bytes
+        #expect(!CIDSyntax.isValid("QmbWqxBEKC3P8tqsKc98xmWNzrzDtRLMiMPL8wBuTGsMnR"))
+        #expect(CIDSyntax.isValid("Qm123456"))
+        #expect(CIDSyntax.isValid("Qm" + String(repeating: "a", count: 43)))
+        #expect(CIDSyntax.isValid("Qm" + String(repeating: "a", count: 45)))
 
-        // 3. URI: bare empty-authority schemes and U+FEFF BOM / non-ASCII control scalars are rejected.
-        #expect(!LexStringFormat.uri.isValid("https://"))
-        #expect(!LexStringFormat.uri.isValid("http://"))
-        #expect(!LexStringFormat.uri.isValid("https://example.com/\u{FEFF}"))
-        #expect(!LexStringFormat.uri.isValid("https://example.com/\u{0085}"))
-        #expect(LexStringFormat.uri.isValid("https://example.com/path"))
-
-        // 4. Language tag: grandfathered tags match case-insensitively; duplicate subtags are rejected.
-        #expect(LexStringFormat.language.isValid("EN-GB-OED"))
-        #expect(LexStringFormat.language.isValid("i-DEFAULT"))
-        #expect(LexStringFormat.language.isValid("ZH-HAKKA"))
-        #expect(LexStringFormat.language.isValid("SGN-be-nl"))
-        #expect(!LexStringFormat.language.isValid("de-DE-1901-1901"))
-        #expect(!LexStringFormat.language.isValid("en-rozaj-ROZAJ"))
-        #expect(!LexStringFormat.language.isValid("en-a-foo-a-bar"))
-        #expect(!LexStringFormat.language.isValid("en-u-co-phonebk-U-ca-buddhist"))
-
-        // 5. AT-URI: #/json/pointer fragments are rejected under restricted AT-URI grammar.
+        // 3. AT-URI: #/json/pointer fragments remain rejected (matching existing ATProtocolURI intersection).
         #expect(!LexStringFormat.atURI.isValid("at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3k2yihcrp6f2c#/text"))
         #expect(!LexStringFormat.atURI.isValid("at://alice.bsky.social#/a/b"))
         #expect(LexStringFormat.atURI.isValid("at://did:plc:z72i7hdynmk6r22z27h6tvur/app.bsky.feed.post/3k2yihcrp6f2c"))
+    }
+
+    @Test("Lexicon compatibility mode (uri, language) preserves original behavior and contrasts with stricter consumer types")
+    func lexiconCompatibilityURIAndLanguage() {
+        // 1. URI: Lexicon mode accepts bare empty-authority schemes and non-whitespace U+FEFF / C1 controls;
+        //    stricter URI rejects empty authorities after "://", U+FEFF BOM, and all Unicode control scalars.
+        #expect(LexStringFormat.uri.isValid("https://"))
+        #expect(LexStringFormat.uri.isValid("http://"))
+        #expect(LexStringFormat.uri.isValid("https://example.com/\u{FEFF}"))
+        #expect(LexStringFormat.uri.isValid("https://example.com/\u{0080}"))
+        #expect(!LexStringFormat.uri.isValid("https://example.com/\u{0085}")) // Unicode whitespace (NEL)
+        #expect(LexStringFormat.uri.isValid("https://example.com/path"))
+        #expect(!URI.isValidURI("https://"))
+        #expect(!URI.isValidURI("http://"))
+        #expect(!URI.isValidURI("https://example.com/\u{FEFF}"))
+        #expect(!URI.isValidURI("https://example.com/\u{0080}"))
+        #expect(!URI.isValidURI("https://example.com/\u{0085}"))
+        #expect(URI.isValidURI("https://example.com/path"))
+
+        // 2. Language tag: Lexicon mode matches canonical-case grandfathered tags and accepts repeated
+        //    variants/extension singletons; stricter LanguageTag matches grandfathered tags
+        //    case-insensitively and rejects duplicate variants/singletons.
+        #expect(LexStringFormat.language.isValid("en-GB-oed"))
+        #expect(LexStringFormat.language.isValid("i-default"))
+        #expect(LexStringFormat.language.isValid("zh-hakka"))
+        #expect(LexStringFormat.language.isValid("sgn-BE-NL"))
+        #expect(!LexStringFormat.language.isValid("EN-GB-OED"))
+        #expect(!LexStringFormat.language.isValid("i-DEFAULT"))
+        #expect(!LexStringFormat.language.isValid("ZH-HAKKA"))
+        #expect(!LexStringFormat.language.isValid("SGN-be-nl"))
+        #expect(LanguageTag.isValid("EN-GB-OED"))
+        #expect(LanguageTag.isValid("i-DEFAULT"))
+        #expect(LanguageTag.isValid("ZH-HAKKA"))
+        #expect(LanguageTag.isValid("SGN-be-nl"))
+        #expect(LexStringFormat.language.isValid("de-DE-1901-1901"))
+        #expect(LexStringFormat.language.isValid("en-rozaj-ROZAJ"))
+        #expect(LexStringFormat.language.isValid("en-a-foo-a-bar"))
+        #expect(LexStringFormat.language.isValid("en-u-co-phonebk-U-ca-buddhist"))
+        #expect(!LanguageTag.isValid("de-DE-1901-1901"))
+        #expect(!LanguageTag.isValid("en-rozaj-ROZAJ"))
+        #expect(!LanguageTag.isValid("en-a-foo-a-bar"))
+        #expect(!LanguageTag.isValid("en-u-co-phonebk-U-ca-buddhist"))
     }
 
     @Test("an unknown format places no constraint on the string")

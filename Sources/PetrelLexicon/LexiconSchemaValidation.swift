@@ -292,7 +292,7 @@ struct LexiconSchemaValidator {
 
     private func checkPermissionSet(_ set: LexPermissionSet, path: String) throws {
         for (key, map) in [("title:lang", set.titleLang), ("detail:lang", set.detailLang)] {
-            for tag in (map ?? [:]).keys.sorted() where !LanguageTagSyntax.isValid(tag) {
+            for tag in (map ?? [:]).keys.sorted() where !LanguageTagSyntax.isValid(tag, policy: .lexicon) {
                 throw fail(.invalidLanguageTag, LexPath.appending(path + "/" + key, tag), "\"\(tag)\" is not a language tag")
             }
         }

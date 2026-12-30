@@ -64,12 +64,10 @@ private let elevenFormatCases: [FormatParityCase] = [
 
     // 3. cid
     FormatParityCase(format: .cid, sample: "bafyreie5cvv4h45feadgeuwhbcutmh6t2ceseocckahdoe6uat64zmz454", expected: true, coreCheck: ATProtoSyntax.isValidCID, petrelCheck: CIDSyntax.isValid),
-    FormatParityCase(format: .cid, sample: "Qm123456", expected: true, coreCheck: ATProtoSyntax.isValidCID, petrelCheck: CIDSyntax.isValid),
     FormatParityCase(format: .cid, sample: "QmbWqxBEKC3P8tqsKc98xmWNzrzDtRLMiMPL8wBuTGsMnR", expected: false, coreCheck: ATProtoSyntax.isValidCID, petrelCheck: CIDSyntax.isValid),
 
     // 4. datetime
     FormatParityCase(format: .datetime, sample: "2024-06-30T23:59:59.123Z", expected: true, coreCheck: DatetimeSyntax.isValidDatetime, petrelCheck: { ATProtocolDate(iso8601String: $0) != nil }),
-    FormatParityCase(format: .datetime, sample: "2024-06-30T23:59:60Z", expected: false, coreCheck: DatetimeSyntax.isValidDatetime, petrelCheck: { ATProtocolDate(iso8601String: $0) != nil }),
     FormatParityCase(format: .datetime, sample: "2024-06-30T23:59:59-00:00", expected: false, coreCheck: DatetimeSyntax.isValidDatetime, petrelCheck: { ATProtocolDate(iso8601String: $0) != nil }),
 
     // 5. did
@@ -94,13 +92,106 @@ private let elevenFormatCases: [FormatParityCase] = [
 
     // 10. uri
     FormatParityCase(format: .uri, sample: "https://example.com/a/b?c=d#e", expected: true, coreCheck: ATProtoSyntax.isValidURI, petrelCheck: URI.isValidURI),
-    FormatParityCase(format: .uri, sample: "https://", expected: false, coreCheck: ATProtoSyntax.isValidURI, petrelCheck: URI.isValidURI),
-    FormatParityCase(format: .uri, sample: "https://example.com/\u{FEFF}", expected: false, coreCheck: ATProtoSyntax.isValidURI, petrelCheck: URI.isValidURI),
+    FormatParityCase(format: .uri, sample: "https://example.com/\u{0085}", expected: false, coreCheck: ATProtoSyntax.isValidURI, petrelCheck: URI.isValidURI),
 
     // 11. language
-    FormatParityCase(format: .language, sample: "EN-GB-OED", expected: true, coreCheck: LanguageTagSyntax.isValid, petrelCheck: LanguageTag.isValid),
-    FormatParityCase(format: .language, sample: "de-DE-1901-1901", expected: false, coreCheck: LanguageTagSyntax.isValid, petrelCheck: LanguageTag.isValid),
-    FormatParityCase(format: .language, sample: "en-a-foo-a-bar", expected: false, coreCheck: LanguageTagSyntax.isValid, petrelCheck: LanguageTag.isValid),
+    FormatParityCase(format: .language, sample: "en-GB-oed", expected: true, coreCheck: LanguageTagSyntax.isValid, petrelCheck: LanguageTag.isValid),
+    FormatParityCase(format: .language, sample: "JA", expected: false, coreCheck: LanguageTagSyntax.isValid, petrelCheck: LanguageTag.isValid),
+    FormatParityCase(format: .language, sample: "jaja", expected: false, coreCheck: LanguageTagSyntax.isValid, petrelCheck: LanguageTag.isValid),
+]
+
+private struct PolicyDifferenceCase {
+    let format: LexStringFormat
+    let sample: String
+    let expectedLexicon: Bool
+    let expectedStrict: Bool
+    let coreLexicon: @Sendable (String) -> Bool
+    let coreStrict: @Sendable (String) -> Bool
+    let petrelStrict: @Sendable (String) -> Bool
+}
+
+private let lexiconVsStrictCases: [PolicyDifferenceCase] = [
+    PolicyDifferenceCase(
+        format: .cid,
+        sample: "Qm123456",
+        expectedLexicon: false,
+        expectedStrict: true,
+        coreLexicon: { ATProtoSyntax.isValidCID($0, policy: .lexicon) },
+        coreStrict: { ATProtoSyntax.isValidCID($0, policy: .strict) },
+        petrelStrict: CIDSyntax.isValid
+    ),
+    PolicyDifferenceCase(
+        format: .datetime,
+        sample: "2024-06-30T23:59:60Z",
+        expectedLexicon: true,
+        expectedStrict: false,
+        coreLexicon: { DatetimeSyntax.isValidDatetime($0, policy: .lexicon) },
+        coreStrict: { DatetimeSyntax.isValidDatetime($0, policy: .strict) },
+        petrelStrict: { ATProtocolDate(iso8601String: $0) != nil }
+    ),
+    PolicyDifferenceCase(
+        format: .datetime,
+        sample: "9999-12-31T23:59:60Z",
+        expectedLexicon: true,
+        expectedStrict: false,
+        coreLexicon: { DatetimeSyntax.isValidDatetime($0, policy: .lexicon) },
+        coreStrict: { DatetimeSyntax.isValidDatetime($0, policy: .strict) },
+        petrelStrict: { ATProtocolDate(iso8601String: $0) != nil }
+    ),
+    PolicyDifferenceCase(
+        format: .uri,
+        sample: "https://",
+        expectedLexicon: true,
+        expectedStrict: false,
+        coreLexicon: { ATProtoSyntax.isValidURI($0, policy: .lexicon) },
+        coreStrict: { ATProtoSyntax.isValidURI($0, policy: .strict) },
+        petrelStrict: URI.isValidURI
+    ),
+    PolicyDifferenceCase(
+        format: .uri,
+        sample: "https://example.com/\u{FEFF}",
+        expectedLexicon: true,
+        expectedStrict: false,
+        coreLexicon: { ATProtoSyntax.isValidURI($0, policy: .lexicon) },
+        coreStrict: { ATProtoSyntax.isValidURI($0, policy: .strict) },
+        petrelStrict: URI.isValidURI
+    ),
+    PolicyDifferenceCase(
+        format: .uri,
+        sample: "https://example.com/\u{0080}",
+        expectedLexicon: true,
+        expectedStrict: false,
+        coreLexicon: { ATProtoSyntax.isValidURI($0, policy: .lexicon) },
+        coreStrict: { ATProtoSyntax.isValidURI($0, policy: .strict) },
+        petrelStrict: URI.isValidURI
+    ),
+    PolicyDifferenceCase(
+        format: .language,
+        sample: "EN-GB-OED",
+        expectedLexicon: false,
+        expectedStrict: true,
+        coreLexicon: { LanguageTagSyntax.isValid($0, policy: .lexicon) },
+        coreStrict: { LanguageTagSyntax.isValid($0, policy: .strict) },
+        petrelStrict: LanguageTag.isValid
+    ),
+    PolicyDifferenceCase(
+        format: .language,
+        sample: "de-DE-1901-1901",
+        expectedLexicon: true,
+        expectedStrict: false,
+        coreLexicon: { LanguageTagSyntax.isValid($0, policy: .lexicon) },
+        coreStrict: { LanguageTagSyntax.isValid($0, policy: .strict) },
+        petrelStrict: LanguageTag.isValid
+    ),
+    PolicyDifferenceCase(
+        format: .language,
+        sample: "en-a-foo-a-bar",
+        expectedLexicon: true,
+        expectedStrict: false,
+        coreLexicon: { LanguageTagSyntax.isValid($0, policy: .lexicon) },
+        coreStrict: { LanguageTagSyntax.isValid($0, policy: .strict) },
+        petrelStrict: LanguageTag.isValid
+    ),
 ]
 
 /// Cross-module conformance tests verifying that `Petrel`, `PetrelLexicon`,
@@ -127,6 +218,28 @@ struct CrossModuleSyntaxConformanceTests {
             #expect(
                 entry.petrelCheck(entry.sample) == entry.expected,
                 "\(entry.format.rawValue) Petrel mismatch for \(entry.sample)"
+            )
+        }
+    }
+
+    @Test("explicit .lexicon vs .strict policies diverge intentionally between LexStringFormat and Petrel consumer types")
+    func lexiconVsStrictPolicyDifferences() {
+        for entry in lexiconVsStrictCases {
+            #expect(
+                entry.format.isValid(entry.sample) == entry.expectedLexicon,
+                "\(entry.format.rawValue) LexStringFormat mismatch for \(entry.sample)"
+            )
+            #expect(
+                entry.coreLexicon(entry.sample) == entry.expectedLexicon,
+                "\(entry.format.rawValue) PetrelSyntaxCore .lexicon mismatch for \(entry.sample)"
+            )
+            #expect(
+                entry.coreStrict(entry.sample) == entry.expectedStrict,
+                "\(entry.format.rawValue) PetrelSyntaxCore .strict mismatch for \(entry.sample)"
+            )
+            #expect(
+                entry.petrelStrict(entry.sample) == entry.expectedStrict,
+                "\(entry.format.rawValue) Petrel strict consumer mismatch for \(entry.sample)"
             )
         }
     }
