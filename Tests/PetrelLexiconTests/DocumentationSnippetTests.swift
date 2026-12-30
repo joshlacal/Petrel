@@ -94,8 +94,6 @@ struct DocumentationSnippetTests {
             case let .rpc(methods, inheritAudience):
                 // Calls to `methods`, against any audience or the inherited one.
                 granted.append("rpc \(methods) \(inheritAudience ? "inherited audience" : "any audience")")
-            case let .space(space):
-                granted.append("space \(space.spaceType.stringValue)")
             }
         }
 

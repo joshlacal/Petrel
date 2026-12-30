@@ -1,4 +1,6 @@
 import Foundation
+import Petrel
+import PetrelCore
 @testable import PetrelLexicon
 import Testing
 
@@ -468,33 +470,76 @@ struct LexiconSchemaRuleTests {
         #expect(set.grants(publishedAs: "com.unrelated.auth").isEmpty)
     }
 
-    @Test("a permission set supports space grants within its namespace")
-    func permissionSetSpaceGrants() throws {
-        let json = Self.doc(#"""
-        "main":{"type":"permission-set","permissions":[
-          {"type":"permission","resource":"space","spaceType":"org.atgrp.meta","authority":"self","skey":"self","collection":["org.atgrp.about"],"action":["read","create"],"manage":["update"]},
-          {"type":"permission","resource":"space","spaceType":"*","authority":"self"},
-          {"type":"permission","resource":"space","spaceType":"com.other.space","authority":"self"}
-        ]}
-        """#)
-        guard case let .permissionSet(set)? = try LexiconDoc(json: Data(json.utf8)).main else {
-            Issue.record("not a permission set")
-            return
-        }
-        // Wildcard spaceType is ignored; concrete spaceTypes parse.
-        #expect(set.permissions.compactMap(\.grant).count == 2)
-        let grants = set.grants(publishedAs: "org.atgrp.authManageAdmin")
-        #expect(grants.count == 1)
-        if case let .space(space)? = grants.first {
-            #expect(space.spaceType == .nsid("org.atgrp.meta"))
-            #expect(space.authority == .selfAuthority)
-            #expect(space.skey == .recordKey("self"))
-            #expect(space.collection == [.nsid("org.atgrp.about")])
-            #expect(space.action == [.read, .create])
-            #expect(space.manage == [.update])
-        } else {
-            Issue.record("expected space grant")
-        }
+    @Test("LexPermission preserves nested objects, bytes, links, nulls, and Int64 boundaries losslessly")
+    func permissionPreservesRichLexValuesLosslessly() throws {
+        let cid = CID(codec: .raw, multihash: Multihash.sha256(Data("permission-link".utf8)))
+        let rawBytes = Data([0x00, 0x01, 0xFE, 0xFF])
+        let parameters: [String: LexValue] = [
+            "metadata": .object(["hint": .string("future"), "nested": .object(["flag": .boolean(true)])]),
+            "bytes": .bytes(rawBytes),
+            "link": .cidLink(cid),
+            "empty": .null,
+            "minInt": .integer(Int64.min),
+            "maxInt": .integer(Int64.max),
+            "aboveDouble": .integer(9_007_199_254_740_993),
+            "mixed": .array([.object(["k": .string("v")]), .bytes(rawBytes), .cidLink(cid), .integer(Int64.max - 1), .null]),
+        ]
+        let permission = LexPermission(resource: "future", parameters: parameters)
+        #expect(permission.parameters == parameters)
+        #expect(permission.parameters["metadata"] == .object(["hint": .string("future"), "nested": .object(["flag": .boolean(true)])]))
+
+        let encodedDef = try JSONEncoder().encode(LexiconDef.permission(permission))
+        let decodedDef = try JSONDecoder().decode(LexiconDef.self, from: encodedDef)
+        #expect(decodedDef == .permission(permission))
+
+        let jsonValue = try LexValue(json: permission.lexValue.jsonData())
+        let cborValue = try LexValue(dagCBOR: permission.lexValue.dagCBOR())
+        #expect(jsonValue == permission.lexValue)
+        #expect(cborValue == permission.lexValue)
+
+        let bridged = permission.permission
+        #expect(bridged.resource == "future")
+        #expect(bridged.fields["metadata"] == .unsupported)
+        #expect(bridged.fields["bytes"] == .unsupported)
+        #expect(bridged.fields["link"] == .unsupported)
+        #expect(bridged.fields["empty"] == .unsupported)
+        #expect(permission.parameters == parameters)
+    }
+
+    @Test("LexPermissionSet round-trips Int64 boundaries losslessly and keeps space grants ignored")
+    func permissionSetRoundTripPreservesIntegerBoundariesAndIgnoresSpace() throws {
+        let boundaries: [LexValue] = [
+            .integer(Int64.min),
+            .integer(-9_007_199_254_740_993),
+            .integer(9_007_199_254_740_993),
+            .integer(Int64.max - 1),
+            .integer(Int64.max),
+        ]
+        let set = LexPermissionSet(
+            title: "Future",
+            titleLang: ["en": "Future"],
+            permissions: [
+                LexPermission(resource: "future", parameters: [
+                    "max": .integer(Int64.max),
+                    "min": .integer(Int64.min),
+                    "limits": .array(boundaries),
+                ]),
+                LexPermission(resource: "space", parameters: [
+                    "spaceType": .string("org.atgrp.meta"),
+                    "authority": .string("self"),
+                ]),
+            ]
+        )
+        let doc = LexiconDoc(id: "org.atgrp.authFuture", defs: ["main": .permissionSet(set)])
+
+        let fromJSON = try LexiconDoc(json: doc.jsonData())
+        let fromCBOR = try LexiconDoc(LexValue(dagCBOR: doc.lexValue.dagCBOR()))
+        #expect(fromJSON == doc)
+        #expect(fromCBOR == doc)
+        #expect(set.permissions[1].grant == nil)
+        #expect(set.grants(publishedAs: "org.atgrp.authFuture").isEmpty)
+        #expect(set.permissionSet.permissions.count == 2)
+        #expect(set.permissionSet.titleLang == ["en": "Future"])
     }
 
     // MARK: Model

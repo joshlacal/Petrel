@@ -1,5 +1,4 @@
 import Foundation
-import PetrelOAuthScopes
 
 // MARK: - Reading
 
@@ -469,11 +468,10 @@ struct LexiconDocReader {
         guard try fields.requiredString("type") == "permission" else {
             throw LexiconSchemaError(.invalidFieldType, path: fields.path("type"), "expected a definition of type \"permission\"")
         }
-        var permissionFields: [String: LexiconValue] = [:]
-        for (key, value) in fields.fields where key != "type" && key != "resource" {
-            permissionFields[key] = LexiconValue(lexValue: value)
-        }
-        return try LexPermission(resource: fields.requiredString("resource"), fields: permissionFields)
+        var parameters = fields.fields
+        parameters["type"] = nil
+        parameters["resource"] = nil
+        return try LexPermission(resource: fields.requiredString("resource"), parameters: parameters)
     }
 }
 
@@ -641,10 +639,10 @@ extension LexParams {
 
 extension LexPermission {
     var lexValue: LexValue {
-        var encoded = fields.mapValues(LexValue.init(lexiconValue:))
-        encoded["type"] = .string(permission.type)
-        encoded["resource"] = .string(permission.resource)
-        return .object(encoded)
+        var fields = parameters
+        fields["type"] = .string("permission")
+        fields["resource"] = .string(resource)
+        return .object(fields)
     }
 }
 

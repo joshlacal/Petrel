@@ -342,97 +342,22 @@ public struct LexXRPCSubscription: Sendable, Hashable {
 
 /// A `permission-set` definition.
 ///
-/// Wraps the canonical `PetrelOAuthScopes.LexiconPermissionSet` alongside
-/// the schema-level ``description`` field for lossless Lexicon round-trips.
+/// Preserves the original `LexValue` permission declarations losslessly for
+/// reading and writing, while exposing ``permissionSet`` to bridge directly to
+/// `PetrelOAuthScopes.LexiconPermissionSet`.
 public struct LexPermissionSet: Sendable, Hashable {
     /// Short description.
     public var description: String?
-    /// The canonical `PetrelOAuthScopes` permission set.
-    public var permissionSet: LexiconPermissionSet
-    private var hasTitleLang: Bool
-    private var hasDetailLang: Bool
-
     /// Short display name.
-    public var title: String? {
-        get { permissionSet.title }
-        set {
-            permissionSet = LexiconPermissionSet(
-                nsid: permissionSet.nsid,
-                type: permissionSet.type,
-                permissions: permissionSet.permissions,
-                title: newValue,
-                detail: permissionSet.detail,
-                titleLang: permissionSet.titleLang,
-                detailLang: permissionSet.detailLang
-            )
-        }
-    }
-
+    public var title: String?
     /// Localised titles, keyed by language tag (`title:lang`).
-    public var titleLang: [String: String]? {
-        get { hasTitleLang ? permissionSet.titleLang : nil }
-        set {
-            hasTitleLang = newValue != nil
-            permissionSet = LexiconPermissionSet(
-                nsid: permissionSet.nsid,
-                type: permissionSet.type,
-                permissions: permissionSet.permissions,
-                title: permissionSet.title,
-                detail: permissionSet.detail,
-                titleLang: newValue ?? [:],
-                detailLang: permissionSet.detailLang
-            )
-        }
-    }
-
+    public var titleLang: [String: String]?
     /// Longer display text.
-    public var detail: String? {
-        get { permissionSet.detail }
-        set {
-            permissionSet = LexiconPermissionSet(
-                nsid: permissionSet.nsid,
-                type: permissionSet.type,
-                permissions: permissionSet.permissions,
-                title: permissionSet.title,
-                detail: newValue,
-                titleLang: permissionSet.titleLang,
-                detailLang: permissionSet.detailLang
-            )
-        }
-    }
-
+    public var detail: String?
     /// Localised details, keyed by language tag (`detail:lang`).
-    public var detailLang: [String: String]? {
-        get { hasDetailLang ? permissionSet.detailLang : nil }
-        set {
-            hasDetailLang = newValue != nil
-            permissionSet = LexiconPermissionSet(
-                nsid: permissionSet.nsid,
-                type: permissionSet.type,
-                permissions: permissionSet.permissions,
-                title: permissionSet.title,
-                detail: permissionSet.detail,
-                titleLang: permissionSet.titleLang,
-                detailLang: newValue ?? [:]
-            )
-        }
-    }
-
+    public var detailLang: [String: String]?
     /// The permissions in the set.
-    public var permissions: [LexPermission] {
-        get { permissionSet.permissions.map(LexPermission.init) }
-        set {
-            permissionSet = LexiconPermissionSet(
-                nsid: permissionSet.nsid,
-                type: permissionSet.type,
-                permissions: newValue.map(\.permission),
-                title: permissionSet.title,
-                detail: permissionSet.detail,
-                titleLang: permissionSet.titleLang,
-                detailLang: permissionSet.detailLang
-            )
-        }
-    }
+    public var permissions: [LexPermission]
 
     /// Creates a permission-set definition.
     public init(
@@ -444,28 +369,22 @@ public struct LexPermissionSet: Sendable, Hashable {
         permissions: [LexPermission]
     ) {
         self.description = description
-        hasTitleLang = titleLang != nil
-        hasDetailLang = detailLang != nil
-        permissionSet = LexiconPermissionSet(
+        self.title = title
+        self.titleLang = titleLang
+        self.detail = detail
+        self.detailLang = detailLang
+        self.permissions = permissions
+    }
+
+    /// The canonical `PetrelOAuthScopes.LexiconPermissionSet` representation of this set.
+    public var permissionSet: LexiconPermissionSet {
+        LexiconPermissionSet(
             permissions: permissions.map(\.permission),
             title: title,
             detail: detail,
             titleLang: titleLang ?? [:],
             detailLang: detailLang ?? [:]
         )
-    }
-
-    /// Creates a permission-set definition from a canonical `LexiconPermissionSet`.
-    public init(
-        description: String? = nil,
-        permissionSet: LexiconPermissionSet,
-        hasTitleLang: Bool? = nil,
-        hasDetailLang: Bool? = nil
-    ) {
-        self.description = description
-        self.permissionSet = permissionSet
-        self.hasTitleLang = hasTitleLang ?? !permissionSet.titleLang.isEmpty
-        self.hasDetailLang = hasDetailLang ?? !permissionSet.detailLang.isEmpty
     }
 }
 
@@ -476,8 +395,8 @@ public extension LexPermissionSet {
     /// set into access:
     /// - a declaration that must be ignored (see ``LexPermission/grant``) is
     ///   dropped;
-    /// - a declaration is dropped as a whole unless every collection, endpoint,
-    ///   or space type it names is under the set's own namespace (see
+    /// - a declaration is dropped as a whole unless every collection or
+    ///   endpoint it names is under the set's own namespace (see
     ///   ``covers(_:publishedAs:)``), so a set can not grant access to
     ///   another authority's resources.
     func grants(publishedAs nsid: String) -> [LexPermission.Grant] {
@@ -487,7 +406,6 @@ public extension LexPermissionSet {
             switch grant {
             case let .repo(collections, _): named = collections
             case let .rpc(methods, _): named = methods
-            case let .space(space): named = [space.spaceType.stringValue]
             }
             return named.allSatisfy { LexPermissionSet.covers($0, publishedAs: nsid) } ? grant : nil
         }
@@ -514,50 +432,27 @@ public extension LexPermissionSet {
 
 /// A `permission` declaration inside a permission set.
 ///
-/// Wraps the canonical `PetrelOAuthScopes.LexiconPermission`. ``grant``
-/// interprets it under the rules that apply inside a permission set and
-/// returns `nil` for anything a service must ignore.
+/// The set of resources and their parameters is expected to grow, so the
+/// declaration is kept as written: ``resource`` plus the raw ``parameters``.
+/// ``grant`` interprets it under the rules that apply inside a permission set
+/// and returns `nil` for anything a service must ignore. ``permission`` bridges
+/// directly to `PetrelOAuthScopes.LexiconPermission`.
 public struct LexPermission: Sendable, Hashable {
-    /// The canonical `PetrelOAuthScopes` permission entry.
-    public var permission: LexiconPermission
+    /// The resource type: `repo`, `rpc`, or any other (possibly future) name.
+    public var resource: String
+    /// Every other field of the declaration, as written.
+    public var parameters: [String: LexValue]
 
-    /// The resource type: `repo`, `rpc`, `space`, or any other (possibly future) name.
-    public var resource: String {
-        get { permission.resource }
-        set { permission = LexiconPermission(type: permission.type, resource: newValue, fields: permission.fields) }
-    }
-
-    /// Every other field of the declaration as canonical `LexiconValue` values.
-    public var fields: [String: LexiconValue] {
-        get { permission.fields }
-        set { permission = LexiconPermission(type: permission.type, resource: permission.resource, fields: newValue) }
-    }
-
-    /// Every other field of the declaration, as `LexValue` values.
-    public var parameters: [String: LexValue] {
-        get { permission.fields.mapValues(LexValue.init(lexiconValue:)) }
-        set {
-            permission = LexiconPermission(
-                type: permission.type,
-                resource: permission.resource,
-                fields: newValue.mapValues(LexiconValue.init(lexValue:))
-            )
-        }
-    }
-
-    /// Creates a permission declaration wrapping a canonical `LexiconPermission`.
-    public init(_ permission: LexiconPermission) {
-        self.permission = permission
-    }
-
-    /// Creates a permission declaration from canonical `LexiconValue` fields.
-    public init(resource: String, fields: [String: LexiconValue]) {
-        permission = LexiconPermission(resource: resource, fields: fields)
-    }
-
-    /// Creates a permission declaration from `LexValue` parameters.
+    /// Creates a permission declaration.
     public init(resource: String, parameters: [String: LexValue] = [:]) {
-        permission = LexiconPermission(
+        self.resource = resource
+        self.parameters = parameters
+    }
+
+    /// The canonical `PetrelOAuthScopes.LexiconPermission` representation of this declaration.
+    public var permission: LexiconPermission {
+        LexiconPermission(
+            type: "permission",
             resource: resource,
             fields: parameters.mapValues(LexiconValue.init(lexValue:))
         )
@@ -572,42 +467,35 @@ public struct LexPermission: Sendable, Hashable {
         /// audience (`aud: "*"`) or the audience inherited from the including
         /// scope (`inheritAud: true`).
         case rpc(methods: [String], inheritAudience: Bool)
-        /// Access to an ATProto Space, parsed consistently with `IncludeScope.lexSyntax(for:)`.
-        case space(SpacePermission)
     }
 
     /// The grant this declaration makes, or `nil` when it must be ignored.
     ///
     /// Per the Lexicon and permission specifications a declaration is ignored
-    /// when its resource is not `repo`, `rpc`, or `space` (`blob`, `account`
-    /// and `identity` are not supported in a permission set), when it carries
-    /// a parameter this implementation does not know, or when a parameter is
-    /// malformed: an empty or wildcard `collection` / `lxm` / `spaceType`, a
-    /// duplicate entry, an action other than `create` / `update` / `delete`,
-    /// an `aud` other than `*`, or `aud` together with `inheritAud`.
+    /// when its resource is not `repo` or `rpc` (`blob`, `account` and
+    /// `identity` are not supported in a permission set), when it carries a
+    /// parameter this implementation does not know, or when a parameter is
+    /// malformed: an empty or wildcard `collection` / `lxm`, a duplicate
+    /// entry, an action other than `create` / `update` / `delete`, an `aud`
+    /// other than `*`, or `aud` together with `inheritAud`.
     public var grant: Grant? {
-        func uniqueStrings(_ value: LexiconValue?) -> [String]? {
-            guard case let .list(items)? = value else { return nil }
-            var strings: [String] = []
-            strings.reserveCapacity(items.count)
-            for item in items {
-                guard case let .string(text) = item else { return nil }
-                strings.append(text)
-            }
-            guard Set(strings).count == strings.count else { return nil }
+        func uniqueStrings(_ value: LexValue?) -> [String]? {
+            guard let items = value?.arrayValue else { return nil }
+            let strings = items.compactMap(\.stringValue)
+            guard strings.count == items.count, Set(strings).count == strings.count else { return nil }
             return strings
         }
-        switch permission.resource {
+        switch resource {
         case "repo":
-            guard Set(permission.fields.keys).isSubset(of: ["collection", "action"]) else { return nil }
-            guard let collections = uniqueStrings(permission.fields["collection"]), !collections.isEmpty,
+            guard Set(parameters.keys).isSubset(of: ["collection", "action"]) else { return nil }
+            guard let collections = uniqueStrings(parameters["collection"]), !collections.isEmpty,
                   collections.allSatisfy(LexSyntax.isNSID)
             else {
                 return nil
             }
             var actions: [String]?
-            if permission.fields["action"] != nil {
-                guard let listed = uniqueStrings(permission.fields["action"]),
+            if parameters["action"] != nil {
+                guard let listed = uniqueStrings(parameters["action"]),
                       listed.allSatisfy({ ["create", "update", "delete"].contains($0) })
                 else {
                     return nil
@@ -616,37 +504,29 @@ public struct LexPermission: Sendable, Hashable {
             }
             return .repo(collections: collections, actions: actions)
         case "rpc":
-            guard Set(permission.fields.keys).isSubset(of: ["lxm", "aud", "inheritAud"]) else { return nil }
-            guard let methods = uniqueStrings(permission.fields["lxm"]), !methods.isEmpty,
+            guard Set(parameters.keys).isSubset(of: ["lxm", "aud", "inheritAud"]) else { return nil }
+            guard let methods = uniqueStrings(parameters["lxm"]), !methods.isEmpty,
                   methods.allSatisfy(LexSyntax.isNSID)
             else {
                 return nil
             }
             var inherit = false
-            if let flag = permission.fields["inheritAud"] {
-                guard case let .bool(value) = flag else { return nil }
+            if let flag = parameters["inheritAud"] {
+                guard let value = flag.boolValue else { return nil }
                 inherit = value
             }
-            if let audience = permission.fields["aud"] {
-                guard !inherit, case .string("*") = audience else { return nil }
+            if let audience = parameters["aud"] {
+                guard !inherit, audience.stringValue == "*" else { return nil }
                 return .rpc(methods: methods, inheritAudience: false)
             }
             return inherit ? .rpc(methods: methods, inheritAudience: true) : nil
-        case "space":
-            let syntax = LexPermissionSyntax(permission: permission)
-            guard let parsed = try? SpacePermission(parameters: SpacePermission.schema.parse(syntax)),
-                  case .nsid = parsed.spaceType
-            else {
-                return nil
-            }
-            return .space(parsed)
         default:
             return nil
         }
     }
 }
 
-extension LexiconValue {
+private extension LexiconValue {
     init(lexValue: LexValue) {
         switch lexValue {
         case let .string(value):
@@ -659,27 +539,6 @@ extension LexiconValue {
             self = .list(items.map(LexiconValue.init(lexValue:)))
         case .null, .bytes, .cidLink, .object:
             self = .unsupported
-        }
-    }
-}
-
-extension LexValue {
-    init(lexiconValue: LexiconValue) {
-        switch lexiconValue {
-        case let .string(value):
-            self = .string(value)
-        case let .number(value):
-            if value.isFinite, value == value.rounded(), value >= Double(Int64.min), value < Double(Int64.max) {
-                self = .integer(Int64(value))
-            } else {
-                self = .null
-            }
-        case let .bool(value):
-            self = .boolean(value)
-        case let .list(items):
-            self = .array(items.map(LexValue.init(lexiconValue:)))
-        case .unsupported:
-            self = .null
         }
     }
 }
