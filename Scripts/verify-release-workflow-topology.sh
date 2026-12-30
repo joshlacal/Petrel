@@ -231,6 +231,7 @@ expected_workflow_inventory = [
   "swift-generator.yml",
   "swift.yml",
   "sync-lexicons.yml",
+  "ts-interop.yml",
 ]
 claude_workflow_inventory = ["claude-code-review.yml", "claude.yml"]
 actual_workflow_inventory = workflow_paths.map { |path| File.basename(path) }
@@ -310,6 +311,7 @@ read_only_permissions = {"contents" => "read"}
   "supply-chain-guardrails.yml",
   "swift-generator.yml",
   "swift.yml",
+  "ts-interop.yml",
 ].each do |label|
   fail!("#{label} must use read-only default permissions") unless
     loaded_workflows.fetch(label)["permissions"] == read_only_permissions

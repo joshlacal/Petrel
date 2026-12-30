@@ -15,19 +15,15 @@ name: OAuth server
 # its HTTP end-to-end tests, and the CAB server. It depends on the root package
 # by path with the trait on, so it is built against this commit.
 #
-# The TypeScript interop job runs the reference client (@atproto/oauth-client-node)
-# against the example authorization server: PAR, the Authorization Interface,
-# code exchange, a DPoP-protected resource call, refresh and revocation, for a
-# public loopback client and a confidential private_key_jwt client. It installs
-# packages from npm, so it runs nightly and on demand, not on pull requests.
-# The repository interop job, on the same schedule, has @atproto/repo verify
-# repositories, diffs and proofs that the root package's PetrelRepo writes.
+# TypeScript interoperability checks against the Swift/Rust OAuth servers and
+# Petrel-written repositories live in .github/workflows/ts-interop.yml.
 'on':
   push:
     branches: [main]
     paths:
       - 'Sources/PetrelOAuthServer*/**'
       - 'Server/**'
+      - '!Server/Scripts/ts-client-interop/**'
       - 'Package.swift'
       - 'Package.resolved'
       - '.github/workflows/oauth-server.yml'
@@ -36,12 +32,11 @@ name: OAuth server
     paths:
       - 'Sources/PetrelOAuthServer*/**'
       - 'Server/**'
+      - '!Server/Scripts/ts-client-interop/**'
       - 'Package.swift'
       - 'Package.resolved'
       - '.github/workflows/oauth-server.yml'
   merge_group:
-  schedule:
-    - cron: '17 6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -181,159 +176,3 @@ jobs:
           Scripts/verify-owned-warnings.sh server-build -- \
             swift build --package-path Server --build-tests
           swift test --package-path Server --skip-build
-
-  ts-client-interop:
-    name: TypeScript client against Swift and Rust OAuth servers
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-    timeout-minutes: 90
-    runs-on: ubuntu-24.04
-    container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4
-    env:
-      NODE_VERSION: v22.23.5
-      NODE_SHA256: cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Cache SwiftPM build artifacts
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            Server/.build
-            ~/.cache/org.swift.swiftpm
-          key: ${{ runner.os }}-ts-client-interop-6.4.2-${{ hashFiles('Package.resolved', 'Package.swift', 'Server/Package.resolved', 'Server/Package.swift') }}-${{ hashFiles('Sources/PetrelOAuthServer*/**', 'Server/Sources/**', 'Server/Tests/**') }}
-          restore-keys: |
-            ${{ runner.os }}-ts-client-interop-6.4.2-${{ hashFiles('Package.resolved', 'Package.swift', 'Server/Package.resolved', 'Server/Package.swift') }}-
-            ${{ runner.os }}-ts-client-interop-6.4.2-
-      - name: Install system dependencies
-        run: |
-          for attempt in 1 2 3 4 5 6; do
-            if apt-get update && apt-get install -y build-essential cmake libsecret-1-dev libglib2.0-dev pkg-config curl xz-utils; then
-              exit 0
-            fi
-            echo "apt attempt ${attempt} failed; retrying in $((attempt * 15))s"
-            if [ "${attempt}" -eq 2 ]; then
-              printf "nameserver 1.1.1.1\nnameserver 8.8.8.8\n" > /etc/resolv.conf
-            fi
-            sleep $((attempt * 15))
-          done
-          echo "apt-get could not install system dependencies after 6 attempts" >&2
-          exit 1
-      - name: Install Node.js (checksum-pinned)
-        # Downloaded directly rather than through a setup action, so the only
-        # third-party code is the pinned tarball itself.
-        shell: bash
-        run: |
-          set -euo pipefail
-          archive="node-${NODE_VERSION}-linux-x64.tar.xz"
-          curl -fsSLo "/tmp/${archive}" "https://nodejs.org/dist/${NODE_VERSION}/${archive}"
-          echo "${NODE_SHA256}  /tmp/${archive}" | sha256sum -c -
-          mkdir -p /opt/node
-          tar -xJf "/tmp/${archive}" -C /opt/node --strip-components=1
-          echo /opt/node/bin >> "$GITHUB_PATH"
-      - name: Install the reference client
-        working-directory: Server/Scripts/ts-client-interop
-        run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Run the interop test
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "::notice title=TypeScript interop commit::${GITHUB_SHA}"
-          echo "commit under test: ${GITHUB_SHA}"
-          node --version
-          export PETREL_TS_INTEROP_DIR="$GITHUB_WORKSPACE/Server/Scripts/ts-client-interop"
-          # In the workspace, not $RUNNER_TEMP: inside a container job the
-          # runner.temp context names the host path, not the container's.
-          export PETREL_TS_INTEROP_TRANSCRIPT="$GITHUB_WORKSPACE/ts-interop-transcript-${GITHUB_SHA}.log"
-          swift test --package-path Server --filter typeScriptClientInterop
-      - name: Install checksum-pinned rustup
-        working-directory: rust
-        run: bash petrel-e2e/ci/install-rustup.sh
-      - name: Exercise the Rust server with the reference client
-        working-directory: rust
-        shell: bash
-        run: |
-          set -euo pipefail
-          cargo build --locked -p petrel-e2e --bin petrel-rust-test-server
-          node ../Server/Scripts/ts-client-interop/run.mjs \
-            --server-bin target/debug/petrel-rust-test-server \
-            --commit "$GITHUB_SHA" --log "../ts-rust-interop-transcript-${GITHUB_SHA}.log"
-      - name: Keep the interop transcripts
-        if: ${{ always() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ts-interop-transcript-${{ github.sha }}
-          path: |
-            ts-interop-transcript-${{ github.sha }}.log
-            ts-rust-interop-transcript-${{ github.sha }}.log
-          if-no-files-found: error
-          retention-days: 90
-
-  ts-repo-interop:
-    # Repositories Petrel writes (secp256k1 and P-256), checked by the reference
-    # @atproto/repo: full export, MST root, diff CAR, record proofs. Root package.
-    name: TypeScript reference against Petrel-written repositories
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-    timeout-minutes: 90
-    runs-on: ubuntu-24.04
-    container: swift:6.4.2-jammy@sha256:c8aedc4833f4fd5d79446200df904e572c311b6e1ec36cc148bb91f422e643f4
-    env:
-      NODE_VERSION: v22.23.5
-      NODE_SHA256: cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Cache SwiftPM build artifacts
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .build
-            ~/.cache/org.swift.swiftpm
-          key: ${{ runner.os }}-ts-repo-interop-6.4.2-${{ hashFiles('Package.resolved', 'Package.swift') }}-${{ hashFiles('Sources/PetrelRepo/**', 'Tests/PetrelRepoTests/**') }}
-          restore-keys: |
-            ${{ runner.os }}-ts-repo-interop-6.4.2-${{ hashFiles('Package.resolved', 'Package.swift') }}-
-            ${{ runner.os }}-ts-repo-interop-6.4.2-
-      - name: Install system dependencies
-        run: |
-          for attempt in 1 2 3 4 5 6; do
-            if apt-get update && apt-get install -y libsecret-1-dev libglib2.0-dev pkg-config curl xz-utils; then
-              exit 0
-            fi
-            echo "apt attempt ${attempt} failed; retrying in $((attempt * 15))s"
-            if [ "${attempt}" -eq 2 ]; then
-              printf "nameserver 1.1.1.1\nnameserver 8.8.8.8\n" > /etc/resolv.conf
-            fi
-            sleep $((attempt * 15))
-          done
-          echo "apt-get could not install system dependencies after 6 attempts" >&2
-          exit 1
-      - name: Install Node.js (checksum-pinned)
-        shell: bash
-        run: |
-          set -euo pipefail
-          archive="node-${NODE_VERSION}-linux-x64.tar.xz"
-          curl -fsSLo "/tmp/${archive}" "https://nodejs.org/dist/${NODE_VERSION}/${archive}"
-          echo "${NODE_SHA256}  /tmp/${archive}" | sha256sum -c -
-          mkdir -p /opt/node
-          tar -xJf "/tmp/${archive}" -C /opt/node --strip-components=1
-          echo /opt/node/bin >> "$GITHUB_PATH"
-      - name: Install the reference repository packages
-        # Outside the source tree, so node_modules never lands in the test
-        # bundle's copied Vectors directory.
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/repo-ts-interop"
-          cp Tests/PetrelRepoTests/Vectors/repo-ts-interop/package.json \
-            Tests/PetrelRepoTests/Vectors/repo-ts-interop/package-lock.json \
-            "$RUNNER_TEMP/repo-ts-interop/"
-          npm ci --prefix "$RUNNER_TEMP/repo-ts-interop" --ignore-scripts --no-audit --no-fund
-      - name: Run the interop test
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "commit under test: ${GITHUB_SHA}"
-          node --version
-          export PETREL_TS_INTEROP_DIR="$RUNNER_TEMP/repo-ts-interop"
-          swift test --filter RepositoryTypeScriptInteropTests
