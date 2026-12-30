@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import PetrelNetGuard
 import Synchronization
 #if canImport(FoundationNetworking)
     import FoundationNetworking
@@ -580,10 +581,7 @@ public actor NetworkService: NetworkServiceProtocol {
 
     /// Whether a normalized host refers to a loopback address.
     package static func isLoopbackHost(_ normalizedHost: String) -> Bool {
-        normalizedHost == "localhost"
-            || normalizedHost == "127.0.0.1"
-            || normalizedHost == "::1"
-            || normalizedHost == "[::1]"
+        NetGuardAddressPolicy.isCanonicalLoopbackHost(normalizedHost)
     }
 
     public private(set) var baseURL: URL
@@ -3977,43 +3975,7 @@ public actor NetworkService: NetworkServiceProtocol {
                 return ips
             }
         #endif
-        var results: [String] = []
-        var hints = addrinfo()
-        hints.ai_flags = AI_ADDRCONFIG
-        hints.ai_family = AF_UNSPEC
-        #if os(Linux)
-            hints.ai_socktype = Int32(SOCK_STREAM.rawValue)
-        #else
-            hints.ai_socktype = SOCK_STREAM
-        #endif
-        var res: UnsafeMutablePointer<addrinfo>? = nil
-        let status = getaddrinfo(host, nil, &hints, &res)
-        if status == 0, let head = res {
-            defer { freeaddrinfo(head) }
-            let capacity = Int(NI_MAXHOST)
-            withUnsafeTemporaryAllocation(of: CChar.self, capacity: capacity) { hostBuf in
-                guard let base = hostBuf.baseAddress else { return }
-                var ptr: UnsafeMutablePointer<addrinfo>? = head
-                while let ai = ptr?.pointee {
-                    if let sa = ai.ai_addr {
-                        base[0] = 0
-                        if getnameinfo(
-                            sa,
-                            socklen_t(ai.ai_addrlen),
-                            base,
-                            socklen_t(capacity),
-                            nil,
-                            0,
-                            NI_NUMERICHOST
-                        ) == 0 {
-                            results.append(String(cString: base))
-                        }
-                    }
-                    ptr = ai.ai_next
-                }
-            }
-        }
-        return results
+        return (try? NetGuardDNSResolver.systemResolveSync(host, flags: AI_ADDRCONFIG).map(\.description)) ?? []
     }
 }
 

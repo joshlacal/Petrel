@@ -1,5 +1,6 @@
 import Foundation
 import PetrelCrypto
+import PetrelNetGuard
 
 #if canImport(Darwin)
 import Darwin
@@ -17,42 +18,23 @@ public enum OAuthIPAddress: Hashable, Sendable, Equatable, CustomStringConvertib
 
     /// Parses a textual IPv4 or IPv6 literal (brackets allowed), or returns `nil`.
     public init?(literal: String) {
-        let input = literal.trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
-        var ipv4 = in_addr()
-        if input.withCString({ inet_pton(AF_INET, $0, &ipv4) }) == 1 {
-            let bytes = [UInt8](Data(bytes: &ipv4, count: MemoryLayout<in_addr>.size))
-            guard bytes.count == 4 else { return nil }
-            self = .ipv4(
-                (UInt32(bytes[0]) << 24) | (UInt32(bytes[1]) << 16) |
-                    (UInt32(bytes[2]) << 8) | UInt32(bytes[3])
-            )
-        } else {
-            var ipv6 = in6_addr()
-            guard input.withCString({ inet_pton(AF_INET6, $0, &ipv6) }) == 1 else { return nil }
-            let bytes = Data(bytes: &ipv6, count: MemoryLayout<in6_addr>.size)
-            guard bytes.count == 16 else { return nil }
-            self = .ipv6(bytes)
+        guard let parsed = NetGuardResolvedAddress(literal: literal) else {
+            return nil
+        }
+        switch parsed {
+        case let .v4(address):
+            self = .ipv4(address.hostOrderValue)
+        case let .v6(address):
+            self = .ipv6(address.data)
         }
     }
 
     public var description: String {
         switch self {
         case let .ipv4(value):
-            return "\((value >> 24) & 0xFF).\((value >> 16) & 0xFF).\((value >> 8) & 0xFF).\(value & 0xFF)"
+            return NetGuardIPv4Address(hostOrderValue: value).description
         case let .ipv6(bytes):
-            guard bytes.count == 16 else { return "[invalid IPv6]" }
-            var raw = in6_addr()
-            bytes.withUnsafeBytes { source in
-                withUnsafeMutableBytes(of: &raw) { destination in destination.copyBytes(from: source) }
-            }
-            var buffer = [CChar](repeating: 0, count: Int(INET6_ADDRSTRLEN))
-            guard inet_ntop(AF_INET6, &raw, &buffer, socklen_t(buffer.count)) != nil else {
-                return "[invalid IPv6]"
-            }
-            return String(
-                decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) },
-                as: UTF8.self
-            )
+            return NetGuardIPv6Address(data: bytes)?.description ?? "[invalid IPv6]"
         }
     }
 
@@ -251,68 +233,43 @@ public protocol OAuthHostnameResolving: Sendable {
     func resolve(host: String) async throws -> [OAuthIPAddress]
 }
 
-/// Bounds blocking `getaddrinfo` work independently of async request
-/// cancellation. A timed-out caller cannot cancel the libc call, so its lease
-/// is released only when that blocking operation actually returns. This
-/// prevents repeated DNS timeouts from accumulating an unbounded dispatch
-/// backlog after the higher-level remote-fetch permit has been released.
+/// Bounds blocking `getaddrinfo` work independently of async request cancellation.
+/// Delegates to `NetGuardBlockingDNSAdmission` in `PetrelNetGuard`.
 final class OAuthBlockingDNSAdmission: @unchecked Sendable {
-    static let shared = OAuthBlockingDNSAdmission(maximumOutstanding: 4)
+    static let shared = OAuthBlockingDNSAdmission(underlying: .shared)
 
-    private let lock = NSLock()
-    private let maximumOutstanding: Int
-    private var outstanding = 0
+    fileprivate let underlying: NetGuardBlockingDNSAdmission
 
     init(maximumOutstanding: Int) {
-        precondition(maximumOutstanding > 0)
-        self.maximumOutstanding = maximumOutstanding
+        self.underlying = NetGuardBlockingDNSAdmission(maximumOutstanding: maximumOutstanding)
+    }
+
+    private init(underlying: NetGuardBlockingDNSAdmission) {
+        self.underlying = underlying
     }
 
     func acquire() throws -> OAuthBlockingDNSLease {
-        lock.lock()
-        guard outstanding < maximumOutstanding else {
-            lock.unlock()
-            throw OAuthServerError.unavailable(
-                "OAuth DNS resolver capacity is exhausted"
-            )
+        do {
+            return OAuthBlockingDNSLease(lease: try underlying.acquire())
+        } catch NetGuardDNSAdmissionError.capacityExhausted {
+            throw OAuthServerError.unavailable("OAuth DNS resolver capacity is exhausted")
         }
-        outstanding += 1
-        lock.unlock()
-        return OAuthBlockingDNSLease(admission: self)
-    }
-
-    fileprivate func release() {
-        lock.lock()
-        precondition(outstanding > 0)
-        outstanding -= 1
-        lock.unlock()
     }
 
     var outstandingCountForTesting: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return outstanding
+        underlying.outstandingCount
     }
 }
 
 final class OAuthBlockingDNSLease: @unchecked Sendable {
-    private let lock = NSLock()
-    private var admission: OAuthBlockingDNSAdmission?
+    private let lease: NetGuardBlockingDNSLease
 
-    fileprivate init(admission: OAuthBlockingDNSAdmission) {
-        self.admission = admission
+    fileprivate init(lease: NetGuardBlockingDNSLease) {
+        self.lease = lease
     }
 
     func release() {
-        lock.lock()
-        let held = admission
-        admission = nil
-        lock.unlock()
-        held?.release()
-    }
-
-    deinit {
-        release()
+        lease.release()
     }
 }
 
@@ -427,69 +384,31 @@ func resolveOAuthHostname(
 /// System DNS is kept behind this protocol so tests can simulate private A/AAAA
 /// answers and a future hardened connector can share the exact resolution path.
 public struct SystemOAuthHostnameResolver: OAuthHostnameResolving {
-    /// Concurrent, with ``OAuthBlockingDNSAdmission`` as the sole bound on how
-    /// many blocking `getaddrinfo` calls may be outstanding. A serial queue
-    /// made those four permits unreachable — three permit holders would sit
-    /// behind one unresponsive lookup — so a single blackholed nameserver
-    /// stalled every OAuth, did:web, and pipethrough resolution in the
-    /// process. The worst case is now four blocked dispatch threads instead
-    /// of one, which is exactly what the admission limit is sized for.
-    private static let queue = DispatchQueue(
-        label: "petrel.oauth-server.dns",
-        qos: .utility,
-        attributes: .concurrent
-    )
-
     /// Creates the resolver.
     public init() {}
 
-    /// Resolves `host` with the system resolver.
+    /// Resolves `host` with the system resolver via `PetrelNetGuard`.
     public func resolve(host: String) async throws -> [OAuthIPAddress] {
         if let literal = OAuthIPAddress(literal: host) { return [literal] }
-        let admission = try OAuthBlockingDNSAdmission.shared.acquire()
-        return try await withCheckedThrowingContinuation { continuation in
-            Self.queue.async {
-                defer { admission.release() }
-                var hints = addrinfo()
-                hints.ai_flags = AI_ADDRCONFIG
-                hints.ai_family = AF_UNSPEC
-                #if os(Linux)
-                hints.ai_socktype = Int32(SOCK_STREAM.rawValue)
-                #else
-                hints.ai_socktype = SOCK_STREAM
-                #endif
-                var result: UnsafeMutablePointer<addrinfo>?
-                let status = getaddrinfo(host, nil, &hints, &result)
-                guard status == 0, let result else {
-                    continuation.resume(throwing: OAuthServerError.unavailable("OAuth DNS resolution failed"))
-                    return
+        do {
+            let resolved = try await NetGuardDNSResolver.systemResolve(
+                host,
+                flags: AI_ADDRCONFIG,
+                admission: OAuthBlockingDNSAdmission.shared.underlying
+            )
+            let values = Set(resolved.map { address -> OAuthIPAddress in
+                switch address {
+                case let .v4(ipv4):
+                    .ipv4(ipv4.hostOrderValue)
+                case let .v6(ipv6):
+                    .ipv6(ipv6.data)
                 }
-                defer { freeaddrinfo(result) }
-                var values = Set<OAuthIPAddress>()
-                var cursor: UnsafeMutablePointer<addrinfo>? = result
-                while let current = cursor {
-                    defer { cursor = current.pointee.ai_next }
-                    guard let socketAddress = current.pointee.ai_addr else { continue }
-                    switch Int32(current.pointee.ai_family) {
-                    case AF_INET:
-                        var address = socketAddress.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr }
-                        let bytes = [UInt8](Data(bytes: &address, count: MemoryLayout<in_addr>.size))
-                        guard bytes.count == 4 else { continue }
-                        values.insert(.ipv4(
-                            (UInt32(bytes[0]) << 24) | (UInt32(bytes[1]) << 16) |
-                                (UInt32(bytes[2]) << 8) | UInt32(bytes[3])
-                        ))
-                    case AF_INET6:
-                        var address = socketAddress.withMemoryRebound(to: sockaddr_in6.self, capacity: 1) { $0.pointee.sin6_addr }
-                        let bytes = Data(bytes: &address, count: MemoryLayout<in6_addr>.size)
-                        guard bytes.count == 16 else { continue }
-                        values.insert(.ipv6(bytes))
-                    default:
-                        continue
-                    }
-                }
-                continuation.resume(returning: values.sorted { $0.description < $1.description })
-            }
+            })
+            return values.sorted { $0.description < $1.description }
+        } catch NetGuardDNSAdmissionError.capacityExhausted {
+            throw OAuthServerError.unavailable("OAuth DNS resolver capacity is exhausted")
+        } catch {
+            throw OAuthServerError.unavailable("OAuth DNS resolution failed")
         }
     }
 }

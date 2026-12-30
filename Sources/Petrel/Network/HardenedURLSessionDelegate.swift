@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import PetrelNetGuard
 import Synchronization
 #if canImport(Security)
     import Security
@@ -459,18 +460,7 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
     /// (`2606:4700:130:436c:6f75:6466:6c61:7265`) forms while stripping brackets and `:port`
     /// suffixes from bracketed IPv6 (`[::1]:443`) and IPv4 (`127.0.0.1:443`).
     package static func extractRemoteIPAddress(from remoteAddress: String) -> String {
-        let trimmed = remoteAddress.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.hasPrefix("["), let closeBracket = trimmed.firstIndex(of: "]") {
-            return String(trimmed[trimmed.index(after: trimmed.startIndex) ..< closeBracket])
-        }
-        // Only strip `:port` when there is a single colon (IPv4:port). Multiple colons indicate
-        // an unbracketed IPv6 address (compressed or full 8-hextet), which must stay intact.
-        if let firstColon = trimmed.firstIndex(of: ":"),
-           firstColon == trimmed.lastIndex(of: ":")
-        {
-            return String(trimmed[..<firstColon])
-        }
-        return trimmed
+        NetGuardAddressPolicy.extractRemoteIPAddress(from: remoteAddress)
     }
 
     package static func isDisallowedRemoteAddress(_ remoteAddress: String, isLocalTarget: Bool) -> Bool {
