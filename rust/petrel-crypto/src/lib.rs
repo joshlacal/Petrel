@@ -9,6 +9,8 @@ pub mod codecs;
 pub mod curve;
 pub mod did_key;
 pub mod error;
+#[cfg(feature = "experimental-pqc")]
+pub mod experimental_pqc;
 pub mod jwt_key;
 pub mod keys;
 pub mod rt;

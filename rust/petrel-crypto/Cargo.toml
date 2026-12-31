@@ -14,6 +14,7 @@ categories = ["cryptography", "authentication"]
 default = ["std"]
 std = []
 wasm = ["getrandom/js", "petrel-core/wasm"]
+experimental-pqc = ["dep:p384", "dep:ml-dsa"]
 
 [dependencies]
 petrel-core = { workspace = true }
@@ -28,6 +29,8 @@ blake3 = { workspace = true }
 p256 = { workspace = true, features = ["ecdh"] }
 k256 = { workspace = true }
 primeorder = { workspace = true }
+p384 = { version = "0.14", default-features = false, features = ["ecdsa", "alloc", "sha384"], optional = true }
+ml-dsa = { version = "0.1.1", default-features = false, features = ["alloc"], optional = true }
 getrandom = { workspace = true }
 subtle = { workspace = true }
 zeroize = { workspace = true }

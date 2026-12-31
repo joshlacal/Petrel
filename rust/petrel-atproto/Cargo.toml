@@ -14,7 +14,7 @@ categories.workspace = true
 default = ["native"]
 # reqwest over rustls, tokio timers, hickory DNS. Dependencies are declared
 # only for non-wasm targets, so turning this on for wasm32 pulls none of them.
-native = ["dep:reqwest", "dep:tokio", "dep:hickory-resolver", "dep:brotli", "dep:flate2"]
+native = ["dep:reqwest", "dep:rustls", "dep:tokio", "dep:hickory-resolver", "dep:brotli", "dep:flate2"]
 # Browser/worker build: direct Fetch API, gloo timers,
 # getrandom's JS backend, DNS over HTTPS. No tokio anywhere on this path.
 wasm = [
@@ -66,6 +66,7 @@ zeroize = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 reqwest = { workspace = true, optional = true, features = ["rustls", "http2"] }
+rustls = { workspace = true, optional = true, features = ["aws_lc_rs", "prefer-post-quantum"] }
 tokio = { workspace = true, optional = true, features = ["rt", "time"] }
 hickory-resolver = { workspace = true, optional = true }
 brotli = { workspace = true, optional = true }

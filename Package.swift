@@ -117,6 +117,10 @@ let package = Package(
             """,
             enabledTraits: ["OAuthServerNIO"]
         ),
+        .trait(
+            name: "ExperimentalPQC",
+            description: "Experimental P-384 (0x1201) multikey & ES384 verification readiness"
+        ),
         .default(enabledTraits: []),
     ],
     dependencies: [
