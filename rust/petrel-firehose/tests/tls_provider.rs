@@ -52,8 +52,10 @@ async fn wss_connect_works_without_process_default_provider_and_honors_installed
         CryptoProvider::get_default().is_none(),
         "expected no process-level CryptoProvider before test begins"
     );
+    #[allow(deprecated)] // Intentionally proves ambient ClientConfig::builder() panics here.
+    let ambient_builder_panics = std::panic::catch_unwind(rustls::ClientConfig::builder).is_err();
     assert!(
-        std::panic::catch_unwind(rustls::ClientConfig::builder).is_err(),
+        ambient_builder_panics,
         "expected dual rustls providers without an installed default to panic in ClientConfig::builder()"
     );
 
@@ -96,6 +98,7 @@ async fn wss_connect_works_without_process_default_provider_and_honors_installed
 
     // Phase 2: if the embedding application installs its own process-level CryptoProvider,
     // `TungsteniteWebSocketFactory` must honor it instead of overriding it with `aws-lc-rs`.
+    #[allow(deprecated)] // Intentionally exercises a non-aws-lc-rs ring CryptoProvider.
     let custom_provider = CryptoProvider {
         cipher_suites: vec![ring::cipher_suite::TLS13_CHACHA20_POLY1305_SHA256],
         ..ring::default_provider()

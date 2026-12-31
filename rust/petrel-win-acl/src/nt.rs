@@ -210,8 +210,8 @@ pub(crate) fn nt_create_relative(
         Length: u32::try_from(size_of::<SECURITY_QUALITY_OF_SERVICE>())
             .expect("SECURITY_QUALITY_OF_SERVICE size fits in u32"),
         ImpersonationLevel: SecurityAnonymous,
-        ContextTrackingMode: u8::from(SECURITY_STATIC_TRACKING),
-        EffectiveOnly: true,
+        ContextTrackingMode: SECURITY_STATIC_TRACKING,
+        EffectiveOnly: u8::from(true),
     };
 
     let obj_attrs = OBJECT_ATTRIBUTES {
@@ -366,9 +366,9 @@ pub(crate) fn query_directory_names(dir_handle: BorrowedHandle<'_>) -> io::Resul
                 buf.as_mut_ptr().cast(),
                 buf_len_u32,
                 FileNamesInformation,
-                false,
+                u8::from(false),
                 ptr::null(),
-                restart_scan,
+                u8::from(restart_scan),
             )
         };
 
@@ -530,7 +530,7 @@ pub(crate) fn set_rename_relative(
     unsafe {
         let info = &mut *buf.as_aligned_mut_ptr::<FILE_RENAME_INFORMATION>();
         info.Anonymous.Flags = 0;
-        info.Anonymous.ReplaceIfExists = true;
+        info.Anonymous.ReplaceIfExists = u8::from(true);
     }
 
     let mut fallback_status = IO_STATUS_BLOCK::default();
@@ -639,7 +639,9 @@ pub(crate) fn set_delete_disposition(file_handle: BorrowedHandle<'_>) -> io::Res
         return Err(ntstatus_to_io_error(status));
     }
 
-    let basic = FILE_DISPOSITION_INFORMATION { DeleteFile: true };
+    let basic = FILE_DISPOSITION_INFORMATION {
+        DeleteFile: u8::from(true),
+    };
     let basic_len = u32::try_from(size_of::<FILE_DISPOSITION_INFORMATION>())
         .expect("FILE_DISPOSITION_INFORMATION size fits in u32");
     let mut fallback_status = IO_STATUS_BLOCK::default();
