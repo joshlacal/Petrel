@@ -1,3 +1,4 @@
+import Dispatch
 import Foundation
 #if canImport(FoundationNetworking)
     import FoundationNetworking
@@ -563,6 +564,65 @@ struct NetworkPerformanceHygieneTests {
             #expect(caughtOverflow, "Expected NetworkService.subscribe to terminate throwing NetworkError.streamOverflow on drop")
         }
     }
+
+    @Test("Step 7b: WebSocket subscription receive and decode loop does not block NetworkService actor")
+    func subscriptionReceiveAndDecodeDoesNotBlockNetworkServiceActor() async throws {
+        try await withSerializedStorageOverrideTest {
+            let gate = BlockingDecodeGate()
+            blockingDecodeGate.withLock { $0 = gate }
+            let mockTask = MockBlockingReceiveWebSocketTask(frameData: makeBlockingDecodeFrame())
+
+            NetworkService.dnsResolverOverride = { host in
+                host == "pds.example.com" ? ["93.184.216.34"] : nil
+            }
+            NetworkService.webSocketTaskOverride = { _ in mockTask }
+            defer {
+                gate.release()
+                blockingDecodeGate.withLock { $0 = nil }
+                NetworkService.dnsResolverOverride = nil
+                NetworkService.webSocketTaskOverride = nil
+            }
+
+            let service = try NetworkService(baseURL: #require(URL(string: "https://pds.example.com")))
+            let stream: AsyncThrowingStream<BlockingDecodeMessage, Error> = try await service.subscribe(
+                endpoint: "com.atproto.sync.subscribeRepos",
+                parameters: nil
+            )
+
+            // Wait until the background decode loop is actively blocked inside BlockingDecodeMessage.init(from:).
+            try await gate.entered.waitUntilSignaled()
+
+            // Actor-isolated work on the same NetworkService must complete immediately while decoding is blocked.
+            await service.setUserAgent("ConcurrentCheck/1.0")
+            #expect(
+                !gate.isFinished,
+                "Expected actor-isolated NetworkService call to complete while subscription frame decoding is still in progress"
+            )
+
+            // Release frame decoding and verify the decoded message (including ISO-8601 Date) arrives.
+            gate.release()
+            let firstMessage = AsyncBarrier()
+            let receivedMessage = Mutex<BlockingDecodeMessage?>(nil)
+            let consumer = Task {
+                for try await message in stream {
+                    receivedMessage.withLock { $0 = message }
+                    firstMessage.signal()
+                }
+            }
+
+            try await firstMessage.waitUntilSignaled()
+            let decoded = try #require(receivedMessage.withLock { $0 })
+            #expect(decoded.seq == 7)
+            #expect(decoded.time == Date(timeIntervalSince1970: 1_796_906_096))
+
+            // Cancelling the stream consumer must cancel both the detached receive task and the underlying WebSocket task.
+            try await mockTask.secondReceiveEntered.waitUntilSignaled()
+            consumer.cancel()
+            try await mockTask.receiveTaskCancelled.waitUntilSignaled()
+            try await mockTask.webSocketCancelled.waitUntilSignaled()
+            _ = try? await consumer.value
+        }
+    }
 #endif
 
     @Test("Server-trust revalidation uses the delegate async resolver seam")
@@ -1004,3 +1064,93 @@ struct NetworkPerformanceHygieneTests {
         #expect(!delegate.contextManager.hasAnyLimitExceeded())
     }
 }
+
+#if DEBUG
+    private final class BlockingDecodeGate: Sendable {
+        let entered = AsyncBarrier()
+        private let releaseSemaphore = DispatchSemaphore(value: 0)
+        private let finished = Mutex<Bool>(false)
+
+        func waitForRelease() {
+            entered.signal()
+            _ = releaseSemaphore.wait(timeout: .now() + 5)
+            finished.withLock { $0 = true }
+        }
+
+        func release() {
+            releaseSemaphore.signal()
+        }
+
+        var isFinished: Bool {
+            finished.withLock { $0 }
+        }
+    }
+
+    private let blockingDecodeGate = Mutex<BlockingDecodeGate?>(nil)
+
+    private struct BlockingDecodeMessage: Codable, Sendable {
+        let seq: Int
+        let time: Date
+
+        private enum CodingKeys: String, CodingKey {
+            case seq
+            case time
+        }
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            seq = try container.decode(Int.self, forKey: .seq)
+            time = try container.decode(Date.self, forKey: .time)
+            if let gate = blockingDecodeGate.withLock({ $0 }) {
+                gate.waitForRelease()
+            }
+        }
+    }
+
+    private final class MockBlockingReceiveWebSocketTask: WebSocketTaskProtocol, Sendable {
+        private let frameData: Data
+        private let callCount = Mutex<Int>(0)
+        let secondReceiveEntered = AsyncBarrier()
+        let receiveTaskCancelled = AsyncBarrier()
+        let webSocketCancelled = AsyncBarrier()
+
+        init(frameData: Data) {
+            self.frameData = frameData
+        }
+
+        func resume() {}
+
+        func receive() async throws -> URLSessionWebSocketTask.Message {
+            let count = callCount.withLock { current -> Int in
+                current += 1
+                return current
+            }
+            if count == 1 {
+                return .data(frameData)
+            }
+            secondReceiveEntered.signal()
+            return try await withTaskCancellationHandler {
+                try await Task.sleep(nanoseconds: 5_000_000_000)
+                throw URLError(.cancelled)
+            } onCancel: {
+                receiveTaskCancelled.signal()
+            }
+        }
+
+        func cancel(with closeCode: URLSessionWebSocketTask.CloseCode, reason: Data?) {
+            webSocketCancelled.signal()
+        }
+    }
+
+    private func makeBlockingDecodeFrame() -> Data {
+        let headerCBOR: CBOR = .map([
+            .utf8String("op"): .unsignedInt(1),
+            .utf8String("t"): .utf8String("#commit"),
+        ])
+        let payloadCBOR: CBOR = .map([
+            .utf8String("seq"): .unsignedInt(7),
+            .utf8String("time"): .utf8String("2026-12-10T12:34:56Z"),
+        ])
+        return Data(headerCBOR.encode() + payloadCBOR.encode())
+    }
+#endif

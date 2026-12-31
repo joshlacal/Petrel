@@ -13,7 +13,7 @@ plugins {
     kotlin("plugin.serialization")
     kotlin("plugin.allopen")
     id("org.jetbrains.kotlin.plugin.compose")
-    id("org.jetbrains.kotlinx.benchmark") version "0.5.0"
+    id("org.jetbrains.kotlinx.benchmark") version "0.6.0"
     `java-library`
     `maven-publish`
 }
@@ -75,7 +75,7 @@ dependencies {
     constraints {
         // ktor-client-okhttp (runtime only) needs okio 3.18.2; okhttp alone asks for 3.18.1.
         // Publishing the constraint keeps a consumer's compile and runtime classpaths on one okio.
-        api("com.squareup.okio:okio:3.18.2")
+        api("com.squareup.okio:okio:3.19.0")
     }
     implementation("io.ktor:ktor-client-content-negotiation:3.6.3")
     implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.3")
@@ -109,7 +109,7 @@ dependencies {
     testImplementation("io.ktor:ktor-server-websockets:3.6.3")
 
     // Benchmark runtime
-    "benchmarkImplementation"("org.jetbrains.kotlinx:kotlinx-benchmark-runtime:0.5.0")
+    "benchmarkImplementation"("org.jetbrains.kotlinx:kotlinx-benchmark-runtime:0.6.0")
 }
 
 kotlin {

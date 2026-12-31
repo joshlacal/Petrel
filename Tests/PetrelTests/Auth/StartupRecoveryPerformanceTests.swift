@@ -231,12 +231,18 @@ struct StartupRecoveryPerformanceTests {
         #expect(!KeychainManager.isNegativelyCached(key: key, namespace: namespace))
 
         try KeychainManager.delete(key: key, namespace: namespace)
-        #expect(!KeychainManager.isNegativelyCached(key: key, namespace: namespace))
+        let isTempOrBackup = key.hasPrefix("session.temp.")
+            || key.hasPrefix("account.temp.")
+            || key.hasPrefix("session.backup.")
+            || key.hasPrefix("account.backup.")
+        #expect(KeychainManager.isNegativelyCached(key: key, namespace: namespace) == isTempOrBackup)
 
-        #expect(throws: KeychainError.self) {
-            _ = try KeychainManager.retrieve(key: key, namespace: namespace)
+        if !isTempOrBackup {
+            #expect(throws: KeychainError.self) {
+                _ = try KeychainManager.retrieve(key: key, namespace: namespace)
+            }
+            #expect(KeychainManager.isNegativelyCached(key: key, namespace: namespace))
         }
-        #expect(KeychainManager.isNegativelyCached(key: key, namespace: namespace))
 
         let storedPayload = Data("stored-\(key)".utf8)
         try KeychainManager.store(key: key, value: storedPayload, namespace: namespace)

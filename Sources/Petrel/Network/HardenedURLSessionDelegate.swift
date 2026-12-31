@@ -6,6 +6,7 @@
 //
 
 import Foundation
+import PetrelNetGuard
 import Synchronization
 #if canImport(Security)
     import Security
@@ -100,6 +101,70 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
         #endif
     }
 
+    package final class FileSink: Sendable {
+        package let url: URL
+        private let state = Mutex(FileSinkState())
+        #if DEBUG
+            private let writeOverride: (@Sendable (URL, Data) throws -> Void)?
+
+            package init(url: URL, writeOverride: (@Sendable (URL, Data) throws -> Void)? = nil) {
+                self.url = url
+                self.writeOverride = writeOverride
+            }
+        #else
+            package init(url: URL) {
+                self.url = url
+            }
+        #endif
+
+        /// Synchronously creates (if needed) and writes `data` under this sink's per-task mutex.
+        /// Returns any write error encountered (or previously recorded).
+        package func write(_ data: Data) -> Error? {
+            state.withLock { s in
+                if let existingError = s.writeError {
+                    return existingError
+                }
+                if s.isClosed {
+                    return nil
+                }
+                do {
+                    #if DEBUG
+                        if let writeOverride {
+                            try writeOverride(url, data)
+                            return nil
+                        }
+                    #endif
+                    if s.handle == nil {
+                        _ = FileManager.default.createFile(atPath: url.path, contents: nil)
+                        s.handle = try FileHandle(forWritingTo: url)
+                    }
+                    try s.handle?.write(contentsOf: data)
+                    return nil
+                } catch {
+                    s.writeError = error
+                    return error
+                }
+            }
+        }
+
+        /// Closes the underlying file handle under this sink's per-task mutex, serializing with
+        /// any in-flight `write(_:)`, and returns any recorded write error.
+        package func close() -> Error? {
+            state.withLock { s in
+                s.isClosed = true
+                try? s.handle?.close()
+                s.handle = nil
+                return s.writeError
+            }
+        }
+    }
+
+    package enum ChunkDisposition: Sendable {
+        case buffered
+        case writeToFileSink(FileSink)
+        case limitExceeded(Int)
+    }
+
     package final class TaskContextManager: Sendable {
         private struct State: @unchecked Sendable {
             var taskContexts = [Int: TaskContext]()
@@ -110,6 +175,15 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
 
         private let state = Mutex(State())
         private let maxRetainedViolations = 128
+        #if DEBUG
+            private let fileSinkWriteOverride = Mutex<(@Sendable (URL, Data) throws -> Void)?>(nil)
+
+            /// Test seam: overrides `FileSink.write(_:)` for subsequently registered streaming
+            /// tasks on this manager without touching global state.
+            package func setFileSinkWriteOverride(_ override: (@Sendable (URL, Data) throws -> Void)?) {
+                fileSinkWriteOverride.withLock { $0 = override }
+            }
+        #endif
 
         package func getContext(for task: URLSessionTask) -> TaskContext {
             state.withLock { $0.taskContexts[task.taskIdentifier] ?? TaskContext() }
@@ -127,11 +201,17 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
             maxErrorBytes: Int = 8 * 1024,
             completion: @escaping @Sendable (Result<(Data, URLResponse), Error>) -> Void
         ) {
+            #if DEBUG
+                let writeOverride = fileSinkWriteOverride.withLock { $0 }
+                let fileSink = fileSinkURL.map { FileSink(url: $0, writeOverride: writeOverride) }
+            #else
+                let fileSink = fileSinkURL.map { FileSink(url: $0) }
+            #endif
             state.withLock { s in
                 s.taskContexts[task.taskIdentifier] = TaskContext(
                     limits: limits,
                     unsuccessfulBodyIsBestEffort: unsuccessfulBodyIsBestEffort,
-                    fileSinkURL: fileSinkURL,
+                    fileSink: fileSink,
                     maxErrorBytes: maxErrorBytes,
                     completion: completion
                 )
@@ -242,35 +322,62 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
             updateContext(for: task) { $0.response = response }
         }
 
+        /// Atomically accounts for incoming wire bytes against the task's effective wire limit and
+        /// either buffers the chunk in memory (for non-streaming or non-2xx diagnostic responses)
+        /// or returns the task's per-task `FileSink` so the caller performs disk I/O outside `state`.
+        package func receiveChunk(
+            _ data: Data,
+            for task: URLSessionTask,
+            defaultMaximumWireBytes: Int
+        ) -> ChunkDisposition {
+            let maxRetained = maxRetainedViolations
+            let taskID = task.taskIdentifier
+            return state.withLock { s in
+                let limit = s.taskContexts[taskID]?.limits?.maximumWireBytes ?? defaultMaximumWireBytes
+                s.taskContexts[taskID, default: TaskContext()].wireBytesReceived += data.count
+                if s.taskContexts[taskID]!.wireBytesReceived > limit {
+                    s.taskContexts[taskID]!.limitExceeded = true
+                    if !s.limitExceededTaskIDs.contains(taskID) {
+                        s.limitExceededTaskIDs.append(taskID)
+                        if s.limitExceededTaskIDs.count > maxRetained {
+                            s.limitExceededTaskIDs.removeFirst()
+                        }
+                    }
+                    return .limitExceeded(limit)
+                }
+                if let sink = Self.routeChunkInLock(data, context: &s.taskContexts[taskID]!) {
+                    return .writeToFileSink(sink)
+                }
+                return .buffered
+            }
+        }
+
         /// Appends chunk bytes directly in-place inside `taskContexts` (`_modify`) so `Data`
         /// keeps a unique reference count and avoids O(N^2) copy-on-write reallocations.
+        /// For 2xx streaming file responses, writes to the per-task `FileSink` outside `state`.
         package func append(_ data: Data, for task: URLSessionTask) -> Error? {
             let taskID = task.taskIdentifier
-            return state.withLock { s -> Error? in
-                if let sinkURL = s.taskContexts[taskID, default: TaskContext()].fileSinkURL,
-                   let http = s.taskContexts[taskID]!.response as? HTTPURLResponse,
+            let sink: FileSink? = state.withLock { s in
+                Self.routeChunkInLock(data, context: &s.taskContexts[taskID, default: TaskContext()])
+            }
+            return sink?.write(data)
+        }
+
+        private static func routeChunkInLock(_ data: Data, context: inout TaskContext) -> FileSink? {
+            if let sink = context.fileSink {
+                if let http = context.response as? HTTPURLResponse,
                    (200 ..< 300).contains(http.statusCode)
                 {
-                    do {
-                        if s.taskContexts[taskID]!.fileSinkHandle == nil {
-                            _ = FileManager.default.createFile(atPath: sinkURL.path, contents: nil)
-                            s.taskContexts[taskID]!.fileSinkHandle = try FileHandle(forWritingTo: sinkURL)
-                        }
-                        try s.taskContexts[taskID]!.fileSinkHandle?.write(contentsOf: data)
-                    } catch {
-                        s.taskContexts[taskID]!.fileSinkError = error
-                        return error
-                    }
-                } else if s.taskContexts[taskID]!.fileSinkURL != nil {
-                    let remaining = max(0, s.taskContexts[taskID]!.maxErrorBytes - s.taskContexts[taskID]!.data.count)
-                    if remaining > 0 {
-                        s.taskContexts[taskID]!.data.append(data.prefix(remaining))
-                    }
-                } else {
-                    s.taskContexts[taskID]!.data.append(data)
+                    return sink
+                }
+                let remaining = max(0, context.maxErrorBytes - context.data.count)
+                if remaining > 0 {
+                    context.data.append(data.prefix(remaining))
                 }
                 return nil
             }
+            context.data.append(data)
+            return nil
         }
 
         package func finish(_ task: URLSessionTask, error: Error?) {
@@ -286,21 +393,22 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
             guard let (context, wasViolated, wasLimitExceeded) = extracted else {
                 return
             }
-            try? context.fileSinkHandle?.close()
+            let sinkError = context.fileSink?.close()
+            let sinkURL = context.fileSink?.url
             let completion = context.completion
             let result: Result<(Data, URLResponse), Error>
             if context.securityViolation || wasViolated {
-                if let sinkURL = context.fileSinkURL {
+                if let sinkURL {
                     try? FileManager.default.removeItem(at: sinkURL)
                 }
                 result = .failure(NetworkError.securityViolation)
-            } else if let sinkErr = context.fileSinkError {
-                if let sinkURL = context.fileSinkURL {
+            } else if let sinkError {
+                if let sinkURL {
                     try? FileManager.default.removeItem(at: sinkURL)
                 }
-                result = .failure(sinkErr)
+                result = .failure(sinkError)
             } else if context.limitExceeded || wasLimitExceeded {
-                if let sinkURL = context.fileSinkURL {
+                if let sinkURL {
                     try? FileManager.default.removeItem(at: sinkURL)
                 }
                 if context.unsuccessfulBodyIsBestEffort,
@@ -314,12 +422,12 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
                     result = .failure(NetworkError.responseLimitExceeded("Response limit exceeded"))
                 }
             } else if let error {
-                if let sinkURL = context.fileSinkURL {
+                if let sinkURL {
                     try? FileManager.default.removeItem(at: sinkURL)
                 }
                 result = .failure(error)
             } else if let response = context.response {
-                if let sinkURL = context.fileSinkURL,
+                if let sinkURL,
                    let http = response as? HTTPURLResponse
                 {
                     if (200 ..< 300).contains(http.statusCode) {
@@ -332,7 +440,7 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
                 }
                 result = .success((context.data, response))
             } else {
-                if let sinkURL = context.fileSinkURL {
+                if let sinkURL {
                     try? FileManager.default.removeItem(at: sinkURL)
                 }
                 result = .failure(NetworkError.invalidResponse(description: "Received no response"))
@@ -352,18 +460,7 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
     /// (`2606:4700:130:436c:6f75:6466:6c61:7265`) forms while stripping brackets and `:port`
     /// suffixes from bracketed IPv6 (`[::1]:443`) and IPv4 (`127.0.0.1:443`).
     package static func extractRemoteIPAddress(from remoteAddress: String) -> String {
-        let trimmed = remoteAddress.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.hasPrefix("["), let closeBracket = trimmed.firstIndex(of: "]") {
-            return String(trimmed[trimmed.index(after: trimmed.startIndex) ..< closeBracket])
-        }
-        // Only strip `:port` when there is a single colon (IPv4:port). Multiple colons indicate
-        // an unbracketed IPv6 address (compressed or full 8-hextet), which must stay intact.
-        if let firstColon = trimmed.firstIndex(of: ":"),
-           firstColon == trimmed.lastIndex(of: ":")
-        {
-            return String(trimmed[..<firstColon])
-        }
-        return trimmed
+        NetGuardAddressPolicy.extractRemoteIPAddress(from: remoteAddress)
     }
 
     package static func isDisallowedRemoteAddress(_ remoteAddress: String, isLocalTarget: Bool) -> Bool {
@@ -427,9 +524,7 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
         var response: URLResponse?
         var limits: NetworkResponseLimits? = nil
         var unsuccessfulBodyIsBestEffort = false
-        var fileSinkURL: URL? = nil
-        var fileSinkHandle: FileHandle? = nil
-        var fileSinkError: Error? = nil
+        var fileSink: FileSink?
         var maxErrorBytes: Int = 8 * 1024
         var completion: (@Sendable (Result<(Data, URLResponse), Error>) -> Void)? = nil
     }
@@ -593,12 +688,15 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
         dataTask: URLSessionDataTask,
         didReceive data: Data
     ) {
-        let maximumWireBytes = contextManager.responseLimits(for: dataTask)?.maximumWireBytes ?? limits.maximumWireBytes
-        let exceeded = contextManager.addWireBytes(data.count, for: dataTask, limit: maximumWireBytes)
-        if exceeded {
+        switch contextManager.receiveChunk(data, for: dataTask, defaultMaximumWireBytes: limits.maximumWireBytes) {
+        case .buffered:
+            break
+        case let .writeToFileSink(sink):
+            if sink.write(data) != nil {
+                dataTask.cancel()
+            }
+        case let .limitExceeded(maximumWireBytes):
             LogManager.logError("Wire bytes exceeded maximum limit of \(maximumWireBytes) bytes")
-            dataTask.cancel()
-        } else if contextManager.append(data, for: dataTask) != nil {
             dataTask.cancel()
         }
     }
@@ -764,6 +862,12 @@ package final class HardenedURLSessionDelegate: NSObject, URLSessionDelegate, UR
         }
         contextManager.finish(task, error: error)
     }
+}
+
+private struct FileSinkState: @unchecked Sendable {
+    var handle: FileHandle?
+    var writeError: Error?
+    var isClosed = false
 }
 
 private extension HardenedURLSessionDelegate {

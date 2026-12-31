@@ -202,10 +202,12 @@ public actor IdentityResolver: DIDResolving {
 
     /// The configuration this resolver was created with.
     public nonisolated let options: Options
-    private let cache: any IdentityCache
+    let cache: any IdentityCache
     private let http: any IdentityHTTPTransport
     private let dns: any IdentityDNSResolver
-    private let now: @Sendable () -> Date
+    let now: @Sendable () -> Date
+    var didFlights = IdentityInFlightTable<DIDDocument>()
+    var handleFlights = IdentityInFlightTable<String>()
 
     /// Creates a resolver.
     ///
@@ -263,6 +265,7 @@ public actor IdentityResolver: DIDResolving {
         guard document.claimedHandle == handle else {
             // A failed verification is not remembered: once the handle's records are fixed, the
             // next attempt sees them without waiting for the cached lookup to age out.
+            handleFlights.invalidate(key: handle.value)
             await cache.removeHandle(handle.value)
             throw IdentityError.handleNotClaimedByDID(handle: handle.value, did: candidate)
         }
@@ -288,21 +291,30 @@ public actor IdentityResolver: DIDResolving {
     public func resolveDIDDocument(_ did: String, forceRefresh: Bool = false) async throws -> DIDDocument {
         try Task.checkCancellation()
         let source = try documentSource(for: did)
-        let cached = await cache.didDocument(for: did)
-        if !forceRefresh, let cached, age(of: cached.storedAt) < options.cachePolicy.freshFor {
-            return cached.value
+        if forceRefresh {
+            let registration = registerDIDFlight(for: did, source: source, forceRefresh: true)
+            return try await awaitDIDFlight(registration, cached: nil, forceRefresh: true)
         }
-        do {
-            let document = try await fetchDIDDocument(did, from: source)
-            await cache.setDIDDocument(document, for: did, storedAt: now())
-            return document
-        } catch let error as IdentityError {
-            if Self.isDefinitive(error) {
-                await cache.removeDIDDocument(for: did)
-            } else if !forceRefresh, let cached, age(of: cached.storedAt) < options.cachePolicy.maximumAge {
+
+        var hasRecheckedCache = false
+        while true {
+            try Task.checkCancellation()
+            let readToken = didFlights.beginCacheRead(for: did)
+            let cached = await cache.didDocument(for: did)
+            let cacheUpdatedForKey = didFlights.endCacheRead(for: did, token: readToken)
+            try Task.checkCancellation()
+            if let cached, age(of: cached.storedAt) < options.cachePolicy.freshFor {
                 return cached.value
             }
-            throw error
+            if let lane = didFlights.activeLane(for: did, forceRefresh: false), let registration = didFlights.joinExisting(lane: lane) {
+                return try await awaitDIDFlight(registration, cached: cached, forceRefresh: false)
+            }
+            if !hasRecheckedCache, options.cachePolicy.freshFor > 0, cacheUpdatedForKey {
+                hasRecheckedCache = true
+                continue
+            }
+            let registration = registerDIDFlight(for: did, source: source, forceRefresh: false)
+            return try await awaitDIDFlight(registration, cached: cached, forceRefresh: false)
         }
     }
 
@@ -413,16 +425,21 @@ public actor IdentityResolver: DIDResolving {
     /// Drops the cached DID document of `did`, for example after an `#identity` or `#account`
     /// event names it.
     public func invalidate(did: String) async {
+        didFlights.invalidate(key: did)
         await cache.removeDIDDocument(for: did)
     }
 
     /// Drops the cached lookup of `handle`.
     public func invalidate(handle: String) async {
-        await cache.removeHandle(handle.lowercased())
+        let normalized = handle.lowercased()
+        handleFlights.invalidate(key: normalized)
+        await cache.removeHandle(normalized)
     }
 
     /// Drops every cached result.
     public func clearCache() async {
+        didFlights.invalidateAll()
+        handleFlights.invalidateAll()
         await cache.removeAll()
     }
 
@@ -465,25 +482,36 @@ public actor IdentityResolver: DIDResolving {
     /// The DID the handle points at, from the cache or the configured strategy. The result is a
     /// candidate: callers verify it against the DID document.
     private func lookUpHandle(_ handle: Handle, forceRefresh: Bool) async throws -> String {
-        let cached = await cache.did(forHandle: handle.value)
-        if !forceRefresh, let cached, age(of: cached.storedAt) < options.cachePolicy.freshFor {
-            return cached.value
+        try Task.checkCancellation()
+        let key = handle.value
+        if forceRefresh {
+            let registration = registerHandleFlight(for: handle, forceRefresh: true)
+            return try await awaitHandleFlight(registration, cached: nil, forceRefresh: true)
         }
-        do {
-            let did = try await lookUpHandleUncached(handle)
-            await cache.setDID(did, forHandle: handle.value, storedAt: now())
-            return did
-        } catch let error as IdentityError {
-            if Self.isDefinitive(error) {
-                await cache.removeHandle(handle.value)
-            } else if !forceRefresh, let cached, age(of: cached.storedAt) < options.cachePolicy.maximumAge {
+
+        var hasRecheckedCache = false
+        while true {
+            try Task.checkCancellation()
+            let readToken = handleFlights.beginCacheRead(for: key)
+            let cached = await cache.did(forHandle: key)
+            let cacheUpdatedForKey = handleFlights.endCacheRead(for: key, token: readToken)
+            try Task.checkCancellation()
+            if let cached, age(of: cached.storedAt) < options.cachePolicy.freshFor {
                 return cached.value
             }
-            throw error
+            if let lane = handleFlights.activeLane(for: key, forceRefresh: false), let registration = handleFlights.joinExisting(lane: lane) {
+                return try await awaitHandleFlight(registration, cached: cached, forceRefresh: false)
+            }
+            if !hasRecheckedCache, options.cachePolicy.freshFor > 0, cacheUpdatedForKey {
+                hasRecheckedCache = true
+                continue
+            }
+            let registration = registerHandleFlight(for: handle, forceRefresh: false)
+            return try await awaitHandleFlight(registration, cached: cached, forceRefresh: false)
         }
     }
 
-    private func lookUpHandleUncached(_ handle: Handle) async throws -> String {
+    func lookUpHandleUncached(_ handle: Handle) async throws -> String {
         let delegated: @Sendable () async throws -> String?
         let fallsBack: Bool
         switch options.handleStrategy {
@@ -687,7 +715,7 @@ public actor IdentityResolver: DIDResolving {
 
     // MARK: - DID documents
 
-    private enum DocumentSource {
+    enum DocumentSource {
         case plc(URL)
         case web(URL)
     }
@@ -735,7 +763,7 @@ public actor IdentityResolver: DIDResolving {
         return url
     }
 
-    private func fetchDIDDocument(_ did: String, from source: DocumentSource) async throws -> DIDDocument {
+    func fetchDIDDocument(_ did: String, from source: DocumentSource) async throws -> DIDDocument {
         let url: URL
         let isPLC: Bool
         switch source {
@@ -785,7 +813,7 @@ public actor IdentityResolver: DIDResolving {
 
     // MARK: - Helpers
 
-    private func age(of date: Date) -> TimeInterval {
+    func age(of date: Date) -> TimeInterval {
         // A clock that moved backwards makes the entry look new; treat that as not fresh.
         let age = now().timeIntervalSince(date)
         return age < 0 ? .infinity : age
@@ -793,7 +821,7 @@ public actor IdentityResolver: DIDResolving {
 
     /// Errors that describe the identifier itself rather than a failed attempt to ask about it.
     /// These drop a cached entry; the others may be answered from a stale one.
-    private static func isDefinitive(_ error: IdentityError) -> Bool {
+    static func isDefinitive(_ error: IdentityError) -> Bool {
         switch error {
         case .transport, .timedOut, .unexpectedStatus, .handleLookupFailed, .blockedByNetworkPolicy, .responseTooLarge:
             return false

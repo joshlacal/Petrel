@@ -362,7 +362,7 @@ public enum PLCOperationCodec {
         guard isCanonicalOnASupportedCurve(signature) else {
             throw PetrelPLCError.malformed("PLC operation signature is not canonical")
         }
-        let encoded = signature.plcBase64URL
+        let encoded = JWTBase64URL.encode(signature)
         let signed: PLCSignedOperation
         switch operation {
         case let .regular(value):
@@ -905,9 +905,11 @@ public enum PLCOperationCodec {
     /// Decodes a `sig` field under the specification's encoding rules:
     /// base64url alphabet, no padding, zero trailing bits, exactly 64 bytes.
     static func decodeCanonicalSignature(_ value: String) throws -> Data {
-        guard let decoded = Data(plcBase64URL: value),
-              decoded.count == ATProtoSignature.compactByteCount,
-              decoded.plcBase64URL == value else {
+        guard let decoded = try? JWTBase64URL.decode(
+            value,
+            maxBytes: ATProtoSignature.compactByteCount
+        ),
+              decoded.count == ATProtoSignature.compactByteCount else {
             throw PetrelPLCError.malformed("PLC operation signature encoding is invalid")
         }
         return decoded
@@ -917,35 +919,5 @@ public enum PLCOperationCodec {
     /// or on K-256. Which curve applies is only known once a key is tried.
     static func isCanonicalOnASupportedCurve(_ signature: Data) -> Bool {
         ATProtoKeyCurve.allCases.contains { ATProtoSignature.isCanonical(signature, curve: $0) }
-    }
-}
-
-extension Data {
-    /// Decodes unpadded base64url. Returns `nil` for padding or any
-    /// character outside the URL-safe alphabet.
-    init?(plcBase64URL value: String) {
-        guard !value.isEmpty,
-              !value.contains("="),
-              value.utf8.allSatisfy({
-                  ($0 >= UInt8(ascii: "A") && $0 <= UInt8(ascii: "Z")) ||
-                      ($0 >= UInt8(ascii: "a") && $0 <= UInt8(ascii: "z")) ||
-                      ($0 >= UInt8(ascii: "0") && $0 <= UInt8(ascii: "9")) ||
-                      $0 == UInt8(ascii: "-") || $0 == UInt8(ascii: "_")
-              }) else {
-            return nil
-        }
-        var padded = value
-            .replacingOccurrences(of: "-", with: "+")
-            .replacingOccurrences(of: "_", with: "/")
-        padded.append(String(repeating: "=", count: (4 - padded.count % 4) % 4))
-        self.init(base64Encoded: padded)
-    }
-
-    /// Unpadded base64url.
-    var plcBase64URL: String {
-        base64EncodedString()
-            .replacingOccurrences(of: "+", with: "-")
-            .replacingOccurrences(of: "/", with: "_")
-            .replacingOccurrences(of: "=", with: "")
     }
 }

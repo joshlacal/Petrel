@@ -88,6 +88,19 @@ public enum ATProtoSyntax {
         withSyntaxSpan(did) { isValidDIDBytes($0) }
     }
 
+    @inlinable
+    public static func isValidATIdentifierBytes(_ bytes: Span<UInt8>) -> Bool {
+        if bytes.count >= 4, bytes[0] == 0x64, bytes[1] == 0x69, bytes[2] == 0x64, bytes[3] == 0x3A {
+            return isValidDIDBytes(bytes)
+        }
+        return isValidHandleBytes(bytes)
+    }
+
+    @inlinable
+    public static func isValidATIdentifier(_ string: String) -> Bool {
+        withSyntaxSpan(string) { isValidATIdentifierBytes($0) }
+    }
+
     /// https://atproto.com/specs/did — "DID Identifier Syntax".
     /// Validates DID bytes and returns `(methodEnd, secondColon)` offsets on success.
     @inlinable

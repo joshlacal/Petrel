@@ -5,6 +5,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-29
+
+The [4.0.0 tag](https://github.com/joshlacal/Petrel/releases/tag/4.0.0) is available
+through Swift Package Manager. Kotlin and Rust changes below describe the tagged
+source. Maven Central and crates.io releases follow their own schedules.
+
+### Added
+
+- Moderation adds `Moderation.moderateAccount(_:options:)` and
+  `Moderation.moderateQuotedPost(_:options:)`, label expiry/negation/deduplication, and
+  configurable evaluation time via `ModerationOptions.now`.
+- `SpaceHostResolver` pools `URLSession` instances per host and `SpaceCredentialManager`
+  caches KEM keys.
+- macOS enables Data Protection Keychain with transparent lazy migration, an in-memory
+  legacy absence cache, gated async Keychain offloading, single-pass authentication
+  preparation with version-bound session caching, and mode-aware startup recovery.
+- `PetrelOAuthServer` / CAB server adds layered rate limits, scoped replay budgets, and
+  hardened defaults.
+
 ### Changed
 
 - Swift Lexicon code generation now runs exclusively through `petrel-gen-swift`
@@ -16,6 +35,44 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning: [S
 - `petrel-gen-swift` now supports `lexicons.include_ids`, `lexicons.exclude_emit_ids`,
   and `swift.extra_imports` (used by `PetrelGroups` and `PetrelGroupsInternal`), and
   rejects unknown manifest keys instead of silently ignoring them.
+- Release builds now block loopback hosts by default (`allowsLoopback` / `allowLoopback`
+  opt-in parameters across client, gateway, Space host, Firehose, and Jetstream
+  configuration) and enforce task-level TLS certificate checks.
+- `Moderation.moderatePost(_:options:now:)` accepts `now: Date? = nil` (defaulting to
+  `options.now`), and `KeychainStorage.accountScopeDID(for:)` is now `nonisolated`.
+- Local Kotlin builds now default to `4.0.0`. Maven Central publication is separate.
+
+### Removed
+
+- **Removed all 17 deprecated compatibility shims and aliases (breaking for 4.0.0; previously deprecated in 3.x):**
+  - `Petrel020Compatibility.swift` (5 generated 0.2.0 shims): `ATProtoClient.Chat.Bsky.Convo.getUnreadCounts()`,
+    `AppBskyAgeassuranceDefs.ConfigRegion.init(countryCode:regionCode:minAccessAge:rules:)`,
+    `AppBskyActorDefs.BskyAppStatePref.init(activeProgressGuide:queuedNudges:nuxs:)`,
+    `ChatBskyConvoDefs.MessageInput.init(text:facets:embed:)`, and
+    `ChatBskyConvoDefs.MessageView.init(id:rev:text:facets:embed:reactions:sender:sentAt:)`.
+    Use the generated primary `getUnreadCounts(input:)` and primary memberwise initializers instead.
+  - `ATProtoClient.setReportLabeler(did:)` and `ATProtoClient.clearReportLabeler()`.
+    Use `client.bsky.createModerationReport(_:labeler:)` for per-request report routing instead.
+  - `ATProtoClient.setAcceptLabelers(dids:)` and `ATProtoClient.setAcceptLabelers(_:)`.
+    Use `ATProtoClient.configureLabelers(_:)` with typed `[AcceptedLabeler]` values and
+    `ATProtoClient.clearLabelers()` to remove the header.
+  - `PetrelLog` (`PetrelLog.addObserver(_:)`), unused `PetrelLogEvent`, and `LogManager.addObserver(_:)`.
+    Use `PetrelAuthEvents.addObserver(_:)` for typed authentication events instead.
+  - `Multihash.blake2b256Code` and `Multihash.blake2b256Length` (incorrect single-byte constant; unused).
+  - `PetrelCID` typealias in `PetrelRepo` (use `CID` directly).
+  - `Handle.invalidHandle` (use `Handle.invalid`).
+  - `AsyncHTTPClientPLCTransport` typealias in `PetrelPLC` (use `URLSessionPLCTransport`).
+  - `RelayFinalStateVerifier.verify(relay:swan:)` in `PetrelFirehose` (use `verify(relay:reference:)`).
+
+### Fixed
+
+- Session recovery and pending-session promotion no longer overwrite a sign-in or
+  undo a sign-out that completes while the fallback copies are being read. Startup
+  validation now restores the newest of the fallback copies through the same guarded
+  path.
+- Startup cleanup keeps a session's temporary and backup copies until the primary
+  session reads back and decodes, so a failed restore or unreadable entry can be
+  retried at the next startup.
 
 ## [3.5.0] - 2026-12-26
 

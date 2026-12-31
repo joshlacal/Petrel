@@ -13,6 +13,8 @@ make_fixture() {
   mkdir -p \
     "$fixture/Scripts/tests" \
     "$fixture/Tests/ReleaseScripts" \
+    "$fixture/Tests/LexiconFixture" \
+    "$fixture/generator/manifests" \
     "$fixture/.github/workflows" \
     "$fixture/.github/actions"
   for relative in \
@@ -44,6 +46,14 @@ make_fixture() {
   done
   cp "$ROOT"/.github/workflows/*.yml "$fixture/.github/workflows/"
   cp -R "$ROOT"/.github/actions/* "$fixture/.github/actions/"
+  for relative in \
+    generator/manifests/petrel-core.json \
+    generator/manifests/petrel-ozone.json \
+    generator/manifests/petrel-groups.json \
+    generator/manifests/petrel-groups-internal.json \
+    Tests/LexiconFixture/lexgen.json; do
+    cp "$ROOT/$relative" "$fixture/$relative"
+  done
   "$fixture/Scripts/verify-release-workflow-topology.sh"
 }
 
@@ -665,7 +675,8 @@ expect_failure "$fixture" 'workflow inventory differs'
 
 for extra_input in \
   "allowed_non_write_users: '*'" \
-  'show_full_output: true'; do
+  'show_full_output: true' \
+  "allowed_tools: 'Bash'"; do
   fixture=$TMP/claude-interactive-extra-input-$(printf '%s' "$extra_input" | tr -cd 'a-z_')
   make_fixture "$fixture"
   /usr/bin/ruby - "$fixture/.github/workflows/claude.yml" "$extra_input" <<'RUBY'
@@ -677,6 +688,110 @@ abort "Claude interactive input fixture did not match" unless source.include?(to
 File.binwrite(path, source.sub(token, token + "          #{extra_input}\n"))
 RUBY
   expect_failure "$fixture" 'claude.yml action inputs must be the exact reviewed allowlist'
+done
+
+fixture=$TMP/claude-interactive-claude-args-drift
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/claude.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "            --permission-mode default\n"
+abort "Claude interactive claude_args fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "            --permission-mode auto\n"))
+RUBY
+expect_failure "$fixture" 'claude.yml action inputs must be the exact reviewed allowlist'
+
+fixture=$TMP/claude-interactive-automatic-edit-grant
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/claude.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "            --permission-mode default\n"
+abort "Claude interactive automatic edit grant fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "            --permission-mode acceptEdits\n"))
+RUBY
+expect_failure "$fixture" 'claude.yml action inputs must be the exact reviewed allowlist'
+
+fixture=$TMP/claude-interactive-preauthorized-edit-write
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/claude.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = '--allowedTools "Read,Glob,Grep"'
+abort "Claude interactive Edit/Write allowlist fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, '--allowedTools "Read,Glob,Grep,Edit,Write"'))
+RUBY
+expect_failure "$fixture" 'claude.yml action inputs must be the exact reviewed allowlist'
+
+for shell_rule in \
+  'Bash(gh pr comment:*)' \
+  'Bash(git diff:*)'; do
+  fixture=$TMP/claude-interactive-shell-approval-$(printf '%s' "$shell_rule" | tr -cd 'a-z')
+  make_fixture "$fixture"
+  /usr/bin/ruby - "$fixture/.github/workflows/claude.yml" "$shell_rule" <<'RUBY'
+path = ARGV.fetch(0)
+shell_rule = ARGV.fetch(1)
+source = File.binread(path)
+reviewed = '--allowedTools "Read,Glob,Grep"'
+abort "Claude interactive shell approval fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "--allowedTools \"Read,Glob,Grep,#{shell_rule}\""))
+RUBY
+  expect_failure "$fixture" 'claude.yml action inputs must be the exact reviewed allowlist'
+done
+
+for extra_input in \
+  "allowed_non_write_users: '*'" \
+  'show_full_output: true' \
+  "allowed_tools: 'Bash'"; do
+  fixture=$TMP/claude-review-extra-input-$(printf '%s' "$extra_input" | tr -cd 'a-z_')
+  make_fixture "$fixture"
+  /usr/bin/ruby - "$fixture/.github/workflows/claude-code-review.yml" "$extra_input" <<'RUBY'
+path = ARGV.fetch(0)
+extra_input = ARGV.fetch(1)
+source = File.binread(path)
+token = '          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}' + "\n"
+abort "Claude review extra input fixture did not match" unless source.include?(token)
+File.binwrite(path, source.sub(token, token + "          #{extra_input}\n"))
+RUBY
+  expect_failure "$fixture" 'claude-code-review.yml action inputs must be the exact reviewed allowlist'
+done
+
+fixture=$TMP/claude-review-claude-args-drift
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/claude-code-review.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "            --permission-mode default\n"
+abort "Claude review claude_args fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "            --permission-mode acceptEdits\n"))
+RUBY
+expect_failure "$fixture" 'claude-code-review.yml action inputs must be the exact reviewed allowlist'
+
+fixture=$TMP/claude-review-preauthorized-edit-write
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/claude-code-review.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = '--allowedTools "Read,Glob,Grep"'
+abort "Claude review Edit/Write allowlist fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, '--allowedTools "Read,Glob,Grep,Edit,Write"'))
+RUBY
+expect_failure "$fixture" 'claude-code-review.yml action inputs must be the exact reviewed allowlist'
+
+for shell_rule in \
+  'Bash(gh pr comment:*)' \
+  'Bash(git diff:*)'; do
+  fixture=$TMP/claude-review-shell-approval-$(printf '%s' "$shell_rule" | tr -cd 'a-z')
+  make_fixture "$fixture"
+  /usr/bin/ruby - "$fixture/.github/workflows/claude-code-review.yml" "$shell_rule" <<'RUBY'
+path = ARGV.fetch(0)
+shell_rule = ARGV.fetch(1)
+source = File.binread(path)
+reviewed = '--allowedTools "Read,Glob,Grep"'
+abort "Claude review shell approval fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "--allowedTools \"Read,Glob,Grep,#{shell_rule}\""))
+RUBY
+  expect_failure "$fixture" 'claude-code-review.yml action inputs must be the exact reviewed allowlist'
 done
 
 fixture=$TMP/claude-review-attacker-marketplace
@@ -793,7 +908,8 @@ for wf in \
   lint.yml \
   oauth-server.yml \
   supply-chain-guardrails.yml \
-  sync-lexicons.yml; do
+  sync-lexicons.yml \
+  ts-interop.yml; do
   fixture=$TMP/job-level-permissions-${wf%.yml}
   make_fixture "$fixture"
   /usr/bin/ruby - "$fixture/.github/workflows/$wf" <<'RUBY'
@@ -1029,16 +1145,27 @@ File.binwrite(path, source.sub(reviewed, "      macos-lane-set: pr\n"))
 RUBY
 expect_failure "$fixture" 'release swift-gate must call _swift-gate.yml in full tag mode'
 
-fixture=$TMP/docc-duplicate-push-trigger
+fixture=$TMP/docc-unfiltered-pull-request-trigger
 make_fixture "$fixture"
 /usr/bin/ruby - "$fixture/.github/workflows/docc.yml" <<'RUBY'
 path = ARGV.fetch(0)
 source = File.binread(path)
-reviewed = "  pull_request:\n"
+reviewed = "  pull_request:\n    types: [labeled]\n"
 abort "docc pull_request trigger fixture did not match" unless source.include?(reviewed)
-File.binwrite(path, source.sub(reviewed, "  push:\n    branches: [main]\n"))
+File.binwrite(path, source.sub(reviewed, "  pull_request:\n"))
 RUBY
-expect_failure "$fixture" 'DocC events or order differ from ["pull_request", "workflow_dispatch"]'
+expect_failure "$fixture" 'DocC pull_request trigger must require labeled activity'
+
+fixture=$TMP/claude-review-blocking
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/claude-code-review.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "    continue-on-error: true\n"
+abort "claude-review continue-on-error fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "    continue-on-error: false\n"))
+RUBY
+expect_failure "$fixture" 'claude-code-review.yml job must be non-blocking'
 
 fixture=$TMP/lint-swiftformat-macos-runner
 make_fixture "$fixture"
@@ -1050,5 +1177,119 @@ abort "lint swiftformat runner fixture did not match" unless source.include?(rev
 File.binwrite(path, source.sub(reviewed, reviewed.sub("ubuntu-24.04", "xcode-27")))
 RUBY
 expect_failure "$fixture" 'lint swiftformat runner must be ubuntu-24.04'
+
+fixture=$TMP/generator-push-extra-branch
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/generator.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "  push:\n    branches: [main]\n"
+abort "generator push branch fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "  push:\n    branches: [main, restructure]\n"))
+RUBY
+expect_failure "$fixture" 'generator.yml push trigger must target only main'
+
+fixture=$TMP/generator-unfiltered-pull-request-trigger
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/generator.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "  pull_request:\n    types: [labeled]\n"
+abort "generator pull_request trigger fixture did not match" unless source.include?(reviewed)
+File.binwrite(path, source.sub(reviewed, "  pull_request:\n"))
+RUBY
+expect_failure "$fixture" 'generator.yml pull_request trigger must require labeled activity'
+
+for missing_event in merge_group workflow_dispatch; do
+  fixture=$TMP/generator-missing-$missing_event
+  make_fixture "$fixture"
+  /usr/bin/ruby - "$fixture/.github/workflows/generator.yml" "$missing_event" <<'RUBY'
+path, event_name = ARGV
+source = File.binread(path)
+line = "  #{event_name}:\n"
+abort "generator missing event fixture did not match #{event_name.inspect}" unless source.scan(line).length == 1
+File.binwrite(path, source.sub(line, ""))
+RUBY
+  expect_failure "$fixture" 'generator.yml events or order differ from ["push", "pull_request", "merge_group", "workflow_dispatch"]'
+done
+
+fixture=$TMP/generator-missing-run-ci-gate
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/generator.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+reviewed = "    if: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'run-ci') }}\n"
+abort "generator run-ci gate fixture did not match" unless source.scan(reviewed).length == 1
+File.binwrite(path, source.sub(reviewed, ""))
+RUBY
+expect_failure "$fixture" 'generator.yml regen-diff must require opt-in run-ci label on pull_request'
+
+for omitted_output in \
+  'Sources/PetrelOzone/Generated/**' \
+  'kotlin/ozone/src/main/kotlin/blue/catbird/petrel/generated/**' \
+  'rust/petrel-ozone/src/generated/**'; do
+  slug=$(printf '%s' "$omitted_output" | tr -cs 'A-Za-z0-9' '-')
+  fixture=$TMP/generator-omitted-output-$slug
+  make_fixture "$fixture"
+  /usr/bin/ruby - "$fixture/.github/workflows/generator.yml" "$omitted_output" <<'RUBY'
+path, omitted = ARGV
+source = File.binread(path)
+line = "      - '#{omitted}'\n"
+abort "generator omitted output fixture did not match #{omitted.inspect}" unless source.scan(line).length == 2
+File.binwrite(path, source.gsub(line, ""))
+RUBY
+  expect_failure "$fixture" "generator.yml must include manifest-derived generated output \"$omitted_output\""
+done
+
+fixture=$TMP/generator-omitted-fixture-lexicons
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/generator.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+line = "      - 'Tests/LexiconFixture/lexicons/**'\n"
+abort "generator omitted fixture lexicons did not match" unless source.scan(line).length == 2
+File.binwrite(path, source.gsub(line, ""))
+RUBY
+expect_failure "$fixture" 'generator.yml must cover manifest lexicon input "Tests/LexiconFixture/lexicons"'
+
+fixture=$TMP/generator-omitted-swiftformat
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/generator.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+line = "      - '.swiftformat'\n"
+abort "generator omitted swiftformat did not match" unless source.scan(line).length == 2
+File.binwrite(path, source.gsub(line, ""))
+RUBY
+expect_failure "$fixture" 'generator.yml must include generator support path ".swiftformat"'
+
+fixture=$TMP/generator-push-pr-paths-drift
+make_fixture "$fixture"
+/usr/bin/ruby - "$fixture/.github/workflows/generator.yml" <<'RUBY'
+path = ARGV.fetch(0)
+source = File.binread(path)
+line = "      - '.swiftformat'\n"
+abort "generator push/pr drift fixture did not match" unless source.scan(line).length == 2
+File.binwrite(path, source.sub(line, ""))
+RUBY
+expect_failure "$fixture" 'generator.yml push.paths and pull_request.paths must be identical'
+
+for forbidden_glob in \
+  'kotlin/**' \
+  'lexicons/**' \
+  'rust/petrel-api/**' \
+  'rust/petrel-groups/**'; do
+  slug=$(printf '%s' "$forbidden_glob" | tr -cs 'A-Za-z0-9' '-')
+  fixture=$TMP/generator-forbidden-glob-$slug
+  make_fixture "$fixture"
+  /usr/bin/ruby - "$fixture/.github/workflows/generator.yml" "$forbidden_glob" <<'RUBY'
+path, forbidden = ARGV
+source = File.binread(path)
+anchor = "      - 'generator/**'\n"
+abort "generator forbidden glob fixture did not match" unless source.scan(anchor).length == 2
+File.binwrite(path, source.gsub(anchor, anchor + "      - '#{forbidden}'\n"))
+RUBY
+  expect_failure "$fixture" "generator.yml must not watch broad or nonexistent path \"$forbidden_glob\""
+done
 
 echo "workflow topology negative contracts: PASS"

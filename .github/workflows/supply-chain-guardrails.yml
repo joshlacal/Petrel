@@ -3,8 +3,9 @@ name: Supply-Chain Guardrails
 # Fast Linux validation for GitHub Actions workflows and dependency lockfiles:
 #   1. actionlint against .github/actionlint.yaml
 #   2. 40-character commit SHA pin verification on all workflow actions
-#   3. cargo-audit against Rust Cargo.lock files
-#   4. osv-scanner against SwiftPM, npm, Python, Gradle, and Rust lockfiles + SARIF upload
+#   3. Claude workflow tool allowlist and permission-mode guardrail
+#   4. cargo-audit against Rust Cargo.lock files
+#   5. osv-scanner against SwiftPM, npm, Python, Gradle, and Rust lockfiles + SARIF upload
 
 on:
   pull_request:
@@ -47,18 +48,255 @@ jobs:
           "$dir/actionlint" -config-file .github/actionlint.yaml
 
       - name: Require SHA-pinned actions
+        run: Scripts/check-workflow-sha-pins.sh
+
+      - name: Enforce Claude workflow tool and permission guardrails
+        shell: python3 {0}
         run: |
-          set -euo pipefail
-          shopt -s nullglob
-          files=(.github/workflows/*.yml .github/actions/*/action.yml)
-          unpinned="$(grep -nE '^[[:space:]]*(-[[:space:]]*)?uses:[[:space:]]*[^.[:space:]][^@[:space:]]*@' "${files[@]}" \
-            | grep -vE 'uses:[[:space:]]*[^@[:space:]]+@[0-9a-f]{40}([[:space:]]|$)' || true)"
-          if [[ -n "$unpinned" ]]; then
-            echo "Pin these actions to a full commit SHA (add the version as a comment):" >&2
-            echo "$unpinned" >&2
-            exit 1
-          fi
-          echo "Every action is pinned to a commit SHA"
+          import json
+          import pathlib
+          import re
+          import shlex
+          import subprocess
+          import sys
+
+          try:
+              import yaml
+          except ImportError:
+              yaml = None
+
+          DISALLOWED_PERMISSION_MODES = {"auto", "bypasspermissions", "acceptedits"}
+          DISALLOWED_MUTATION_TOOLS = {"edit", "write", "notebookedit"}
+
+          def load_yaml(path: pathlib.Path):
+              text = path.read_text(encoding="utf-8")
+              if yaml is not None:
+                  return yaml.safe_load(text)
+              proc = subprocess.run(
+                  [
+                      "ruby",
+                      "-ryaml",
+                      "-rjson",
+                      "-e",
+                      "puts JSON.generate(YAML.safe_load(File.read(ARGV[0])))",
+                      str(path),
+                  ],
+                  check=True,
+                  capture_output=True,
+                  text=True,
+              )
+              return json.loads(proc.stdout)
+
+          def is_bash_approval(tool: str) -> bool:
+              entry = tool.strip()
+              if entry.lower() == "bash":
+                  return True
+              return bool(re.fullmatch(r"bash\(.*\)", entry, flags=re.IGNORECASE))
+
+          def is_mutation_tool(tool: str) -> bool:
+              base = tool.strip().split("(", 1)[0].strip().lower()
+              return base in DISALLOWED_MUTATION_TOOLS
+
+          def split_tools(values: list[str]) -> list[str]:
+              tools: list[str] = []
+              for raw in values:
+                  for item in raw.split(","):
+                      cleaned = item.strip()
+                      if cleaned:
+                          tools.append(cleaned)
+              return tools
+
+          def iter_steps(doc: object):
+              if not isinstance(doc, dict):
+                  return
+              jobs = doc.get("jobs")
+              if isinstance(jobs, dict):
+                  for job_id, job in jobs.items():
+                      if not isinstance(job, dict):
+                          continue
+                      steps = job.get("steps")
+                      if isinstance(steps, list):
+                          for idx, step in enumerate(steps, start=1):
+                              if isinstance(step, dict):
+                                  label = step.get("name") or step.get("id") or f"step #{idx}"
+                                  yield f"job '{job_id}' / {label}", step
+              runs = doc.get("runs")
+              if isinstance(runs, dict):
+                  steps = runs.get("steps")
+                  if isinstance(steps, list):
+                      for idx, step in enumerate(steps, start=1):
+                          if isinstance(step, dict):
+                              label = step.get("name") or step.get("id") or f"step #{idx}"
+                              yield f"composite action / {label}", step
+
+          candidates = sorted(
+              set(
+                  list(pathlib.Path(".github/workflows").glob("*.yml"))
+                  + list(pathlib.Path(".github/workflows").glob("*.yaml"))
+                  + list(pathlib.Path(".github/actions").glob("*/action.yml"))
+                  + list(pathlib.Path(".github/actions").glob("*/action.yaml"))
+              )
+          )
+
+          violations: list[tuple[str, str]] = []
+          checked_steps = 0
+
+          for path in candidates:
+              doc = load_yaml(path)
+              for location, step in iter_steps(doc):
+                  uses = step.get("uses")
+                  if not isinstance(uses, str):
+                      continue
+                  action_ref = uses.split("@", 1)[0].strip()
+                  if action_ref != "anthropics/claude-code-action" and not action_ref.startswith(
+                      "anthropics/claude-code-action/"
+                  ):
+                      continue
+
+                  checked_steps += 1
+                  step_with = step.get("with")
+                  if not isinstance(step_with, dict):
+                      violations.append(
+                          (str(path), f"{location}: missing 'with' block with claude_args.")
+                      )
+                      continue
+
+                  claude_args = step_with.get("claude_args")
+                  if not isinstance(claude_args, str) or not claude_args.strip():
+                      violations.append(
+                          (
+                              str(path),
+                              f"{location}: claude_args must be set with --permission-mode and --allowedTools.",
+                          )
+                      )
+                      continue
+
+                  try:
+                      tokens = shlex.split(claude_args)
+                  except ValueError as exc:
+                      violations.append(
+                          (str(path), f"{location}: invalid shell quoting in claude_args ({exc}).")
+                      )
+                      continue
+
+                  permission_modes: list[str] = []
+                  allowed_tool_raw: list[str] = []
+                  alias_tool_raw: list[str] = []
+                  has_allowed_tools_flag = False
+                  has_permission_mode_flag = False
+
+                  i = 0
+                  while i < len(tokens):
+                      tok = tokens[i]
+                      if tok == "--dangerously-skip-permissions":
+                          violations.append(
+                              (str(path), f"{location}: --dangerously-skip-permissions is forbidden.")
+                          )
+                          i += 1
+                          continue
+                      if tok == "--permission-mode":
+                          has_permission_mode_flag = True
+                          if i + 1 < len(tokens) and not tokens[i + 1].startswith("-"):
+                              permission_modes.append(tokens[i + 1].strip())
+                              i += 2
+                          else:
+                              violations.append(
+                                  (str(path), f"{location}: --permission-mode is missing a value.")
+                              )
+                              i += 1
+                          continue
+                      if tok.startswith("--permission-mode="):
+                          has_permission_mode_flag = True
+                          val = tok.split("=", 1)[1].strip()
+                          if val:
+                              permission_modes.append(val)
+                          else:
+                              violations.append(
+                                  (str(path), f"{location}: --permission-mode is empty.")
+                              )
+                          i += 1
+                          continue
+                      if tok == "--allowedTools":
+                          has_allowed_tools_flag = True
+                          i += 1
+                          while i < len(tokens) and not tokens[i].startswith("-"):
+                              allowed_tool_raw.append(tokens[i])
+                              i += 1
+                          continue
+                      if tok.startswith("--allowedTools="):
+                          has_allowed_tools_flag = True
+                          allowed_tool_raw.append(tok.split("=", 1)[1])
+                          i += 1
+                          continue
+                      if tok == "--allowed-tools":
+                          i += 1
+                          while i < len(tokens) and not tokens[i].startswith("-"):
+                              alias_tool_raw.append(tokens[i])
+                              i += 1
+                          continue
+                      if tok.startswith("--allowed-tools="):
+                          alias_tool_raw.append(tok.split("=", 1)[1])
+                          i += 1
+                          continue
+                      i += 1
+
+                  if not has_permission_mode_flag or not permission_modes:
+                      violations.append(
+                          (
+                              str(path),
+                              f"{location}: claude_args must declare an explicit non-auto --permission-mode.",
+                          )
+                      )
+                  else:
+                      for mode in permission_modes:
+                          if mode.lower() in DISALLOWED_PERMISSION_MODES:
+                              violations.append(
+                                  (
+                                      str(path),
+                                      f"{location}: --permission-mode '{mode}' is disallowed; use an explicit non-auto mode such as 'default'.",
+                                  )
+                              )
+
+                  allowed_tools = split_tools(allowed_tool_raw)
+                  if not has_allowed_tools_flag or not allowed_tools:
+                      violations.append(
+                          (
+                              str(path),
+                              f"{location}: claude_args must declare a non-empty --allowedTools allowlist.",
+                          )
+                      )
+
+                  all_tools_to_check = list(allowed_tools) + split_tools(alias_tool_raw)
+                  deprecated_allowed = step_with.get("allowed_tools")
+                  if isinstance(deprecated_allowed, str):
+                      all_tools_to_check.extend(split_tools([deprecated_allowed]))
+
+                  for tool in all_tools_to_check:
+                      if is_bash_approval(tool):
+                          violations.append(
+                              (
+                                  str(path),
+                                  f"{location}: shell approval tool entry '{tool}' is forbidden in tool allowlists.",
+                              )
+                          )
+                      elif is_mutation_tool(tool):
+                          violations.append(
+                              (
+                                  str(path),
+                                  f"{location}: file mutation tool entry '{tool}' is forbidden in tool allowlists.",
+                              )
+                          )
+
+          if checked_steps == 0:
+              print("::error::No anthropics/claude-code-action steps found to validate.")
+              sys.exit(1)
+
+          if violations:
+              for file_path, message in violations:
+                  print(f"::error file={file_path}::{message}")
+              sys.exit(1)
+
+          print(f"Verified {checked_steps} anthropics/claude-code-action step(s) comply with tool and permission guardrails.")
 
   cargo-audit:
     name: Rust cargo-audit

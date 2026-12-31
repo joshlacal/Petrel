@@ -170,6 +170,36 @@ struct ClientServerIntegrationTests {
     }
   }
 
+  @Test("Consecutive fetches reuse cached CAB nonce without extra 400 round-trips")
+  func consecutiveFetchesReuseCachedNonce() async throws {
+    try await withRunningServer(mutateConfig: {
+      $0.requireNonce = true
+      // 3 consecutive fetches require 4 HTTP requests when warm (1 challenge + 3 successes)
+      // vs 6 HTTP requests without nonce caching, which would trigger 429.
+      $0.rateLimit = RateLimitConfig(
+        requestsPerMinute: 10,
+        ipRequestsPerMinute: 4,
+        globalRequestsPerMinute: 10
+      )
+    }) { port, _ in
+      let strategy = makeStrategy(port: port, namespace: "integration.nonce.consecutive")
+      let deviceKey = P256.Signing.PrivateKey()
+
+      let first = try await strategy.fetchClientAssertion(
+        aud: "https://auth.example", ephemeralKey: deviceKey
+      )
+      let second = try await strategy.fetchClientAssertion(
+        aud: "https://auth.example", ephemeralKey: deviceKey
+      )
+      let third = try await strategy.fetchClientAssertion(
+        aud: "https://auth.example", ephemeralKey: deviceKey
+      )
+      #expect(!first.clientAssertion.isEmpty)
+      #expect(!second.clientAssertion.isEmpty)
+      #expect(!third.clientAssertion.isEmpty)
+    }
+  }
+
   @Test("Server device refusal surfaces as the typed Petrel error")
   func deviceRefusal() async throws {
     let deviceKey = P256.Signing.PrivateKey()

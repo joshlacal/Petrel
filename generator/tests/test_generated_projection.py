@@ -1453,6 +1453,7 @@ fi
         self._write_executable("git", vcs_body)
 
         self.environment = os.environ.copy()
+        self.environment.pop("SWIFTFORMAT_BIN", None)
         self.environment.update(
             {
                 "PATH": f"{self.release_swift_bin}:{self.bin}:/usr/bin:/bin",
@@ -1641,6 +1642,74 @@ fi
         self.assertNotIn("/Applications", self.script_text)
         self._assert_no_fake_application()
 
+    def test_linux_swiftformat_bin_mode_succeeds_without_macos_toolchain_vars(self):
+        self._set_vcs_mode(".git")
+        self._write_executable(
+            "swiftformat_linux",
+            """#!/usr/bin/env bash
+set -euo pipefail
+{
+  printf '%s' "$(basename "$0")"
+  printf '|%s' "$@"
+  printf '\\n'
+} >> "$CALL_LOG"
+""",
+        )
+        environment = {
+            "PATH": f"{self.release_swift_bin}:{self.bin}:/usr/bin:/bin",
+            "CALL_LOG": str(self.calls),
+            "AMBIENT_CALL_LOG": str(self.ambient_calls),
+            "VCS_CALL_LOG": str(self.vcs_calls),
+            "PETREL_PYTHON": str(self.bin / "release-python"),
+            "RELEASE_SWIFT": str(self.release_swift_bin / "swift"),
+            "SWIFTFORMAT_BIN": str(self.bin / "swiftformat_linux"),
+        }
+
+        completed = self._run(environment)
+
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(
+            self._tool_call_lines(),
+            [
+                "release-swift|build|--package-path|SwiftGenerator|-c|release",
+                "petrel-gen-swift|--manifest|generator/manifests/petrel-core.json",
+                "petrel-gen-swift|--manifest|generator/manifests/petrel-ozone.json",
+                "petrel-gen-swift|--manifest|generator/manifests/petrel-groups.json",
+                "petrel-gen-swift|--manifest|generator/manifests/petrel-groups-internal.json",
+                "petrel-gen-swift|--manifest|Tests/LexiconFixture/lexgen.json",
+                "swiftformat_linux|"
+                "Sources/Petrel/Generated|Sources/PetrelLexicon/Generated|Sources/PetrelOzone/Generated|"
+                "Sources/PetrelGroups/Generated|Sources/PetrelGroupsInternal/Generated|Tests/LexiconFixture/Generated",
+            ],
+        )
+        self.assertEqual(
+            self.vcs_calls.read_text(encoding="utf-8").strip(),
+            "git|status|--porcelain|--untracked-files=all",
+        )
+        self._assert_no_fake_application()
+
+    def test_linux_swiftformat_bin_rejects_relative_or_non_executable_path(self):
+        self._set_vcs_mode(".git")
+        non_exec = self.bin / "swiftformat_non_exec"
+        non_exec.write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+        non_exec.chmod(0o644)
+        for bad_value in ("swiftformat_linux", str(non_exec), str(self.bin / "missing")):
+            with self.subTest(bad_value=bad_value):
+                self._clear_logs()
+                environment = {
+                    "PATH": f"{self.release_swift_bin}:{self.bin}:/usr/bin:/bin",
+                    "CALL_LOG": str(self.calls),
+                    "AMBIENT_CALL_LOG": str(self.ambient_calls),
+                    "VCS_CALL_LOG": str(self.vcs_calls),
+                    "PETREL_PYTHON": str(self.bin / "release-python"),
+                    "RELEASE_SWIFT": str(self.release_swift_bin / "swift"),
+                    "SWIFTFORMAT_BIN": bad_value,
+                }
+                completed = self._run(environment)
+                self.assertNotEqual(completed.returncode, 0)
+                self.assertEqual(self._tool_call_lines(), [])
+                self._assert_no_fake_application()
+
     def test_all_ambient_tool_names_are_fail_and_log_stubs(self):
         for name in sorted(_FORBIDDEN_AMBIENT_EXECUTABLES):
             with self.subTest(name=name):
@@ -1691,14 +1760,51 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
             "Scripts/verify-generator-environment.sh",
             "Scripts/bootstrap-release-tools.sh",
         )
-        for name, text in self.text.items():
-            if name == "lint.yml":
-                continue
+        release_text = (
+            REPOSITORY_ROOT / ".github" / "workflows" / "release.yml"
+        ).read_text(encoding="utf-8")
+        self.assertIn("runs-on: xcode-27", release_text)
+        self.assertIn("uses: ./.github/actions/setup-generator-tools", release_text)
+        self.assertNotIn("actions/setup-python@", release_text)
+        self.assertNotRegex(release_text.lower(), r"xcode[-_]?beta|local-validation")
+
+        linux_generator_ordered_fragments = (
+            "runs-on: ubuntu-24.04",
+            "container: swift:6.4.2-noble@sha256:97b9d09f1e922ee794067ea8eec4874083c97d2d5027a6a409e398d82ebca016",
+            "RELEASE_SWIFT: /usr/bin/swift",
+            "SWIFTFORMAT_VERSION: '0.61.1'",
+            "SWIFTFORMAT_COMMIT: 'a5fa7a6a57abeb834df1b3fa43ea9133137d5ade'",
+            "SWIFTFORMAT_SOURCE_SHA256: '9e7d51e1eea0257060665eb710834fed769a8213cfac1184cbe4cf3cf4c0119f'",
+            "SWIFTFORMAT_PRODUCT: 'swiftformat'",
+            _PINNED_SETUP_PYTHON_ACTION,
+            "apt-get install -y curl unzip rsync",
+            "steps.release-python.outputs.python-path",
+            'release_lib_dir="$(dirname "$(dirname "$RELEASE_PYTHON312")")/lib"',
+            'printf \'LD_LIBRARY_PATH=%s\\n\' "$LD_LIBRARY_PATH" >> "$GITHUB_ENV"',
+            "Scripts/bootstrap-generator-environment.sh",
+            "Scripts/verify-generator-environment.sh",
+            "path: ~/.cache/petrel-swiftformat",
+            'echo "${SWIFTFORMAT_SOURCE_SHA256}  ${archive}" | sha256sum -c -',
+            '"$RELEASE_SWIFT" build --package-path "$sf_src" -c release --product "$SWIFTFORMAT_PRODUCT"',
+            'test "$actual_version" = "$SWIFTFORMAT_VERSION"',
+            'echo "SWIFTFORMAT_BIN=${SWIFTFORMAT_BIN}" >> "$GITHUB_ENV"',
+        )
+        for name in ("generator.yml", "sync-lexicons.yml"):
+            text = self.text[name]
             with self.subTest(workflow=name):
-                self.assertIn("runs-on: xcode-27", text)
-                self.assertIn("uses: ./.github/actions/setup-generator-tools", text)
-                self.assertNotIn("actions/setup-python@", text)
+                self.assertNotIn("runs-on: xcode-27", text)
+                self.assertNotIn("uses: ./.github/actions/setup-generator-tools", text)
+                self.assertTrue(has_one_isolated_setup_python_action(text))
                 self.assertNotRegex(text.lower(), r"xcode[-_]?beta|local-validation")
+                # Trigger path filters also name the scripts. Only job steps
+                # establish when those scripts actually run.
+                _, jobs_key, jobs = text.partition("\njobs:\n")
+                self.assertTrue(jobs_key)
+                linux_positions = []
+                for fragment in linux_generator_ordered_fragments:
+                    self.assertIn(fragment, jobs)
+                    linux_positions.append(jobs.index(fragment))
+                self.assertEqual(linux_positions, sorted(linux_positions))
 
         action_text = self.setup_action_text
         self.assertIn("python-version: '3.12'", action_text)
@@ -1854,7 +1960,10 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
         self.assertFalse(has_one_isolated_setup_python_action(mutated))
         for name, text in self.text.items():
             with self.subTest(workflow=name):
-                self.assertNotIn("actions/setup-python@", text)
+                if name in ("generator.yml", "sync-lexicons.yml"):
+                    self.assertTrue(has_one_isolated_setup_python_action(text))
+                else:
+                    self.assertNotIn("actions/setup-python@", text)
 
     def test_setup_python_isolation_proof_rejects_misnested_or_wrong_step_keys(self):
         original = (
@@ -1923,22 +2032,46 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
     def test_lint_uses_only_the_checksum_pinned_linux_formatter(self):
         text = self.text["lint.yml"]
         self.assertNotIn("xcode-27", text)
-        self.assertIn("SWIFTFORMAT_VERSION: '0.61.1'", text)
         self.assertIn("PETREL_PYTHON: /usr/bin/python3\n", text)
-        self.assertEqual(text.count("SWIFTFORMAT_BIN="), 1)
-        self.assertRegex(text, r"SWIFTFORMAT_LINUX_SHA256: '[0-9a-f]{64}'")
-        ordered_fragments = (
-            'echo "${SWIFTFORMAT_LINUX_SHA256}  ${archive}" | sha256sum -c -',
-            'unzip -qq "$archive"',
-            'test "$actual_version" = "$SWIFTFORMAT_VERSION"',
-            'echo "SWIFTFORMAT_BIN=${sf_dir}/swiftformat_linux" >> "$GITHUB_ENV"',
-            '"$SWIFTFORMAT_BIN" Sources Tests --lint',
-        )
-        for fragment in ordered_fragments:
-            self.assertEqual(text.count(fragment), 1, fragment)
-        positions = [text.index(fragment) for fragment in ordered_fragments]
-        self.assertEqual(positions, sorted(positions))
-        self.assertIn("Scripts/run-swiftlint.sh", text)
+        self.assertIn("runs-on: ubuntu-24.04", text)
+        self.assertIn("run: Scripts/run-swiftlint.sh\n", text)
+        self.assertEqual(text.count("run: Scripts/run-swiftformat.sh\n"), 1)
+        self.assertNotIn("SWIFTFORMAT_BIN=", text)
+
+        # The same entry point now runs in CI and in the local hooks. Follow
+        # it through the verified installer and the no-argument lint path.
+        scripts = REPOSITORY_ROOT / "Scripts"
+        runner = (scripts / "run-swiftformat.sh").read_text(encoding="utf-8")
+        installer = (scripts / "install-swiftformat.sh").read_text(encoding="utf-8")
+
+        def assert_ordered(source, fragments):
+            for fragment in fragments:
+                self.assertEqual(source.count(fragment), 1, fragment)
+            positions = [source.index(fragment) for fragment in fragments]
+            self.assertEqual(positions, sorted(positions))
+
+        assert_ordered(runner, (
+            "FIX_MODE=0",
+            'SWIFTFORMAT_DIR="$("$ROOT/Scripts/install-swiftformat.sh" --print-dir)"',
+            'SWIFTFORMAT_BIN="$SWIFTFORMAT_DIR/swiftformat"',
+            'else\n  if [[ $# -eq 0 ]]; then\n    exec "$SWIFTFORMAT_BIN" Sources Tests --lint',
+        ))
+        assert_ordered(installer, (
+            'SWIFTFORMAT_VERSION="0.61.1"',
+            'SWIFTFORMAT_COMMIT="a5fa7a6a57abeb834df1b3fa43ea9133137d5ade"',
+            'Linux:x86_64 | Linux:amd64)',
+            'SWIFTFORMAT_ASSET="swiftformat_linux.zip"',
+            'SWIFTFORMAT_EXTRACTED_BIN="swiftformat_linux"',
+            'SWIFTFORMAT_SHA256="7bc8706e3fd51963f1f29eb99098ebdf482f3497fa527c68e6cf75cbee29c77a"',
+            'resolve_tag "$SWIFTFORMAT_REPOSITORY" "$SWIFTFORMAT_TAG" "$SWIFTFORMAT_COMMIT"',
+            'actual_archive_sha="$(sha256_file "$SWIFTFORMAT_ARCHIVE")"',
+            'if [[ "$actual_archive_sha" != "$SWIFTFORMAT_SHA256" ]]; then',
+            'unzip -qq "$SWIFTFORMAT_ARCHIVE"',
+            'mv "$extraction/$SWIFTFORMAT_EXTRACTED_BIN" "$SWIFTFORMAT_BIN"',
+            'actual_version="$("$SWIFTFORMAT_BIN" --version',
+            'if [[ "$actual_version" != "$SWIFTFORMAT_VERSION" ]]; then',
+            'printf \'%s\\n\' "$SWIFTFORMAT_DIR"',
+        ))
         swiftformat_config = (REPOSITORY_ROOT / ".swiftformat").read_text(encoding="utf-8")
         for generated_tree in (
             "Sources/Petrel/Generated",
@@ -2013,13 +2146,17 @@ class WorkflowDeterminismContractTests(unittest.TestCase):
                 text,
             )
         self.assertIn(
-            '"$RELEASE_MINT" run --executable swiftformat nicklockwood/SwiftFormat@0.61.1 \\\n'
+            '"$SWIFTFORMAT_BIN" \\\n'
             '            Sources/Petrel/Generated Sources/PetrelLexicon/Generated Sources/PetrelOzone/Generated Tests/LexiconFixture/Generated',
             text,
         )
         self.assertLess(
-            text.index("uses: ./.github/actions/setup-generator-tools"),
+            text.index("Scripts/bootstrap-generator-environment.sh"),
             text.index("Scripts/sync-standard-lexicons.sh \\"),
+        )
+        self.assertLess(
+            text.index('echo "SWIFTFORMAT_BIN=${SWIFTFORMAT_BIN}" >> "$GITHUB_ENV"'),
+            text.index('"$SWIFTFORMAT_BIN" \\'),
         )
         lines = text.splitlines()
         add_paths_index = lines.index("          add-paths: |")

@@ -461,9 +461,11 @@ struct GeneratedLexiconCodecTests {
         )
 
         #expect(set.title(for: "pt-BR") == "Básico (BR)")
+        #expect(set.title(for: "pt-br") == "Básico (BR)")
         #expect(set.title(for: "es-MX") == "Básico")
         #expect(set.title(for: "ja") == "Basic")
         #expect(set.detail(for: "es") == "Detalle")
+        #expect(set.detail(for: "ES-ar") == "Detalle")
         #expect(set.detail(for: "de") == "Detail")
     }
 }

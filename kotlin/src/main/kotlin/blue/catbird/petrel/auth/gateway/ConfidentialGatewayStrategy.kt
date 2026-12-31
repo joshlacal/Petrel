@@ -1,10 +1,12 @@
 package blue.catbird.petrel.auth.gateway
 
+import blue.catbird.petrel.network.InternalPetrelApi
 import blue.catbird.petrel.network.NetworkOrigin
 import blue.catbird.petrel.network.NetworkService
+import blue.catbird.petrel.network.PublicNetworkHttpClient
+import blue.catbird.petrel.network.RedirectNotPermittedException
+import blue.catbird.petrel.network.SsrfHostPolicy
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.cio.CIO
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -15,7 +17,6 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.Url
-import io.ktor.serialization.kotlinx.json.json
 import io.ktor.utils.io.readBuffer
 import java.net.SocketTimeoutException
 import java.net.URI
@@ -168,6 +169,7 @@ data class GatewayCallbackResult(
  * progressive `/auth/upgrade` scope elevation and interrupted-candidate recovery.
  * Thread-safe via [Mutex] — all public methods are `suspend`.
  */
+@OptIn(InternalPetrelApi::class)
 class ConfidentialGatewayStrategy(
     gatewayBaseUrl: String,
     callbackUrl: String,
@@ -177,6 +179,7 @@ class ConfidentialGatewayStrategy(
     httpClient: HttpClient? = null,
     private val requestTimeoutMillis: Long = DEFAULT_GATEWAY_REQUEST_TIMEOUT_MILLIS,
     permissionCallbackUrl: String? = null,
+    private val allowDevelopmentLoopback: Boolean = false,
 ) {
     private val logger: Logger = Logger.getLogger("ConfidentialGatewayStrategy")
 
@@ -186,7 +189,7 @@ class ConfidentialGatewayStrategy(
      * (see [handleUnauthorizedResponse]).
      */
     private val gatewayUrl: Url = runCatching {
-        validateGatewayUrl(gatewayBaseUrl)
+        validateGatewayUrl(gatewayBaseUrl, allowDevelopmentLoopback)
     }.getOrElse { throw GatewayException.InvalidGatewayUrl() }
 
     private val gatewayHost: String = gatewayUrl.host
@@ -203,14 +206,16 @@ class ConfidentialGatewayStrategy(
      * `/auth/logout`, `/auth/upgrade*`). Must NOT share NetworkService's XRPC client because
      * NetworkService.buildUrl hard-codes an `/xrpc/` prefix that breaks these paths.
      */
-    private val http: HttpClient = httpClient ?: HttpClient(CIO) {
-        install(ContentNegotiation) {
-            json(Json {
+    private val http: HttpClient = httpClient?.let(PublicNetworkHttpClient::withoutRedirects)
+        ?: PublicNetworkHttpClient.create(
+            allowDevelopmentLoopback = allowDevelopmentLoopback,
+            followRedirects = false,
+            callTimeoutMillis = requestTimeoutMillis,
+            json = Json {
                 isLenient = true
                 ignoreUnknownKeys = true
-            })
-        }
-    }
+            },
+        )
 
     /** Serializes all mutations of storage / currentAccount / networkService fields. */
     private val mutex = Mutex()
@@ -1441,6 +1446,7 @@ class ConfidentialGatewayStrategy(
             } ?: throw SocketTimeoutException("Gateway request timed out after ${requestTimeoutMillis}ms")
         } catch (t: Throwable) {
             if (t is CancellationException) throw t
+            if (t is RedirectNotPermittedException) throw GatewayException.InvalidSession()
             throw GatewayException.NetworkError(t)
         }
     }
@@ -1450,6 +1456,9 @@ class ConfidentialGatewayStrategy(
         operationLabel: String,
     ): GatewayException {
         val statusCode = response.status.value
+        if (statusCode in 300..399) {
+            return GatewayException.InvalidSession()
+        }
         if (statusCode == 401) {
             return GatewayException.SessionExpired()
         }
@@ -1506,8 +1515,11 @@ class ConfidentialGatewayStrategy(
         val scheme = uri.scheme?.lowercase()
         val host = uri.host.lowercase()
         val isSecure = scheme == "https"
-        val isLoopback = scheme == "http" && host in setOf("127.0.0.1", "::1", "[::1]", "localhost")
-        if (!isSecure && !isLoopback) {
+        val isLoopback = allowDevelopmentLoopback && SsrfHostPolicy.isLoopbackHost(host)
+        if ((scheme != "https" && scheme != "http") || (!isSecure && !isLoopback)) {
+            throw GatewayException.UpgradeFailed("Invalid authorization URL received from gateway.")
+        }
+        if (SsrfHostPolicy.isBlockedTargetHost(host, allowLoopback = isLoopback)) {
             throw GatewayException.UpgradeFailed("Invalid authorization URL received from gateway.")
         }
     }
@@ -1531,6 +1543,7 @@ class ConfidentialGatewayStrategy(
             } ?: throw SocketTimeoutException("Gateway exchange timed out after ${requestTimeoutMillis}ms")
         } catch (t: Throwable) {
             if (t is CancellationException) throw t
+            if (t is RedirectNotPermittedException) throw GatewayException.InvalidSession()
             throw GatewayException.NetworkError(t)
         }
         if (response.status != HttpStatusCode.OK) throw GatewayException.InvalidSession()
@@ -1562,6 +1575,7 @@ class ConfidentialGatewayStrategy(
             } ?: throw SocketTimeoutException("Gateway session fetch timed out after ${requestTimeoutMillis}ms")
         } catch (t: Throwable) {
             if (t is CancellationException) throw t
+            if (t is RedirectNotPermittedException) throw GatewayException.InvalidSession()
             throw GatewayException.NetworkError(t)
         }
 
@@ -1682,12 +1696,22 @@ class ConfidentialGatewayStrategy(
             return runCatching { UUID.fromString(raw).toString().lowercase() }.getOrNull()
         }
 
-        private fun validateGatewayUrl(gatewayBaseUrl: String): Url {
+        @OptIn(InternalPetrelApi::class)
+        private fun validateGatewayUrl(
+            gatewayBaseUrl: String,
+            allowDevelopmentLoopback: Boolean,
+        ): Url {
             val parsed = Url(gatewayBaseUrl)
+            if (parsed.user != null || parsed.password != null || parsed.fragment.isNotEmpty() || parsed.host.isBlank()) {
+                throw GatewayException.InvalidGatewayUrl()
+            }
             val scheme = parsed.protocol.name.lowercase()
             val isSecure = scheme == "https"
-            val isLoopback = parsed.host in setOf("127.0.0.1", "::1", "localhost")
-            if (!isSecure && !isLoopback) {
+            val isLoopback = allowDevelopmentLoopback && SsrfHostPolicy.isLoopbackHost(parsed.host)
+            if ((scheme != "https" && scheme != "http") || (!isSecure && !isLoopback)) {
+                throw GatewayException.InvalidGatewayUrl()
+            }
+            if (SsrfHostPolicy.isBlockedTargetHost(parsed.host, allowLoopback = isLoopback)) {
                 throw GatewayException.InvalidGatewayUrl()
             }
             return parsed

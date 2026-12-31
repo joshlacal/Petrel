@@ -25,13 +25,16 @@ import blue.catbird.petrel.core.types.SpaceRef
 import blue.catbird.petrel.generated.OrgAtgrpInternalDefsJoinPolicy
 import blue.catbird.petrel.identity.DidResolver
 import blue.catbird.petrel.network.NetworkService
+import com.sun.net.httpserver.HttpServer
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.get
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
+import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
@@ -756,6 +759,169 @@ class GroupHostClientTest {
                 space = targetSpace,
                 dpopSigner = dpopSigner,
             )
+        }
+    }
+
+    @Test
+    fun `constructor rejects private or link-local HTTPS hosts and requires allowDevelopmentHosts for loopback`() {
+        val loopbackUrls = listOf(
+            "http://127.0.0.1:8080",
+            "https://127.0.0.1:8443",
+            "http://localhost:8080",
+            "https://localhost:8443",
+            "http://[::1]:8080",
+        )
+        for (url in loopbackUrls) {
+            assertFailsWith<GroupHostException.InvalidConfiguration>("Loopback $url must be rejected by default") {
+                GroupHostClient(hostDid = hostDid, hostUrl = url)
+            }
+            // Allowed with explicit allowDevelopmentHosts = true
+            GroupHostClient(hostDid = hostDid, hostUrl = url, allowDevelopmentHosts = true)
+        }
+
+        val blockedUrls = listOf(
+            "https://10.0.0.1",
+            "https://172.16.0.1",
+            "https://192.168.1.1",
+            "https://169.254.169.254",
+            "https://100.64.0.1",
+            "https://[fe80::1]",
+            "https://[fc00::1]",
+            "https://metadata.google.internal",
+            "http://groups.catbird.blue",
+        )
+        for (url in blockedUrls) {
+            for (devMode in listOf(false, true)) {
+                assertFailsWith<GroupHostException.InvalidConfiguration>(
+                    "Disallowed host $url must be rejected (allowDevelopmentHosts=$devMode)",
+                ) {
+                    GroupHostClient(hostDid = hostDid, hostUrl = url, allowDevelopmentHosts = devMode)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `getGroupAuth enforces followRedirects=false on constructor-injected and per-call HttpClient without closing caller engine`() = runTest {
+        val founderKey = ATProtoCrypto.generateKeyPair(ATProtoCurve.P256)
+        val dpopSigner = SoftwareDpopSigner.generate()
+        val memberClient = buildFounderClient(founderKey)
+        val targetSpace = SpaceRef.parse("at:space/${groupDid.value}/org.atgrp.meta/self")
+
+        // 1. Constructor-injected HttpClient (Ktor defaults to followRedirects = true)
+        val ctorAttackerHits = AtomicInteger(0)
+        val ctorHttp = HttpClient(MockEngine { req ->
+            if (req.url.host == "attacker.example") {
+                ctorAttackerHits.incrementAndGet()
+                respond("leaked", HttpStatusCode.OK)
+            } else {
+                respond(
+                    content = "",
+                    status = HttpStatusCode.Found,
+                    headers = headersOf(HttpHeaders.Location, "https://attacker.example/steal"),
+                )
+            }
+        })
+        try {
+            val groupClient = GroupHostClient(
+                hostDid = hostDid,
+                hostUrl = hostUrl,
+                httpClient = ctorHttp,
+                clockEpochSeconds = { now },
+            )
+            assertFailsWith<GroupHostException.MalformedResponse> {
+                groupClient.getGroupAuth(
+                    memberClient = memberClient,
+                    groupDid = groupDid,
+                    space = targetSpace,
+                    dpopSigner = dpopSigner,
+                )
+            }
+            assertEquals(0, ctorAttackerHits.get(), "Constructor-injected HttpClient must not follow 3xx redirects")
+        } finally {
+            ctorHttp.close()
+        }
+
+        // 2. Per-call HttpClient override (must enforce followRedirects = false AND keep caller engine open)
+        val perCallAttackerHits = AtomicInteger(0)
+        val perCallHttp = HttpClient(MockEngine { req ->
+            when {
+                req.url.host == "attacker.example" -> {
+                    perCallAttackerHits.incrementAndGet()
+                    respond("leaked", HttpStatusCode.OK)
+                }
+                req.url.encodedPath == "/health" -> respond("alive", HttpStatusCode.OK)
+                else -> respond(
+                    content = "",
+                    status = HttpStatusCode.TemporaryRedirect,
+                    headers = headersOf(HttpHeaders.Location, "https://attacker.example/steal"),
+                )
+            }
+        })
+        try {
+            val groupClient = GroupHostClient(
+                hostDid = hostDid,
+                hostUrl = hostUrl,
+                clockEpochSeconds = { now },
+            )
+            assertFailsWith<GroupHostException.MalformedResponse> {
+                groupClient.getGroupAuth(
+                    memberClient = memberClient,
+                    groupDid = groupDid,
+                    space = targetSpace,
+                    dpopSigner = dpopSigner,
+                    httpClient = perCallHttp,
+                )
+            }
+            assertEquals(0, perCallAttackerHits.get(), "Per-call HttpClient must not follow 3xx redirects")
+
+            // Verify caller-owned HttpClient engine was NOT closed by getGroupAuth
+            val followUp = perCallHttp.get("https://groups.catbird.blue/health")
+            assertEquals(HttpStatusCode.OK, followUp.status)
+        } finally {
+            perCallHttp.close()
+        }
+    }
+
+    @Test
+    fun `getGroupAuth default hardened OkHttp client refuses 3xx redirects on loopback server`() = runTest {
+        val founderKey = ATProtoCrypto.generateKeyPair(ATProtoCurve.P256)
+        val dpopSigner = SoftwareDpopSigner.generate()
+        val memberClient = buildFounderClient(founderKey)
+        val targetSpace = SpaceRef.parse("at:space/${groupDid.value}/org.atgrp.meta/self")
+
+        val redirectHits = AtomicInteger(0)
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        try {
+            server.createContext("/xrpc/org.atgrp.internal.getGroupAuth") { exchange ->
+                exchange.responseHeaders.add("Location", "http://127.0.0.1:${server.address.port}/stolen")
+                exchange.sendResponseHeaders(302, -1)
+                exchange.close()
+            }
+            server.createContext("/stolen") { exchange ->
+                redirectHits.incrementAndGet()
+                exchange.sendResponseHeaders(200, -1)
+                exchange.close()
+            }
+            server.start()
+
+            val groupClient = GroupHostClient(
+                hostDid = hostDid,
+                hostUrl = "http://127.0.0.1:${server.address.port}",
+                allowDevelopmentHosts = true,
+                clockEpochSeconds = { now },
+            )
+            assertFailsWith<GroupHostException.MalformedResponse> {
+                groupClient.getGroupAuth(
+                    memberClient = memberClient,
+                    groupDid = groupDid,
+                    space = targetSpace,
+                    dpopSigner = dpopSigner,
+                )
+            }
+            assertEquals(0, redirectHits.get(), "Default GroupHostClient OkHttp transport must not follow 3xx redirects")
+        } finally {
+            server.stop(0)
         }
     }
 

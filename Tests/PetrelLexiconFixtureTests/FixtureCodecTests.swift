@@ -175,7 +175,7 @@ struct FixtureCodecTests {
         #expect(set.detail(for: "es") == "Leer y escribir notas de widgets.")
         #expect(set.title(for: "fr") == "Widget access")
         #expect(set.permissions.map(\.resource) == ["repo", "rpc", "hologram"])
-        #expect(set.permissions[2].parameters == ["beam": ["wide"]])
+        #expect(set.permissions[2].fields == ["beam": .list([.string("wide")])])
         #expect(set.requiresAudience)
         #expect(
             set.includeScope(audience: "did:web:widgets.example.com#widget_api")
@@ -183,8 +183,12 @@ struct FixtureCodecTests {
         )
 
         // The official catalog permission set.
-        #expect(ExampleLexiconPermissionset.permissionSet.nsid == "example.lexicon.permissionset")
-        #expect(!ExampleLexiconPermissionset.permissionSet.permissions.isEmpty)
+        let catalogSet = ExampleLexiconPermissionset.permissionSet
+        #expect(catalogSet.nsid == "example.lexicon.permissionset")
+        #expect(!catalogSet.permissions.isEmpty)
+        #expect(catalogSet.title(for: "fr") == "Example for Modération")
+        #expect(catalogSet.detail(for: "fr-FR") == "Créer des rapports de modération")
+        #expect(catalogSet.detail(for: "fr-fr") == "Créer des rapports de modération")
     }
 
     @Test("Registering the module makes its types decode inside untyped data")

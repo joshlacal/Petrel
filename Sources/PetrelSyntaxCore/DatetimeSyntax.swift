@@ -150,6 +150,16 @@ public enum DatetimeSyntax {
         }
     }
 
+    public enum Policy: Sendable, Equatable {
+        /// Strict consumer policy (`ATProtocolDate`): rejects leap seconds (`:60`)
+        /// and checks UTC year `0000...9999` at second resolution.
+        case strict
+        /// Existing Lexicon `datetime` format compatibility mode: accepts leap
+        /// seconds (`second <= 60`) and checks UTC year `0000...9999` at minute
+        /// resolution (`localMinutes - offsetMinutes`).
+        case lexicon
+    }
+
     // MARK: Allocation-free Bool validator
 
     /// Allocation-free strict RFC 3339 / ATProto datetime validator directly over `Span<UInt8>`.
@@ -157,6 +167,12 @@ public enum DatetimeSyntax {
     /// non-zero timezone boundary check.
     @inlinable
     public static func isValidDatetimeBytes(_ bytes: Span<UInt8>) -> Bool {
+        isValidDatetimeBytes(bytes, policy: .strict)
+    }
+
+    /// Allocation-free ATProto datetime validator directly over `Span<UInt8>` under an explicit policy.
+    @inlinable
+    public static func isValidDatetimeBytes(_ bytes: Span<UInt8>, policy: Policy) -> Bool {
         let count = bytes.count
         guard count >= 20 && count <= 64 else { return false }
 
@@ -190,9 +206,10 @@ public enum DatetimeSyntax {
         let minute = Int(n0) &* 10 &+ Int(n1)
         let second = Int(s0) &* 10 &+ Int(s1)
 
+        let maxSecond = policy == .lexicon ? 60 : 59
         guard month >= 1 && month <= 12 else { return false }
         guard day >= 1 && (day <= 28 || day <= daysInMonth(year: year, month: month)) else { return false }
-        guard hour <= 23 && minute <= 59 && second <= 59 else { return false }
+        guard hour <= 23 && minute <= 59 && second <= maxSecond else { return false }
 
         // Fast path A: canonical 24-byte `YYYY-MM-DDTHH:MM:SS.sssZ`
         if count == 24 && bytes[19] == 0x2E && bytes[23] == 0x5A {
@@ -238,18 +255,47 @@ public enum DatetimeSyntax {
         guard !(tzByte == 0x2D && offsetHour == 0 && offsetMinute == 0) else { return false }
 
         if (year == 0 || year == 9999) && (offsetHour != 0 || offsetMinute != 0) {
-            let offsetSeconds = (offsetHour &* 3600 &+ offsetMinute &* 60) &* (tzByte == 0x2D ? -1 : 1)
-            let days = daysFromCivil(year: year, month: month, day: day)
-            let seconds = days &* 86400 &+ Int64(hour &* 3600 &+ minute &* 60 &+ second) &- Int64(offsetSeconds)
-            let utcYear = civilFromDays(floorDivide(seconds, 86400)).year
-            return utcYear >= 0 && utcYear <= 9999
+            let sign: Int64 = tzByte == 0x2D ? -1 : 1
+            return isBoundaryUTCInRange(
+                days: daysFromCivil(year: year, month: month, day: day),
+                localMinutes: Int64(hour &* 60 &+ minute),
+                localSeconds: Int64(hour &* 3600 &+ minute &* 60 &+ second),
+                offsetMinutes: Int64(offsetHour &* 60 &+ offsetMinute) &* sign,
+                policy: policy
+            )
         }
         return true
     }
 
     @inlinable
+    internal static func isBoundaryUTCInRange(
+        days: Int64,
+        localMinutes: Int64,
+        localSeconds: Int64,
+        offsetMinutes: Int64,
+        policy: Policy
+    ) -> Bool {
+        switch policy {
+        case .strict:
+            let seconds = days &* 86400 &+ localSeconds &- (offsetMinutes &* 60)
+            let utcYear = civilFromDays(floorDivide(seconds, 86400)).year
+            return utcYear >= 0 && utcYear <= 9999
+        case .lexicon:
+            let utcMinutes = days &* 1440 &+ localMinutes &- offsetMinutes
+            let lowerBound = daysFromCivil(year: 0, month: 1, day: 1) &* 1440
+            let upperBound = daysFromCivil(year: 10000, month: 1, day: 1) &* 1440
+            return utcMinutes >= lowerBound && utcMinutes < upperBound
+        }
+    }
+
+    @inlinable
     public static func isValidDatetime(_ string: String) -> Bool {
-        withSyntaxSpan(string) { isValidDatetimeBytes($0) }
+        withSyntaxSpan(string) { isValidDatetimeBytes($0, policy: .strict) }
+    }
+
+    @inlinable
+    public static func isValidDatetime(_ string: String, policy: Policy) -> Bool {
+        withSyntaxSpan(string) { isValidDatetimeBytes($0, policy: policy) }
     }
 
     // MARK: Parsing

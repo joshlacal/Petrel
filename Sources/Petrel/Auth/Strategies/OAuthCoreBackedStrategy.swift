@@ -183,6 +183,16 @@ extension OAuthCoreBackedStrategy {
         try await core.prepareAuthenticatedRequestWithContext(request)
     }
 
+    func prepareAuthenticatedRequestWithContext(
+        _ request: URLRequest,
+        skipTokenRefresh: Bool
+    ) async throws -> (URLRequest, AuthContext) {
+        try await core.prepareAuthenticatedRequestWithContext(
+            request,
+            skipTokenRefresh: skipTokenRefresh
+        )
+    }
+
     func refreshTokenIfNeeded() async throws -> TokenRefreshResult {
         try await core.refreshTokenIfNeeded()
     }

@@ -1,4 +1,5 @@
 import Foundation
+import PetrelSyntaxCore
 
 /// A parsed reference to a Lexicon definition: `nsid`, `nsid#name`, or (when a
 /// base document is known) `#name`.
@@ -26,7 +27,7 @@ public struct LexiconReference: Sendable, Hashable, CustomStringConvertible {
         let parts = string.split(separator: "#", omittingEmptySubsequences: false)
         switch parts.count {
         case 1:
-            guard LexSyntax.isNSID(string) else { return nil }
+            guard ATProtoSyntax.isValidNSID(string) else { return nil }
             self.init(nsid: string)
         case 2:
             let fragment = String(parts[1])
@@ -35,7 +36,7 @@ public struct LexiconReference: Sendable, Hashable, CustomStringConvertible {
                 guard let base else { return nil }
                 self.init(nsid: base, name: fragment)
             } else {
-                guard LexSyntax.isNSID(String(parts[0])) else { return nil }
+                guard ATProtoSyntax.isValidNSID(String(parts[0])) else { return nil }
                 self.init(nsid: String(parts[0]), name: fragment)
             }
         default:
@@ -147,7 +148,7 @@ struct LexiconSchemaValidator {
         guard doc.lexicon == 1 else {
             throw fail(.unsupportedLexiconVersion, "/lexicon", "\"lexicon\" must be 1, found \(doc.lexicon)")
         }
-        guard LexSyntax.isNSID(doc.id) else {
+        guard ATProtoSyntax.isValidNSID(doc.id) else {
             throw fail(.invalidNSID, "/id", "\"\(doc.id)\" is not a valid NSID")
         }
         guard !doc.defs.isEmpty else {
@@ -291,7 +292,7 @@ struct LexiconSchemaValidator {
 
     private func checkPermissionSet(_ set: LexPermissionSet, path: String) throws {
         for (key, map) in [("title:lang", set.titleLang), ("detail:lang", set.detailLang)] {
-            for tag in (map ?? [:]).keys.sorted() where !LexSyntax.isLanguageTag(tag) {
+            for tag in (map ?? [:]).keys.sorted() where !LanguageTagSyntax.isValid(tag, policy: .lexicon) {
                 throw fail(.invalidLanguageTag, LexPath.appending(path + "/" + key, tag), "\"\(tag)\" is not a language tag")
             }
         }
