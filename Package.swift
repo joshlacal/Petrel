@@ -127,7 +127,7 @@ let package = Package(
         ),
         // 3.15.1 is the lowest release tested and the version a sibling consumer
         // pins exactly. The range covers 3.15.1..<6.0.0 under the Swift 6.4
-        // toolchain floor (Package.resolved currently retains 4.5.2).
+        // toolchain floor. The root lockfile records the version used in CI.
         .package(url: "https://github.com/apple/swift-crypto.git", "3.15.1" ..< "6.0.0"),
         .package(url: "https://github.com/apple/swift-log.git", .upToNextMajor(from: "1.15.1")),
         .package(url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.5.0"),
