@@ -420,6 +420,10 @@ fail!("claude-code-review.yml step inventory must be exact") unless
 expected_claude_review_inputs = {
   "claude_code_oauth_token" => "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}",
   "prompt" => "Review this pull request for correctness and security. Report actionable findings with severity and file/line evidence.",
+  "claude_args" => [
+    "--permission-mode default",
+    '--allowedTools "Read,Glob,Grep"',
+  ].join("\n") + "\n",
 }
 fail!("claude-code-review.yml action inputs must be the exact reviewed allowlist") unless
   claude_review_steps.fetch(1)["with"] == expected_claude_review_inputs
@@ -477,6 +481,10 @@ fail!("claude.yml step inventory must be exact") unless
 expected_interactive_claude_inputs = {
   "claude_code_oauth_token" => "${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}",
   "additional_permissions" => "actions: read\n",
+  "claude_args" => [
+    "--permission-mode default",
+    '--allowedTools "Read,Glob,Grep"',
+  ].join("\n") + "\n",
 }
 fail!("claude.yml action inputs must be the exact reviewed allowlist") unless
   interactive_claude_steps.fetch(1)["with"] == expected_interactive_claude_inputs
