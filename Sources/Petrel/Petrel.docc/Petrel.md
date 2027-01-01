@@ -32,7 +32,7 @@ Petrel is split into products so you link only what you use:
 | `PetrelJetstream` | Jetstream client (JSON, optional `zstd` compression) |
 | `PetrelPLC` | `did:plc` directory client and audit-log verification |
 | `PetrelPLCPDS` | PLC identity updates coordinated with a PDS |
-| `PetrelOAuthScopes` | The atproto permission-scope grammar (`repo:`, `rpc:`, `blob:`, `account:`, `identity:`, `include:`); re-exported by `Petrel` |
+| `PetrelOAuthScopes` | The atproto permission-scope grammar and `LexiconPermissionSet` (`repo:`, `rpc:`, `blob:`, `account:`, `identity:`, `include:`), re-exported by `Petrel` |
 | `PetrelOAuthServer` | An embeddable atproto OAuth authorization server |
 | `PetrelOAuthServerLexicon` | Lexicon resolution for `include:` permission sets |
 | `PetrelOAuthServerNIO` | Address-pinning SwiftNIO transport (`PinnedNIOOAuthRemoteTransport`) for `PetrelOAuthServer` on any server framework (needs the `OAuthServerNIO` package trait) |
@@ -78,7 +78,6 @@ shows how the streaming and repository modules fit together.
 - ``EventStreamError``
 - ``ATProtoNullable``
 - ``CIDString``
-- ``LexiconPermissionSet``
 - ``LexiconRecordKeyType``
 
 ### Authentication, OAuth & Scopes
