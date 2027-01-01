@@ -18,7 +18,7 @@ Read a Lexicon and predict the Swift type or method Petrel generates for it.
 | `union` | an enum with one case per ref; an open union adds `.unexpected(ATProtocolUnknown)` |
 | `ref` | the referenced type |
 | `token` | a string constant holding `nsid#name` |
-| `permission-set` | a `permissionSet` constant (``LexiconPermissionSet``) with `includeScope(audience:)` |
+| `permission-set` | a `permissionSet` constant (`PetrelOAuthScopes.LexiconPermissionSet`) with `includeScope(audience:)` |
 | `errors` | cases of the endpoint's `Error` enum, thrown as `ATProtoError<Endpoint.Error>` |
 | `string` with `format` | a validated type such as ``DID``, ``Handle``, ``ATProtocolURI`` or ``ATProtocolDate``; see <doc:Identifiers>. The `cid` format is ``CIDString`` |
 | `string` with `enum` | an enum with a `.value_<x>` case per value |

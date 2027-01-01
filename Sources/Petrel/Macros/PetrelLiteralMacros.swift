@@ -98,7 +98,7 @@ public macro languageTag(_ literal: String) -> LanguageTag = #externalMacro(
     type: "LanguageTagLiteralMacro"
 )
 
-/// Creates a compile-time validated ``ATProtoScope`` from a static OAuth scope token literal
+/// Creates a compile-time validated `PetrelOAuthScopes.ATProtoScope` from a static OAuth scope token literal
 /// with zero runtime parsing.
 @freestanding(expression)
 public macro scope(_ literal: String) -> ATProtoScope = #externalMacro(
@@ -106,7 +106,7 @@ public macro scope(_ literal: String) -> ATProtoScope = #externalMacro(
     type: "ScopeLiteralMacro"
 )
 
-/// Creates a compile-time validated ``ATProtoScopeSet`` from a static space-delimited OAuth scope
+/// Creates a compile-time validated `PetrelOAuthScopes.ATProtoScopeSet` from a static space-delimited OAuth scope
 /// literal with every grant pre-parsed at compile time.
 @freestanding(expression)
 public macro scopeSet(_ literal: String) -> ATProtoScopeSet = #externalMacro(
@@ -114,7 +114,7 @@ public macro scopeSet(_ literal: String) -> ATProtoScopeSet = #externalMacro(
     type: "ScopeSetLiteralMacro"
 )
 
-/// Creates a compile-time validated ``ATProtoServiceReference`` (`did` or `did#service`)
+/// Creates a compile-time validated `PetrelCrypto.ATProtoServiceReference` (`did` or `did#service`)
 /// from a static string literal with zero runtime parsing.
 @freestanding(expression)
 public macro serviceRef(_ literal: String) -> ATProtoServiceReference = #externalMacro(
