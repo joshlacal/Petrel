@@ -19,7 +19,7 @@ public enum AccountIdentifiers {
     ///   reserved top-level domain (``disallowedTLDs``). `localhost`, with
     ///   an optional `%3A<port>`, is accepted for development.
     ///
-    /// Delegates to `PetrelSyntaxCore`'s ``BlessedDIDSyntax`` using the same
+    /// Delegates to `PetrelSyntaxCore.BlessedDIDSyntax` using the same
     /// `.atprotoAccount(allowLocalhost:)` policy as `DID.isValidAtprotoDID`
     /// in `Petrel`.
     ///
